@@ -17,39 +17,30 @@ export function createClientAuthController(dependencies) {
   } = dependencies;
   const postAuthOtpRequest = asyncRoute(async (req, res) => {
     const phone = normalizePhone(req.body?.phone);
+    const role = req.body?.role === 'parent' ? 'parent' : 'student';
     if (!isIndianPhone(phone))
       return res.status(400).json({
         error: 'Enter a valid Indian mobile number.',
       });
-    const student = await models.students.findOne(
-      {
+    const student = await models.students.findOne({
         source: {
           $in: ['payment', 'trial'],
         },
         stage: {
           $in: ['App install', 'Active'],
         },
-        $or: [
-          {
-            studentPhone: phone,
-          },
-          {
-            parentPhone: phone,
-          },
-        ],
-      },
-      {
+        [role === 'parent' ? 'parentPhone' : 'studentPhone']: phone,
+      }, {
         sort: {
           updatedAt: -1,
         },
       },
     );
     if (!student)
-      return res.status(202).json({
-        ok: true,
-        message: 'If this number is registered, a verification code will arrive shortly.',
+      return res.status(404).json({
+        error: `No ${role} account is available for this mobile number. Check the selected account type and number.`,
       });
-    if (!student.appInstalledAt)
+    if (role === 'student' && !student.appInstalledAt)
       await models.students.updateOne(
         {
           _id: student._id,
@@ -79,6 +70,7 @@ export function createClientAuthController(dependencies) {
     await activeChallenges.insertOne({
       _id: challengeId,
       studentId: student._id,
+      role,
       phone,
       codeHash: hash(code),
       attempts: 0,
@@ -101,7 +93,8 @@ export function createClientAuthController(dependencies) {
   });
   const postAuthOtpVerify = asyncRoute(async (req, res) => {
     const phone = normalizePhone(req.body?.phone),
-      code = String(req.body?.code || '');
+      code = String(req.body?.code || ''),
+      role = req.body?.role === 'parent' ? 'parent' : 'student';
     if (!isIndianPhone(phone) || !/^\d{6}$/.test(code))
       return res.status(400).json({
         error: 'Enter the valid mobile number and six-digit code.',
@@ -109,6 +102,7 @@ export function createClientAuthController(dependencies) {
     const challenge = await models.otpChallenges.findOne(
       {
         phone,
+        role,
         consumedAt: null,
         expiresAt: {
           $gt: now(),
@@ -161,6 +155,19 @@ export function createClientAuthController(dependencies) {
       return res.status(404).json({
         error: 'Student account not found.',
       });
+    if (role === 'parent') {
+      const sessionToken = makeToken(),
+        expiresAt = new Date(Date.now() + 30 * 86400000);
+      await models.sessions.insertOne({
+        _id: randomUUID(),
+        role: 'parent',
+        studentId: student._id,
+        tokenHash: hash(sessionToken),
+        createdAt: now(),
+        expiresAt,
+      });
+      return res.json({ token: sessionToken, expiresAt, role: 'parent' });
+    }
     const loginAt = now();
     await models.students.updateOne(
       {

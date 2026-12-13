@@ -32,6 +32,7 @@ function App() {
   const pathname = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
   const [view, setView] = useState(() => viewByRoute[pathname] || 'Today');
   const [otp, setOtp] = useState(''),
+    [loginRole, setLoginRole] = useState(() => sessionStorage.getItem('alcovia:login-role') || 'student'),
     [saved, setSavedState] = useState(() => sessionStorage.getItem('alcovia:saved') === 'true'),
     [draft, setDraft] = useState(() =>
       Object.fromEntries(
@@ -396,6 +397,7 @@ function App() {
         method: 'POST',
         body: JSON.stringify({
           phone: stored('Login Mobile'),
+          role: loginRole,
         }),
       });
       setView('OTP verification');
@@ -415,8 +417,16 @@ function App() {
         body: JSON.stringify({
           phone: stored('Login Mobile'),
           code: otp,
+          role: loginRole,
         }),
       });
+      if (loginRole === 'parent') {
+        sessionStorage.setItem('alcovia:parent-auth-token', result.token);
+        sessionStorage.removeItem('alcovia:auth-token');
+        setOtp('');
+        setView('Parent home');
+        return;
+      }
       sessionStorage.setItem('alcovia:auth-token', result.token);
       setDashboard({
         student: result.student,
@@ -505,6 +515,7 @@ function App() {
         dashboard,
         error,
         heading,
+        loginRole,
         onboardingHeader,
         otp,
         parent,
@@ -523,6 +534,10 @@ function App() {
         signOutStudent,
         saved,
         setOtp,
+        setLoginRole: (role) => {
+          sessionStorage.setItem('alcovia:login-role', role);
+          setLoginRole(role);
+        },
         setParentOtp,
         setQuestionAnswer,
         setSaved,
