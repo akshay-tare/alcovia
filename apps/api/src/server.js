@@ -25,6 +25,7 @@ await Promise.all([
   db.collection('students').createIndex({ studentPhone: 1 }),
   db.collection('students').createIndex({ stage: 1, updatedAt: -1 }),
   db.collection('students').createIndex({ stage: 1, reminderEscalatedAt: 1, onboardingStartedAt: 1 }),
+  db.collection('students').createIndex({ stage: 1, appReminderEscalatedAt: 1, appInstallStartedAt: 1 }),
   db.collection('payments').createIndex({ idempotencyKey: 1 }, { unique: true }),
   db.collection('payments').createIndex({ createdAt: -1 }),
   db.collection('onboardingTokens').createIndex({ tokenHash: 1 }, { unique: true }),
@@ -47,6 +48,10 @@ await db.collection('settings').updateOne({ _id: 'automation' }, { $setOnInsert:
 await db.collection('students').updateMany(
   { stage: 'Parent onboarding', parentSubmittedAt: null, reminderCount: { $exists: false } },
   [{ $set: { reminderCount: { $ifNull: ['$reminderCount', 0] }, onboardingStartedAt: { $ifNull: ['$onboardingStartedAt', '$createdAt'] } } }]
+);
+await db.collection('students').updateMany(
+  { stage: 'App install', firstLoginAt: null, appReminderCount: { $exists: false } },
+  [{ $set: { appReminderCount: { $ifNull: ['$appReminderCount', 0] }, appInstallStartedAt: { $ifNull: ['$appInstallStartedAt', '$updatedAt'] } } }]
 );
 const starterCros = [
   { _id: 'cro-neha', name: 'Neha Iyer', email: 'neha@example.com', status: 'Active' },
@@ -182,6 +187,93 @@ async function scheduleParentReminders() {
             ? `${maxReminders} reminders have been queued for ${parent.name}. Automated parent reminders are stopped. ${settings.escalation || ''}`
             : `Reminder ${reminderNumber} of ${maxReminders} has been queued for ${parent.name} to complete ${student.name || 'their student'}'s onboarding.`
         }, { session, eventKey: `${student._id}:parent-reminder:${reminderNumber}` }) || [];
+      });
+      for (const item of emitted) staffNotificationBus.emit(item.audience === 'admin' ? 'admin' : `cro:${item.croId}`, item);
+    } finally { await session.endSession(); }
+  }
+}
+
+async function scheduleAppInstallReminders() {
+  const settings = await getSettings(db), currentTime = automationNow(settings);
+  const intervalHours = Math.max(1, Math.min(168, Number(settings.reminderIntervalHours) || 4));
+  const maxReminders = Math.max(1, Math.min(10, Number(settings.maxReminders) || 3));
+  const candidates = await db.collection('students').find({
+    source: { $in: ['payment', 'trial'] }, stage: 'App install', firstLoginAt: null,
+    appReminderEscalatedAt: { $exists: false }
+  }).sort({ appInstallStartedAt: 1 }).limit(500).toArray();
+  for (const candidate of candidates) {
+    const count = Number(candidate.appReminderCount || 0);
+    const origin = candidate.lastAppReminderAt || candidate.appInstallStartedAt || candidate.updatedAt;
+    if (!origin) continue;
+    const intervalDue = new Date(new Date(origin).getTime() + intervalHours * 3600000);
+    const dueAt = candidate.appReminderNotBefore && candidate.appReminderNotBefore > intervalDue ? candidate.appReminderNotBefore : intervalDue;
+    if (currentTime < dueAt) continue;
+    if (await isQuietTime(settings, currentTime)) {
+      await db.collection('students').updateOne(
+        { _id: candidate._id, stage: 'App install', firstLoginAt: null, appReminderCount: count },
+        { $max: { appReminderNotBefore: await nextAllowedTime(settings, currentTime) } }
+      );
+      continue;
+    }
+    const session = client.startSession();
+    let emitted = [];
+    try {
+      await session.withTransaction(async () => {
+        emitted = [];
+        const student = await db.collection('students').findOne({
+          _id: candidate._id, source: { $in: ['payment', 'trial'] }, stage: 'App install',
+          firstLoginAt: null, appReminderCount: count, appReminderEscalatedAt: { $exists: false }
+        }, { session });
+        if (!student) return;
+        const installOrigin = student.lastAppReminderAt || student.appInstallStartedAt || student.updatedAt;
+        const installDue = new Date(new Date(installOrigin).getTime() + intervalHours * 3600000);
+        const allowedDue = student.appReminderNotBefore && student.appReminderNotBefore > installDue ? student.appReminderNotBefore : installDue;
+        if (currentTime < allowedDue || await isQuietTime(settings, currentTime)) return;
+        const original = await db.collection('notifications').findOne({ studentId: student._id, action: 'app-download', actionUrl: { $type: 'string' } }, { sort: { createdAt: -1 }, session });
+        if (!original?.actionUrl) return;
+        const parent = { name: student.parentName || 'Parent', email: normalizeEmail(student.parentEmail), phone: normalizePhone(student.parentPhone) };
+        const recipients = [{ label: 'parent', name: parent.name, email: parent.email, phone: parent.phone }];
+        const studentPhone = normalizePhone(student.studentPhone);
+        if (isIndianPhone(studentPhone) && studentPhone !== parent.phone) recipients.push({ label: 'student', name: student.name || 'Student', phone: studentPhone });
+        const targets = recipients.flatMap(recipient => {
+          const channelsForRecipient = [];
+          if (recipient.email && isEmail(recipient.email)) channelsForRecipient.push({ channel: 'email', address: recipient.email, fallbackChannel: 'sms', fallbackAddress: recipient.phone });
+          if (isIndianPhone(recipient.phone)) {
+            channelsForRecipient.push({ channel: 'sms', address: recipient.phone, fallbackChannel: 'email', fallbackAddress: recipient.email });
+            channelsForRecipient.push({ channel: 'whatsapp', address: recipient.phone, fallbackChannel: 'email', fallbackAddress: recipient.email });
+          }
+          return channelsForRecipient.map(target => ({ ...target, recipient }));
+        });
+        if (!targets.length) return;
+        const reminderNumber = count + 1, finalReminder = reminderNumber >= maxReminders;
+        const set = { lastAppReminderAt: currentTime, updatedAt: now() };
+        if (finalReminder) set.appReminderEscalatedAt = currentTime;
+        const claimed = await db.collection('students').updateOne({ _id: student._id, stage: 'App install', firstLoginAt: null, appReminderCount: count, appReminderEscalatedAt: { $exists: false } }, { $set: set, $inc: { appReminderCount: 1 }, $unset: { appReminderNotBefore: '' } }, { session });
+        if (!claimed.matchedCount) return;
+        for (const target of targets) {
+          const recipient = target.recipient;
+          const body = `Hi ${recipient.name}, ${student.name || 'your student'} has not completed their first Alcovia app login yet. Download the app and sign in: ${original.actionUrl}`;
+          await queueNotification(db, {
+            studentId: student._id, action: 'app-install-reminder', template: 'app-install-reminder',
+            variables: { studentName: student.name, parentName: parent.name, reminderNumber, maxReminders },
+            dedupeKey: `app-install-reminder:${student._id}:${reminderNumber}:${recipient.label}:${target.channel}`,
+            channel: target.channel, recipient: { name: recipient.name, address: target.address },
+            subject: 'Reminder: finish your first Alcovia app login', body, actionUrl: original.actionUrl,
+            guard: 'first-login-not-complete',
+            fallback: isEmail(target.fallbackAddress) || isIndianPhone(target.fallbackAddress) ? { channel: target.fallbackChannel, notification: {
+              template: 'app-install-reminder', recipient: { name: recipient.name, address: target.fallbackAddress },
+              subject: 'Reminder: finish your first Alcovia app login', body, actionUrl: original.actionUrl, guard: 'first-login-not-complete'
+            } } : null,
+            scheduledAt: currentTime
+          }, session);
+        }
+        emitted = await notifyAssignedCro(student._id, {
+          type: finalReminder ? 'app_install_escalation' : 'app_install_reminder',
+          title: finalReminder ? 'Student app setup needs follow-up' : `App setup reminder ${reminderNumber} sent`,
+          message: finalReminder
+            ? `${maxReminders} app setup reminders have been sent to ${parent.name} and the student where a mobile number was provided. Automated reminders are stopped. ${settings.escalation || ''}`
+            : `Reminder ${reminderNumber} of ${maxReminders} has been queued for ${parent.name} and the student where a mobile number was provided.`
+        }, { session, eventKey: `${student._id}:app-install-reminder:${reminderNumber}` }) || [];
       });
       for (const item of emitted) staffNotificationBus.emit(item.audience === 'admin' ? 'admin' : `cro:${item.croId}`, item);
     } finally { await session.endSession(); }
@@ -447,6 +539,7 @@ await syncPaidCroAssignments();
 console.log('MongoDB connected; workflow indexes ready.');
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', database: 'connected' }));
+app.get('/api/app/download', (_req, res) => res.redirect(302, process.env.APP_DOWNLOAD_URL || 'https://alcovia.in/app'));
 app.get('/api/demo', asyncRoute(async (_req, res) => {
   const [students, notifications, settings] = await Promise.all([
     db.collection('students').find().sort({ updatedAt: -1 }).limit(500).toArray(),
@@ -558,25 +651,44 @@ app.post('/api/onboarding/:token/student', asyncRoute(async (req, res) => {
   if (!name || !grade || req.body?.consent !== true || (studentPhone && !isIndianPhone(studentPhone))) return res.status(400).json({ error: 'Enter the student name and grade and accept the parent/guardian consent.' });
   const student = await db.collection('students').findOne({ _id: token.studentId });
   if (!student || student.parentSubmittedAt == null) return res.status(409).json({ error: 'Complete the parent information first.' });
-  const result = await db.collection('students').updateOne({ _id: token.studentId, stage: 'Student details' }, { $set: { name, grade, studentPhone, stage: 'App install', updatedAt: now() } });
-  if (!result.matchedCount) return res.status(409).json({ error: 'Student details have already been submitted.' });
-  await notifyAssignedCro(token.studentId, { type: 'student_profile_complete', title: 'Student profile completed', message: `${name}'s profile is ready and the app install link has been sent.` });
-  await db.collection('onboardingTokens').updateOne({ _id: token._id }, { $set: { status: 'completed', completedAt: now() } });
+  const installStartedAt = now();
   const parentSessionToken = makeToken(), parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
-  await db.collection('sessions').insertOne({ _id: randomUUID(), role: 'parent', studentId: student._id, parentPhone: student.parentPhone, tokenHash: hash(parentSessionToken), createdAt: now(), expiresAt: parentSessionExpiresAt });
   const appLink = process.env.APP_DOWNLOAD_URL || 'https://alcovia.in/app';
   const recipients = [{ label: 'parent', name: student.parentName, phone: student.parentPhone, email: student.parentEmail }];
   if (studentPhone) recipients.push({ label: 'student', name, phone: studentPhone });
-  for (const recipient of recipients) {
-    const suffix = `${token.studentId}:${recipient.label}`;
-    const channelsToSend = recipient.email ? ['email', 'sms', 'whatsapp'] : ['sms', 'whatsapp'];
-    for (const channel of channelsToSend) await queueNotification(db, {
-      studentId: token.studentId, action: 'app-download', template: 'app-download', channel,
-      dedupeKey: `app-download:${suffix}:${channel}`, recipient: { name: recipient.name, address: channel === 'email' ? recipient.email : recipient.phone },
-      subject: 'Download the Alcovia app', body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
-      actionUrl: appLink, guard: 'app-not-installed'
+  const onboardingSession = client.startSession();
+  let submitted = false;
+  try {
+    await onboardingSession.withTransaction(async () => {
+      submitted = false;
+      const result = await db.collection('students').updateOne(
+        { _id: token.studentId, stage: 'Student details', firstLoginAt: null },
+        { $set: { name, grade, studentPhone, stage: 'App install', appInstallStartedAt: installStartedAt, appReminderCount: 0, updatedAt: installStartedAt } },
+        { session: onboardingSession }
+      );
+      if (!result.matchedCount) return;
+      submitted = true;
+      await db.collection('onboardingTokens').updateOne({ _id: token._id, status: 'active' }, { $set: { status: 'completed', completedAt: now() } }, { session: onboardingSession });
+      await db.collection('sessions').insertOne({ _id: randomUUID(), role: 'parent', studentId: student._id, parentPhone: student.parentPhone, tokenHash: hash(parentSessionToken), createdAt: now(), expiresAt: parentSessionExpiresAt }, { session: onboardingSession });
+      for (const recipient of recipients) {
+        const suffix = `${token.studentId}:${recipient.label}`;
+        const channelsToSend = recipient.email ? ['email', 'sms', 'whatsapp'] : ['sms', 'whatsapp'];
+        for (const channel of channelsToSend) await queueNotification(db, {
+          studentId: token.studentId, action: 'app-download', template: 'app-download', channel,
+          dedupeKey: `app-download:${suffix}:${channel}`, recipient: { name: recipient.name, address: channel === 'email' ? recipient.email : recipient.phone },
+          subject: 'Download the Alcovia app', body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+          actionUrl: appLink, guard: 'app-not-installed',
+          fallback: (channel === 'email' ? isIndianPhone(recipient.phone) : isEmail(recipient.email)) ? { channel: channel === 'email' ? 'sms' : 'email', notification: {
+            template: 'app-download', recipient: { name: recipient.name, address: channel === 'email' ? recipient.phone : normalizeEmail(recipient.email) },
+            subject: 'Download the Alcovia app', body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+            actionUrl: appLink, guard: 'app-not-installed'
+          } } : null
+        }, onboardingSession);
+      }
+      await notifyAssignedCro(token.studentId, { type: 'student_profile_complete', title: 'Student profile completed', message: `${name}'s profile is ready and app download instructions have been queued for the family.` }, { session: onboardingSession, eventKey: `${student._id}:student-profile-complete` });
     });
-  }
+  } finally { await onboardingSession.endSession(); }
+  if (!submitted) return res.status(409).json({ error: 'Student details have already been submitted.' });
   processQueue(db, { onFailed: notifyQueueFailure }).catch(error => console.error('Notification worker:', error.message));
   res.json({ ok: true, stage: 'App install', parentSessionToken, parentSessionExpiresAt });
 }));
@@ -597,6 +709,7 @@ app.post('/api/auth/otp/request', asyncRoute(async (req, res) => {
   if (!isIndianPhone(phone)) return res.status(400).json({ error: 'Enter a valid Indian mobile number.' });
   const student = await db.collection('students').findOne({ source: { $in: ['payment', 'trial'] }, stage: { $in: ['App install', 'Active'] }, $or: [{ studentPhone: phone }, { parentPhone: phone }] }, { sort: { updatedAt: -1 } });
   if (!student) return res.status(202).json({ ok: true, message: 'If this number is registered, a verification code will arrive shortly.' });
+  if (!student.appInstalledAt) await db.collection('students').updateOne({ _id: student._id, firstLoginAt: null }, { $set: { appInstalledAt: now(), updatedAt: now() } });
   const activeChallenges = db.collection('otpChallenges');
   const recent = await activeChallenges.countDocuments({ phone, createdAt: { $gte: new Date(Date.now() - 10 * 60000) }, consumedAt: null });
   if (recent >= 3) return res.status(429).json({ error: 'Too many codes requested. Please wait a few minutes.' });
@@ -755,13 +868,19 @@ app.patch('/api/admin/settings', asyncRoute(async (req, res) => {
 }));
 app.get('/api/admin/simulator', asyncRoute(async (_req, res) => {
   const settings = await getSettings(db);
-  const [pendingParents, queuedReminders, recentReminders] = await Promise.all([
+  const [pendingParents, pendingInstalls, queuedReminders, recentReminders, queuedInstallReminders, recentInstallReminders] = await Promise.all([
     db.collection('students').find({ source: { $in: ['payment', 'trial'] }, stage: 'Parent onboarding', parentSubmittedAt: null, reminderEscalatedAt: { $exists: false } }).sort({ createdAt: 1 }).limit(50).project({ name: 1, parentName: 1, reminderCount: 1, onboardingStartedAt: 1, createdAt: 1, lastReminderAt: 1, reminderNotBefore: 1 }).toArray(),
+    db.collection('students').find({ source: { $in: ['payment', 'trial'] }, stage: 'App install', firstLoginAt: null, appReminderEscalatedAt: { $exists: false } }).sort({ appInstallStartedAt: 1 }).limit(50).project({ name: 1, parentName: 1, appReminderCount: 1, appInstallStartedAt: 1, updatedAt: 1, lastAppReminderAt: 1, appReminderNotBefore: 1, appInstalledAt: 1 }).toArray(),
     db.collection('notifications').countDocuments({ action: 'parent-onboarding-reminder', status: 'queued' }),
-    db.collection('notifications').find({ action: 'parent-onboarding-reminder' }).sort({ createdAt: -1 }).limit(20).toArray()
+    db.collection('notifications').find({ action: 'parent-onboarding-reminder' }).sort({ createdAt: -1 }).limit(20).toArray(),
+    db.collection('notifications').countDocuments({ action: 'app-install-reminder', status: 'queued' }),
+    db.collection('notifications').find({ action: 'app-install-reminder' }).sort({ createdAt: -1 }).limit(20).toArray()
   ]);
   const intervalHours = Number(settings.reminderIntervalHours) || 4;
-  res.json({ simulatedAt: settings.simulatedAt || null, currentTime: automationNow(settings), timezone: settings.timezone || 'Asia/Kolkata', reminderIntervalHours: intervalHours, maxReminders: Number(settings.maxReminders) || 3, pendingParents: pendingParents.map(student => ({ ...student, nextReminderAt: student.reminderNotBefore || new Date(new Date(student.lastReminderAt || student.onboardingStartedAt || student.createdAt).getTime() + intervalHours * 3600000) })), queuedReminders, recentReminders });
+  res.json({ simulatedAt: settings.simulatedAt || null, currentTime: automationNow(settings), timezone: settings.timezone || 'Asia/Kolkata', reminderIntervalHours: intervalHours, maxReminders: Number(settings.maxReminders) || 3,
+    pendingParents: pendingParents.map(student => ({ ...student, nextReminderAt: student.reminderNotBefore || new Date(new Date(student.lastReminderAt || student.onboardingStartedAt || student.createdAt).getTime() + intervalHours * 3600000) })),
+    pendingInstalls: pendingInstalls.map(student => ({ ...student, nextReminderAt: student.appReminderNotBefore || new Date(new Date(student.lastAppReminderAt || student.appInstallStartedAt || student.updatedAt).getTime() + intervalHours * 3600000) })),
+    queuedReminders, recentReminders, queuedInstallReminders, recentInstallReminders });
 }));
 app.post('/api/admin/simulator/start', asyncRoute(async (_req, res) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now()).map(part => [part.type, part.value]));
@@ -769,6 +888,7 @@ app.post('/api/admin/simulator/start', asyncRoute(async (_req, res) => {
   const simulatedAt = new Date(`${day}T19:45:00+05:30`);
   await db.collection('settings').updateOne({ _id: 'automation' }, { $set: { simulatedAt, updatedAt: now() } });
   await scheduleParentReminders();
+  await scheduleAppInstallReminders();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt, currentTime: simulatedAt, timezone: 'Asia/Kolkata' });
 }));
@@ -778,6 +898,7 @@ app.post('/api/admin/simulator/advance', asyncRoute(async (req, res) => {
   const settings = await getSettings(db), simulatedAt = new Date(automationNow(settings).getTime() + hours * 3600000);
   await db.collection('settings').updateOne({ _id: 'automation' }, { $set: { simulatedAt, updatedAt: now() } });
   await scheduleParentReminders();
+  await scheduleAppInstallReminders();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt, currentTime: simulatedAt, timezone: 'Asia/Kolkata' });
 }));
@@ -786,8 +907,11 @@ app.post('/api/admin/simulator/reset', asyncRoute(async (_req, res) => {
   await db.collection('settings').updateOne({ _id: 'automation' }, { $unset: { simulatedAt: '' }, $set: { updatedAt: realNow } });
   await db.collection('students').updateMany({ stage: 'Parent onboarding', parentSubmittedAt: null, lastReminderAt: { $gt: realNow } }, [{ $set: { lastReminderAt: realNow } }, { $unset: 'reminderNotBefore' }]);
   await db.collection('students').updateMany({ stage: 'Parent onboarding', parentSubmittedAt: null, reminderNotBefore: { $exists: true } }, { $unset: { reminderNotBefore: '' } });
+  await db.collection('students').updateMany({ stage: 'App install', firstLoginAt: null, lastAppReminderAt: { $gt: realNow } }, [{ $set: { lastAppReminderAt: realNow } }, { $unset: 'appReminderNotBefore' }]);
+  await db.collection('students').updateMany({ stage: 'App install', firstLoginAt: null, appReminderNotBefore: { $exists: true } }, { $unset: { appReminderNotBefore: '' } });
   await db.collection('notifications').updateMany({ status: 'queued', holdReason: 'Outside allowed notification window' }, { $set: { scheduledAt: realNow }, $unset: { holdReason: '' } });
   await scheduleParentReminders();
+  await scheduleAppInstallReminders();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt: null, currentTime: realNow, timezone: 'Asia/Kolkata' });
 }));
@@ -842,11 +966,12 @@ let reminderWorkerRunning = false;
 const reminderTimer = setInterval(async () => {
   if (reminderWorkerRunning) return;
   reminderWorkerRunning = true;
-  try { await scheduleParentReminders(); } catch (error) { console.error('Parent reminder scheduler:', error.message); }
+  try { await scheduleParentReminders(); await scheduleAppInstallReminders(); } catch (error) { console.error('Onboarding reminder scheduler:', error.message); }
   finally { reminderWorkerRunning = false; }
 }, 15000);
 reminderTimer.unref();
 scheduleParentReminders().catch(error => console.error('Parent reminder scheduler:', error.message));
+scheduleAppInstallReminders().catch(error => console.error('App install reminder scheduler:', error.message));
 
 app.use((error, _req, res, _next) => {
   console.error('API request failed:', error.message);

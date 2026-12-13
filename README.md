@@ -60,3 +60,7 @@ These routes require the matching authenticated session. The parent session is c
 ### Implementation status
 
 The client validates private routes against role-specific sessions. Parent and student onboarding steps remain in place on their secure entry URLs.
+
+### Stage 4 assumptions
+
+After the parent and student forms are submitted, the API queues the configurable `APP_DOWNLOAD_URL` to the parent's email and mobile and the student's mobile when provided. The mock app records its first launch when the student requests an OTP (`appInstalledAt`); the first successful OTP verification records `firstLoginAt` and moves the student to `Active`. App setup reminders follow the same IST window, interval, and limit as parent reminders, and stop as soon as that first login succeeds. This launch signal is the v1 install receipt; production APK distribution should send a signed install callback from the Android app.
