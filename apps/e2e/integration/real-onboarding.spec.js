@@ -5,12 +5,14 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
 }) => {
   const parentName = `API Test Parent ${Date.now()}`;
   const email = `api-test-${Date.now()}@example.test`;
+  const parentPhone = `+91${`9${Date.now().toString().slice(-9)}`}`;
+  const studentPhone = `+91${`8${Date.now().toString().slice(-9)}`}`;
 
   await page.goto('/sales');
   const fields = page.locator('.pay-card input');
   await fields.nth(0).fill(parentName);
   await fields.nth(1).fill(email);
-  await fields.nth(2).fill('9876543210');
+  await fields.nth(2).fill(parentPhone.slice(3));
   await fields.nth(3).fill('Pune');
   await page.getByRole('button', { name: 'Pay ₹25,000.00', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a payment method' })).toBeVisible();
@@ -53,7 +55,7 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   await client.getByRole('button', { name: /Continue/ }).click();
   await client.getByLabel('Full Name *').fill('API Integration Student');
   await client.getByLabel('Grade / Year *').selectOption('Grade 8');
-  await client.locator('.parent-form input[type="tel"]').fill('9123456780');
+  await client.locator('.parent-form input[type="tel"]').fill(studentPhone.slice(3));
   await client.getByLabel(/I confirm that I am the parent/).check();
   await client.getByRole('button', { name: /Submit/ }).click();
   await expect(client.getByRole('heading', { name: 'Form Submitted!' })).toBeVisible();
@@ -66,22 +68,22 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   };
   await expect
     .poll(async () =>
-      (await readSmsMessages('+919876543210')).some((message) =>
+      (await readSmsMessages(parentPhone)).some((message) =>
         message.actionUrl?.includes('/app-access/?token='),
       ),
     )
     .toBe(true);
   await expect
     .poll(async () =>
-      (await readSmsMessages('+919123456780')).some((message) =>
+      (await readSmsMessages(studentPhone)).some((message) =>
         message.actionUrl?.includes('/app-access/?token='),
       ),
     )
     .toBe(true);
-  const parentAppLink = (await readSmsMessages('+919876543210')).find((message) =>
+  const parentAppLink = (await readSmsMessages(parentPhone)).find((message) =>
     message.actionUrl?.includes('/app-access/?token='),
   );
-  const studentAppLink = (await readSmsMessages('+919123456780')).find((message) =>
+  const studentAppLink = (await readSmsMessages(studentPhone)).find((message) =>
     message.actionUrl?.includes('/app-access/?token='),
   );
   expect(parentAppLink.actionUrl).not.toContain('/student-onboarding/');

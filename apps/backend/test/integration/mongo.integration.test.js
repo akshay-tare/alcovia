@@ -454,6 +454,171 @@ integrationTest(
 );
 
 integrationTest(
+  'CRO dashboards, parents, attention, engagement and notifications stay within Mongo assignment scope',
+  async () => {
+    const croId = randomUUID();
+    const assignedId = randomUUID();
+    const otherId = randomUUID();
+    const cro = {
+      _id: croId,
+      name: `Scoped CRO ${croId.slice(0, 8)}`,
+      email: `${croId}@example.test`,
+      status: 'Active',
+    };
+    const scopeFor = (owner) => ({
+      $or: [{ cro: owner.name }, { parentCro: owner.name }, { studentCro: owner.name }],
+    });
+    await models.croUsers.insertOne(cro);
+    await models.students.insertMany([
+      {
+        _id: assignedId,
+        name: 'Scoped Assigned Student',
+        parentName: 'Scoped Parent',
+        parentEmail: 'scoped-parent@example.test',
+        parentPhone: '+919876543210',
+        stage: 'Parent onboarding',
+        cro: cro.name,
+        source: 'payment',
+        updatedAt: new Date(Date.now() - 9 * 3600000),
+      },
+      {
+        _id: otherId,
+        name: 'Scoped Other Student',
+        parentName: 'Other Parent',
+        parentEmail: 'other-parent@example.test',
+        parentPhone: '+919876543211',
+        stage: 'Active',
+        cro: 'Unrelated CRO',
+        source: 'payment',
+      },
+    ]);
+    await models.studyLogs.insertMany([
+      { _id: randomUUID(), studentId: assignedId, minutes: 60, createdAt: new Date() },
+      { _id: randomUUID(), studentId: otherId, minutes: 30, createdAt: new Date() },
+    ]);
+    const assignedNotification = randomUUID();
+    const otherNotification = randomUUID();
+    await models.notifications.insertMany([
+      {
+        _id: assignedNotification,
+        studentId: assignedId,
+        action: 'scoped-action',
+        status: 'failed',
+        channel: 'email',
+        createdAt: new Date(),
+      },
+      {
+        _id: otherNotification,
+        studentId: otherId,
+        action: 'unrelated-action',
+        status: 'failed',
+        channel: 'email',
+        createdAt: new Date(),
+      },
+    ]);
+    const ownStaffNotification = randomUUID();
+    await models.staffNotifications.insertMany([
+      {
+        _id: ownStaffNotification,
+        audience: 'cro',
+        croId,
+        read: false,
+        createdAt: new Date(),
+      },
+      {
+        _id: randomUUID(),
+        audience: 'cro',
+        croId: randomUUID(),
+        read: false,
+        createdAt: new Date(),
+      },
+    ]);
+
+    const sentLinks = [];
+    const controller = createCroController({
+      asyncRoute,
+      clientBaseUrl: () => 'https://client.example.test',
+      croStudentScope: scopeFor,
+      models,
+      now: () => new Date(),
+      randomUUID,
+      processQueue: async () => {},
+      sendParentOnboardingLink: async (_models, payload) => sentLinks.push(payload),
+    });
+    const req = { staffSession: { croId }, query: {} };
+
+    const dashboard = mockResponse();
+    await controller.getCroDashboard(req, dashboard);
+    assert.deepEqual(
+      dashboard.body.students.map((student) => student._id),
+      [assignedId],
+    );
+    assert.equal(dashboard.body.total, 1);
+
+    const parents = mockResponse();
+    await controller.getCroParents(req, parents);
+    assert.equal(parents.body.length, 1);
+    assert.equal(parents.body[0].name, 'Scoped Parent');
+
+    const attention = mockResponse();
+    await controller.getCroAttention(req, attention);
+    assert.deepEqual(
+      attention.body.map((student) => student._id),
+      [assignedId],
+    );
+
+    const engagement = mockResponse();
+    await controller.getCroEngagement(req, engagement);
+    assert.equal(engagement.body.total, 1);
+    assert.equal(engagement.body.activity.studyLogs, 1);
+
+    const notifications = mockResponse();
+    await controller.getCroStudentsBystudentIdNotifications(
+      { ...req, params: { studentId: assignedId } },
+      notifications,
+    );
+    assert.deepEqual(
+      notifications.body.map((item) => item._id),
+      [assignedNotification],
+    );
+    const allowedResend = mockResponse();
+    await controller.postCroStudentsBystudentIdResend(
+      { ...req, params: { studentId: assignedId } },
+      allowedResend,
+    );
+    assert.equal(allowedResend.statusCode, 202);
+    assert.equal(sentLinks.length, 1);
+    assert.equal(sentLinks[0].studentId, assignedId);
+    const deniedNotifications = mockResponse();
+    await controller.getCroStudentsBystudentIdNotifications(
+      { ...req, params: { studentId: otherId } },
+      deniedNotifications,
+    );
+    assert.equal(deniedNotifications.statusCode, 404);
+
+    const croNotifications = mockResponse();
+    await controller.getCroNotifications(req, croNotifications);
+    assert.deepEqual(
+      croNotifications.body.items.map((item) => item._id),
+      [ownStaffNotification],
+    );
+    await controller.patchCroNotificationsReadAll(req, mockResponse());
+    assert.equal(
+      (await models.staffNotifications.findOne({ _id: ownStaffNotification })).read,
+      true,
+    );
+
+    const deniedResend = mockResponse();
+    await controller.postCroStudentsBystudentIdResend(
+      { ...req, params: { studentId: otherId } },
+      deniedResend,
+    );
+    assert.equal(deniedResend.statusCode, 404);
+    assert.equal(sentLinks.length, 1);
+  },
+);
+
+integrationTest(
   'admin notification history filters to the requested student in Mongo',
   async () => {
     const studentOne = randomUUID();
