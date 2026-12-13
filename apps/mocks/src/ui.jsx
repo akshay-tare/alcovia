@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Check, CheckCheck, CheckCircle2, ChevronDown, X, Mail as MailIcon,
   CreditCard, Landmark, Wallet, Mail, MessageCircle, MoreVertical, Paperclip, Plus, Search,
@@ -6,12 +6,6 @@ import {
 } from 'lucide-react';
 
 const channels = ['Email', 'SMS', 'WhatsApp'];
-const messages = {
-  Email: { title: 'Parent onboarding link', body: 'Your next step: meet your student’s Alcovia guide. Open your secure onboarding link: alcovia.app/onboard/demo-4821', time: '10:18 AM' },
-  SMS: { title: 'Your Alcovia onboarding link', body: 'Hi Meera, welcome to Alcovia! Complete Aarav’s setup here: alcovia.app/onboard/demo-4821', time: '10:18 AM' },
-  WhatsApp: { title: 'Alcovia Welcome', body: 'Hi Meera 👋 Aarav’s journey starts here! Tap to complete parent onboarding: alcovia.app/onboard/demo-4821', time: '10:18 AM' }
-};
-
 function App() {
   const [tab, setTab] = useState(window.location.pathname === '/sales' ? 'Sales page' : 'Payments');
   const [channel, setChannel] = useState('Email');
@@ -25,6 +19,13 @@ function App() {
   const [paymentStatus, setPaymentStatus] = useState('');
   const [selectedMethod, setSelectedMethod] = useState('UPI');
   const [inboxes, setInboxes] = useState({ Email: [], SMS: [], WhatsApp: [] });
+  const [accounts, setAccounts] = useState({ Email: [], SMS: [], WhatsApp: [] });
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentId, setPaymentId] = useState('');
+  const [delivery, setDelivery] = useState([]);
+  const [checkoutKey, setCheckoutKey] = useState('');
+  const [inboxRefresh, setInboxRefresh] = useState(0);
+  const [paymentRows, setPaymentRows] = useState([]);
 
   const openChannel = name => { setChannel(name); setTab(name); };
   const startPayment = () => {
@@ -33,18 +34,56 @@ function App() {
     if (!/^\+91[6-9]\d{9}$/.test(phone)) { setResult('Enter a valid Indian mobile number with +91.'); return; }
     if (!city.trim()) { setResult('Enter your city.'); return; }
     setResult('');
+    setCheckoutKey(crypto.randomUUID());
     setPaymentStatus('choosing');
   };
-  const completePayment = success => {
-    setPaymentStatus(success ? 'success' : 'failed');
-    if (!success) return;
-    setAccount(email);
-    setInboxes({
-      Email: [{ ...messages.Email, email }],
-      SMS: [{ ...messages.SMS, phone }],
-      WhatsApp: [{ ...messages.WhatsApp, phone }]
-    });
+  const completePayment = async success => {
+    setPaymentBusy(true);
+    try {
+      const response = await fetch('/api/payments/mock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idempotencyKey: checkoutKey, status: success ? 'captured' : 'failed', amount: 2500000, parent: { name: customerName, email, phone, city } }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'The payment could not be recorded.');
+      setPaymentId(data.payment?._id || '');
+      setDelivery(data.delivery || []);
+      setAccount(email);
+      setResult('');
+      setPaymentStatus(success ? 'success' : 'failed');
+    } catch (error) {
+      setResult(error.message);
+    } finally { setPaymentBusy(false); }
   };
+
+  useEffect(() => {
+    if (tab !== 'Payments') return;
+    let active = true;
+    const refreshPayments = () => fetch('/api/mock/payments').then(r=>r.ok?r.json():[]).then(rows=>{if(active)setPaymentRows(rows)}).catch(()=>{});
+    refreshPayments();
+    const timer=setInterval(refreshPayments,3000);
+    return()=>{active=false;clearInterval(timer)};
+  },[tab]);
+
+  useEffect(() => {
+    if (tab === 'Sales page' || tab === 'Payments') return;
+    let active = true;
+    const refresh = async () => {
+      const channelKey = channel.toLowerCase();
+      try {
+        const accountResponse = await fetch(`/api/mock/accounts?channel=${channelKey}`);
+        const accountList = await accountResponse.json();
+        if (!active) return;
+        setAccounts(previous => ({ ...previous, [channel]: accountList }));
+        const chosen = accountList.some(item => item.address === account) ? account : accountList[0]?.address || '';
+        if (chosen !== account) setAccount(chosen);
+        if (!chosen) { setInboxes(previous => ({ ...previous, [channel]: [] })); return; }
+        const inboxResponse = await fetch(`/api/mock/inbox/${channelKey}?address=${encodeURIComponent(chosen)}`);
+        const inbox = await inboxResponse.json();
+        if (active) setInboxes(previous => ({ ...previous, [channel]: inbox.messages || [] }));
+      } catch { if (active) setInboxes(previous => ({ ...previous, [channel]: [] })); }
+    };
+    refresh();
+    const timer = setInterval(refresh, 2500);
+    return () => { active = false; clearInterval(timer); };
+  }, [tab, channel, account, inboxRefresh]);
 
   const brandMark = <img src="/alcovia-horizontal.svg" alt="Alcovia" />;
   const contactFields = <>
@@ -100,33 +139,28 @@ function App() {
     </section>
     {paymentStatus && <div className="payment-overlay"><section className="payment-modal">
       <header className="modal-head"><div>{brandMark}<span>TEST MODE</span></div><button aria-label="Close" onClick={() => setPaymentStatus('')}><X /></button></header>
-      {paymentStatus === 'choosing' ? <><h2>Choose a payment method</h2><div className="modal-amount">Amount <b>₹25,000.00</b></div><div className="method-list">{['UPI','Cards','Netbanking','Wallets'].map(m=><button key={m} className={selectedMethod===m?'selected':''} onClick={()=>setSelectedMethod(m)}><span className="method-radio">{selectedMethod===m&&<i/>}</span><span className={'method-icon ' + m.toLowerCase()}>{m==='UPI'?<i/>:m==='Cards'?<CreditCard/>:m==='Netbanking'?<Landmark/>:<Wallet/>}</span><b>{m}</b></button>)}</div><div className="test-notice"><ShieldCheck size={18}/><span>Test payment only. No money will be charged.</span></div><div className="modal-actions"><button onClick={()=>completePayment(true)}>Simulate success</button><button className="decline" onClick={()=>completePayment(false)}>Simulate failure</button></div></> : paymentStatus === 'failed' ? <div className="payment-outcome failed"><div className="outcome-icon"><X/></div><h2>Payment failed</h2><div className="success-amount">₹ 25,000.00</div><p>The test payment was declined. No money was charged.</p><div className="outcome-details"><span>Payment method<b>{selectedMethod}</b></span><span>Reference<b>pay_test_123457</b></span></div><p>Your onboarding link will be sent after successful payment.</p><button className="outcome-primary" onClick={()=>setPaymentStatus('choosing')}>Retry payment</button><button className="outcome-secondary" onClick={()=>setPaymentStatus('')}>Change payment method</button></div> : <div className="payment-outcome succeeded"><div className="outcome-icon"><Check/></div><h2>Payment successful</h2><div className="success-amount">₹25,000.00</div><p>Payment ID&nbsp; <b>pay_test_123456</b></p><div className="onboarding-sent"><b><CheckCircle2/> Parent onboarding link sent</b><span><Smartphone/> SMS <b>{phone}</b></span><span><Mail/> Email <b>{email}</b></span><small>Open the link to complete parent onboarding.</small></div><button className="outcome-primary" onClick={()=>setPaymentStatus('')}>Done</button></div>}
+      {paymentStatus === 'choosing' ? <><h2>Choose a payment method</h2><div className="modal-amount">Amount <b>₹25,000.00</b></div><div className="method-list">{['UPI','Cards','Netbanking','Wallets'].map(m=><button key={m} className={selectedMethod===m?'selected':''} onClick={()=>setSelectedMethod(m)}><span className="method-radio">{selectedMethod===m&&<i/>}</span><span className={'method-icon ' + m.toLowerCase()}>{m==='UPI'?<i/>:m==='Cards'?<CreditCard/>:m==='Netbanking'?<Landmark/>:<Wallet/>}</span><b>{m}</b></button>)}</div><div className="test-notice"><ShieldCheck size={18}/><span>Test payment only. No money will be charged.</span></div><div className="modal-actions"><button onClick={()=>completePayment(true)}>Simulate success</button><button className="decline" onClick={()=>completePayment(false)}>Simulate failure</button></div></> : paymentStatus === 'failed' ? <div className="payment-outcome failed"><div className="outcome-icon"><X/></div><h2>Payment failed</h2><div className="success-amount">₹ 25,000.00</div><p>The test payment was declined. No money was charged.</p><div className="outcome-details"><span>Payment method<b>{selectedMethod}</b></span><span>Reference<b>{paymentId || 'Failed payment'}</b></span></div><p>Your onboarding link will be sent after successful payment.</p><button className="outcome-primary" onClick={()=>setPaymentStatus('choosing')}>Retry payment</button><button className="outcome-secondary" onClick={()=>setPaymentStatus('')}>Change payment method</button></div> : <div className="payment-outcome succeeded"><div className="outcome-icon"><Check/></div><h2>Payment successful</h2><div className="success-amount">₹25,000.00</div><p>Payment ID&nbsp; <b>{paymentId || 'Recorded'}</b></p><div className="onboarding-sent"><b><CheckCircle2/> {delivery.length && delivery.every(item=>item.status==='delivered')?'Parent onboarding link sent':'Parent onboarding notifications queued'}</b><span><Smartphone/> SMS <b>{phone}</b></span><span><Mail/> Email <b>{email}</b></span><small>Open the link to complete parent onboarding.</small></div><button className="outcome-primary" onClick={()=>setPaymentStatus('')}>Done</button></div>}
       <footer className="modal-powered"><span>Powered by</span><img src="/razorpay-logo.svg" alt="Razorpay"/></footer>
     </section></div>}
   </main></div>;
 
   const paymentsView = <div className="payments-layout">
     <div className="payments-heading"><div><span className="eyebrow">PAYMENT OPERATIONS</span><h1>Payments</h1><p>Razorpay sales and checkout activity.</p></div><a className="sales-link" href="/sales" target="_blank" rel="noopener noreferrer"><Plus size={16} /> Open Razorpay sales page <ArrowRight size={16} /></a></div>
-    <div className="payment-stats"><div><small>Total collected</small><b>₹75,000</b><span>3 successful payments</span></div><div><small>Pending</small><b>₹25,000</b><span>1 payment awaiting confirmation</span></div><div><small>Failed</small><b>1</b><span>Needs no manual retry</span></div></div>
+    <div className="payment-stats"><div><small>Total collected</small><b>₹{(paymentRows.filter(x=>x.status==='captured').reduce((sum,x)=>sum+Number(x.amount||0),0)/100).toLocaleString('en-IN')}</b><span>{paymentRows.filter(x=>x.status==='captured').length} successful payments</span></div><div><small>Pending</small><b>{paymentRows.filter(x=>x.status==='pending').length}</b><span>Awaiting confirmation</span></div><div><small>Failed</small><b>{paymentRows.filter(x=>x.status==='failed').length}</b><span>Recorded attempts</span></div></div>
     <section className="payments-card"><div className="payments-tools"><label><Search size={16} /><input placeholder="Search payments" /></label><button>All statuses <ChevronDown size={14} /></button><button>Last 30 days <ChevronDown size={14} /></button></div>
       <table><thead><tr><th>Payment</th><th>Parent / student</th><th>Contact</th><th>Amount</th><th>Status</th><th>Created</th><th /></tr></thead>
-        <tbody>{[
-          ['pay_8f42a1', 'Aarav Sharma', 'meera.sharma@email.com', '₹25,000', 'Captured', 'Dec 13, 10:18 AM'],
-          ['pay_7c19d2', 'Diya Singh', 'anjali.singh@email.com', '₹25,000', 'Captured', 'Dec 12, 4:42 PM'],
-          ['pay_5b30e8', 'Vivaan Khanna', 'pooja.khanna@email.com', '₹25,000', 'Pending', 'Dec 12, 1:05 PM'],
-          ['pay_3a61f0', 'Karan Mehta', 'ritu.mehta@email.com', '₹25,000', 'Failed', 'Dec 11, 11:26 AM']
-        ].map(row => <tr key={row[0]}><td><b>{row[0]}</b><small>Alcovia Launchpad</small></td><td>{row[1]}</td><td>{row[2]}</td><td><b>{row[3]}</b></td><td><span className={'payment-status ' + row[4].toLowerCase()}>{row[4]}</span></td><td>{row[5]}</td><td><MoreVertical size={16} /></td></tr>)}</tbody>
+        <tbody>{paymentRows.map(row => <tr key={row._id}><td><b>{row._id}</b><small>Alcovia Launchpad</small></td><td>{row.customer?.name||'—'}</td><td>{row.customer?.email||row.customer?.phone||'—'}</td><td><b>₹{(Number(row.amount||0)/100).toLocaleString('en-IN')}</b></td><td><span className={'payment-status '+row.status}>{row.status}</span></td><td>{new Date(row.createdAt).toLocaleString()}</td><td><MoreVertical size={16}/></td></tr>)}</tbody>
       </table>
     </section>
   </div>;
 
   const inboxView = <div className="inbox-layout">
-    <div className="inbox-head"><div className={'channel-logo ' + channel.toLowerCase()}>{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><div><h1>{channel} inbox</h1><p>Select an account to preview received notifications.</p></div><button className="inbox-refresh" onClick={() => setInboxes({ ...inboxes })}>Refresh</button></div>
+    <div className="inbox-head"><div className={'channel-logo ' + channel.toLowerCase()}>{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><div><h1>{channel} inbox</h1><p>Select an account to preview received notifications.</p></div><button className="inbox-refresh" onClick={() => setInboxRefresh(value=>value+1)}>Refresh</button></div>
     <div className="inbox-card"><div className="account-bar"><div className="account-label">SIGNED IN AS</div>
-      {inboxes[channel].length ? <select value={channel === 'Email' ? email : phone} onChange={e => channel === 'Email' ? setEmail(e.target.value) : setPhone(e.target.value)}><option>{channel === 'Email' ? email : phone}</option></select> : <div className="empty-account">No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'} accounts yet <ChevronDown size={15} /></div>}
+      {accounts[channel].length ? <select value={account} onChange={e => setAccount(e.target.value)}>{accounts[channel].map(item=><option key={item._id} value={item.address}>{item.address}</option>)}</select> : <div className="empty-account">No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'} accounts yet <ChevronDown size={15} /></div>}
       <button title="Add account" onClick={() => setTab('Sales page')}><Plus size={17} /> Add account</button>
     </div>
-      {inboxes[channel].length ? channel === 'Email' ? <div className="email-view"><div className="email-toolbar"><ArrowLeft /><Check size={17} /><MoreVertical /></div><h2>{inboxes.Email[0].title}</h2><div className="email-from"><div className="sender-avatar">A</div><div><b>Alcovia Launchpad</b><small>to {account}</small></div><span>{inboxes.Email[0].time}</span></div><div className="email-body"><p>Hi Meera,</p><p>Aarav’s Alcovia journey is ready to begin. Please complete the parent setup form to help us personalize his experience.</p><p><a href="#onboarding">Complete parent onboarding <ArrowRight size={14} /></a></p><p>This secure link is unique to your family and expires in 7 days.</p><p>Warmly,<br />Team Alcovia</p></div></div> : <div className="chat-view"><div className="chat-top"><div className="sender-avatar">A</div><div><b>Alcovia Launchpad</b><small>{channel === 'WhatsApp' ? 'Business account · verified' : 'Alcovia notifications'}</small></div><MoreVertical /></div><div className="chat-wall"><div className="day-pill">TODAY</div><div className="bubble">{inboxes[channel][0].body}<small>{inboxes[channel][0].time} <CheckCheck size={14} /></small></div></div><div className="chat-compose"><Smile /><span>This is a read-only demo inbox</span><Paperclip /><Send /></div></div> : <div className="empty-inbox"><div className="empty-illustration">{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><h2>Your {channel} inbox is empty</h2><p>Complete a successful checkout to create a demo account and receive the onboarding message here.</p><button onClick={() => setTab('Sales page')}>Open Razorpay sales page <ArrowRight size={16} /></button></div>}
+      {inboxes[channel].length ? channel === 'Email' ? <div className="email-view"><div className="email-toolbar"><ArrowLeft /><Check size={17} /><MoreVertical /></div><h2>{inboxes.Email[0].subject}</h2><div className="email-from"><div className="sender-avatar">A</div><div><b>{inboxes.Email[0].from}</b><small>to {account}</small></div><span>{new Date(inboxes.Email[0].createdAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span></div><div className="email-body"><p>{inboxes.Email[0].body}</p>{inboxes.Email[0].actionUrl&&<p><a href={inboxes.Email[0].actionUrl}>Continue secure onboarding <ArrowRight size={14}/></a></p>}</div></div> : <div className="chat-view"><div className="chat-top"><div className="sender-avatar">A</div><div><b>{inboxes[channel][0].from}</b><small>{channel === 'WhatsApp' ? 'Business account · verified' : 'Alcovia notifications'}</small></div><MoreVertical /></div><div className="chat-wall"><div className="day-pill">TODAY</div><div className="bubble">{inboxes[channel][0].body}{inboxes[channel][0].actionUrl&&<a className="message-link" href={inboxes[channel][0].actionUrl}>Open Alcovia link</a>}<small>{new Date(inboxes[channel][0].createdAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} <CheckCheck size={14} /></small></div></div><div className="chat-compose"><Smile /><span>This is a read-only demo inbox</span><Paperclip /><Send /></div></div> : <div className="empty-inbox"><div className="empty-illustration">{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><h2>Your {channel} inbox is empty</h2><p>Complete a successful checkout to create a demo account and receive the onboarding message here.</p><button onClick={() => setTab('Sales page')}>Open Razorpay sales page <ArrowRight size={16} /></button></div>}
     </div><div className="inbox-foot"><span><CheckCircle2 size={15} /> Mock receiver · messages appear after notification dispatch</span><span>Preview only</span></div>
   </div>;
 

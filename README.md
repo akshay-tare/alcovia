@@ -9,6 +9,13 @@ An early UI-first build for the Alcovia take-home. It contains separate React ap
 3. Run `npm install`, then `npm run seed`, then `npm run dev`.
 4. Open the client at `http://localhost:5173`, admin at `http://localhost:5174`, mocks at `http://localhost:5175`, and API health at `http://localhost:3000/health`.
 
+### Staff sign-in
+
+- Admin: use `ADMIN_USERNAME` and `ADMIN_PASSWORD` from the ignored root `.env` file. Set both before starting the API.
+- CRO: choose **CRO** on the admin sign-in screen, request a code using an active CRO email, then read the six-digit OTP in the mock email inbox at `http://localhost:5175`.
+- The API stores staff sessions in MongoDB and requires a matching bearer token for admin and CRO workspace endpoints. CRO accounts are seeded on API startup; active preview accounts are `neha@example.com`, `rohit@example.com`, `arjun@example.com`, and `sana@example.com`.
+- CROs have access only to Overview, Students, Parents, Needs attention, and Engagement. Their API results are scoped to their assignment. The bell uses MongoDB-backed read/unread notifications and an authenticated Server-Sent Events stream; if the API is later run on multiple instances, use a shared pub/sub broker such as Redis for cross-instance push delivery.
+
 Demo data is seeded into the separate `alcovia_takehome_demo` database. The UI is being built before the workflow engine; integrations and scheduling are added in later stages.
 
 ## Client routes and access model
@@ -39,7 +46,7 @@ OTP verification is the second step of [`/student-onboarding/`](http://localhost
 
 ### Private app routes
 
-These routes require an authenticated student session. Unauthenticated requests should redirect to `/student-onboarding/`.
+These routes require the matching authenticated session. The parent session is created after verified parent onboarding completes; student routes require a student session. Unauthenticated requests redirect to `/student-onboarding/`.
 
 | URL | Screen |
 | --- | --- |
@@ -48,7 +55,20 @@ These routes require an authenticated student session. Unauthenticated requests 
 | [`/mentors/`](http://localhost:5173/mentors/) | Mentors |
 | [`/account/`](http://localhost:5173/account/) | Account |
 | [`/study-log/`](http://localhost:5173/study-log/) | Add a study log |
+| [`/parent/`](http://localhost:5173/parent/) | Parent family dashboard |
 
 ### Implementation status
 
-The app section URLs and in-place onboarding steps are present in the client UI. Session checks, signed-link creation and validation, token expiry and single-use enforcement, and redirect rules are backend integration work; the current UI build does not yet enforce those access rules.
+The client validates private routes against role-specific sessions. Parent and student onboarding steps remain in place on their secure entry URLs.
+
+### Stage 5 assumptions
+
+The admin question builder saves a MongoDB draft and publishes a versioned flow for students. The backend serves only the next reachable question and records each answer before resolving its branch; the exam question is therefore unreachable after a “No” answer. This decision stays rule-based so eligibility and question visibility are deterministic and auditable. No LLM is used to choose questions or interpret answers in v1; a later optional LLM could summarize free-text goals, while routing remains rules-driven.
+
+### Stage 6 assumptions
+
+After a student finishes the question flow, a daily worker checks study logs at the configured IST time (default 6:00 PM). If a log is missing, it nudges the student's registered mobile by SMS and WhatsApp; after a successful student delivery and the configured delay (default 4 hours), it follows up with the parent. Three consecutive missed log days escalate to the assigned CRO with the last activity context. Admins can configure the nudge time, parent delay, escalation threshold, and session reminder lead time, while the shared quiet-hours and channel pause controls still apply. Admins schedule class or mentor sessions in Engagement; reminders go to student and parent, the CRO gets an in-app alert, and an uncompleted session is marked missed 30 minutes after its scheduled start. A study log or manually resolved session closes the corresponding follow-up.
+
+### Stage 4 assumptions
+
+After the parent and student forms are submitted, the API queues the configurable `APP_DOWNLOAD_URL` to the parent's email and mobile and the student's mobile when provided. The mock app records its first launch when the student requests an OTP (`appInstalledAt`); the first successful OTP verification records `firstLoginAt` and moves the student to `Active`. App setup reminders follow the same IST window, interval, and limit as parent reminders, and stop as soon as that first login succeeds. This launch signal is the v1 install receipt; production APK distribution should send a signed install callback from the Android app.
