@@ -13,6 +13,9 @@ const templateSeed = [
   { _id: 'app-install-reminder', name: 'App Install Reminder', description: 'Reminder to install and sign in', channels: ['sms', 'whatsapp', 'email'], content: { sms: { body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' }, whatsapp: { body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' }, email: { subject: 'Reminder: finish your Alcovia app setup', body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' } } },
   { _id: 'otp', name: 'Verification Code', description: 'Sign-in verification code', channels: ['sms', 'whatsapp'], content: { sms: { body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.' }, whatsapp: { body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.' } } },
   { _id: 'cro-login-otp', name: 'CRO Login Code', description: 'CRO sign-in verification code', channels: ['email'], content: { email: { subject: 'Your Alcovia admin sign-in code', body: 'Your Alcovia sign-in code is {{code}}. It expires in 5 minutes.' } } },
+  { _id: 'study-log-student', name: 'Daily Study Nudge', description: 'Student reminder when a daily study log is missing', channels: ['sms', 'whatsapp'], content: { sms: { body: 'Hi {{studentName}}, remember to add your study log for today in Alcovia.' }, whatsapp: { body: 'Hi {{studentName}}, remember to add your study log for today in Alcovia.' } } },
+  { _id: 'study-log-parent', name: 'Parent Study Follow-up', description: 'Parent follow-up when today’s study log is still missing', channels: ['sms', 'whatsapp', 'email'], content: { sms: { body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.' }, whatsapp: { body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.' }, email: { subject: 'Study log reminder for {{studentName}}', body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.' } } },
+  { _id: 'mentor-session-reminder', name: 'Mentor Session Update', description: 'Upcoming or missed class and mentor session', channels: ['sms', 'whatsapp', 'email'], content: { sms: { body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.' }, whatsapp: { body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.' }, email: { subject: '{{sessionStatus}} session: {{sessionTitle}}', body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.' } } },
   ...[
     ['fee-reminder', 'Fee Reminder', 'Payment due notification'], ['attendance-alert', 'Attendance Alert', 'Student absence notification'], ['event-announcement', 'Event Announcement', 'Upcoming school event details'], ['exam-schedule', 'Exam Schedule', 'Exam dates and instructions'], ['result-update', 'Result Update', 'Exam results notification'], ['general-update', 'General Update', 'Important school update']
   ].map(([id, name, description]) => ({ _id: id, name, description, channels: ['whatsapp'], content: { whatsapp: { body: 'Hello {{parentName}}, {{studentName}}: {{message}}' } } }))
@@ -30,7 +33,8 @@ const renderTemplate = (value, variables = {}) => String(value || '').replace(/{
 
 export const defaultSettings = {
   _id: 'automation', timezone: 'Asia/Kolkata', quietHours: { start: '20:00', end: '08:00' },
-  reminderIntervalHours: 4, maxReminders: 3, escalation: 'Notify the assigned CRO after the final parent reminder and stop automated parent reminders.', simulatedAt: null, services: {
+  reminderIntervalHours: 4, maxReminders: 3, dailyStudyNudgeTime: '18:00', parentStudyFollowUpHours: 4, inactivityEscalationDays: 3, sessionReminderHours: 24,
+  escalation: 'Notify the assigned CRO after repeated missed study logs and include the last activity date.', simulatedAt: null, services: {
     email: { enabled: true, failNext: 0 }, sms: { enabled: true, failNext: 0 }, whatsapp: { enabled: true, failNext: 0 }
   }, updatedAt: now()
 };
@@ -52,6 +56,16 @@ export function isIndianPhone(phone) { return /^\+91[6-9]\d{9}$/.test(normalizeP
 export async function getSettings(db) {
   await db.collection('settings').updateOne({ _id: 'automation' }, { $setOnInsert: defaultSettings }, { upsert: true });
   const current = await db.collection('settings').findOne({ _id: 'automation' });
+  const legacyEscalation = 'Notify the assigned CRO after the final parent reminder and stop automated parent reminders.';
+  const newDefaults = ['dailyStudyNudgeTime', 'parentStudyFollowUpHours', 'inactivityEscalationDays', 'sessionReminderHours'].reduce((defaults, key) => {
+    if (current[key] === undefined) defaults[key] = defaultSettings[key];
+    return defaults;
+  }, {});
+  if (current.escalation === legacyEscalation) newDefaults.escalation = defaultSettings.escalation;
+  if (Object.keys(newDefaults).length) {
+    await db.collection('settings').updateOne({ _id: 'automation' }, { $set: newDefaults });
+    Object.assign(current, newDefaults);
+  }
   const services = { ...defaultSettings.services };
   for (const channel of channels) {
     const value = current.services?.[channel];
@@ -171,6 +185,11 @@ async function actionAlreadyComplete(db, notification) {
   if (notification.guard === 'parent-not-submitted') return Boolean(student.parentSubmittedAt || student.stage === 'Student details' || student.stage === 'App install' || student.stage === 'Active');
   if (notification.guard === 'app-not-installed') return Boolean(student.appInstalledAt || student.firstLoginAt);
   if (notification.guard === 'first-login-not-complete') return Boolean(student.firstLoginAt);
+  if (notification.guard === 'study-log-missing' && notification.variables?.dayKey) {
+    const dayStart = new Date(`${notification.variables.dayKey}T00:00:00+05:30`);
+    const dayEnd = new Date(dayStart.getTime() + 86400000);
+    return Boolean(await db.collection('studyLogs').findOne({ studentId: student._id, createdAt: { $gte: dayStart, $lt: dayEnd } }));
+  }
   return false;
 }
 
@@ -220,7 +239,7 @@ export async function processQueue(db, { onFailed } = {}) {
           _id: randomUUID(), accountId: account._id, channel, from: 'Alcovia Launchpad',
           subject: title, preview: item.body?.slice(0, 180) || '', body: item.body || '',
           actionUrl: item.actionUrl || '', studentId: item.studentId,
-          status: 'delivered', createdAt: now(), readAt: null
+          status: 'delivered', createdAt: deliveryTime, readAt: null
         };
         await db.collection('mockMessages').insertOne(message);
         await db.collection('notifications').updateOne({ _id: item._id }, { $set: { status: 'delivered', deliveredAt: message.createdAt, mockAccountId: account._id, mockMessageId: message._id, updatedAt: now() } });

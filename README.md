@@ -65,6 +65,10 @@ The client validates private routes against role-specific sessions. Parent and s
 
 The admin question builder saves a MongoDB draft and publishes a versioned flow for students. The backend serves only the next reachable question and records each answer before resolving its branch; the exam question is therefore unreachable after a “No” answer. This decision stays rule-based so eligibility and question visibility are deterministic and auditable. No LLM is used to choose questions or interpret answers in v1; a later optional LLM could summarize free-text goals, while routing remains rules-driven.
 
+### Stage 6 assumptions
+
+After a student finishes the question flow, a daily worker checks study logs at the configured IST time (default 6:00 PM). If a log is missing, it nudges the student's registered mobile by SMS and WhatsApp; after a successful student delivery and the configured delay (default 4 hours), it follows up with the parent. Three consecutive missed log days escalate to the assigned CRO with the last activity context. Admins can configure the nudge time, parent delay, escalation threshold, and session reminder lead time, while the shared quiet-hours and channel pause controls still apply. Admins schedule class or mentor sessions in Engagement; reminders go to student and parent, the CRO gets an in-app alert, and an uncompleted session is marked missed 30 minutes after its scheduled start. A study log or manually resolved session closes the corresponding follow-up.
+
 ### Stage 4 assumptions
 
 After the parent and student forms are submitted, the API queues the configurable `APP_DOWNLOAD_URL` to the parent's email and mobile and the student's mobile when provided. The mock app records its first launch when the student requests an OTP (`appInstalledAt`); the first successful OTP verification records `firstLoginAt` and moves the student to `Active`. App setup reminders follow the same IST window, interval, and limit as parent reminders, and stop as soon as that first login succeeds. This launch signal is the v1 install receipt; production APK distribution should send a signed install callback from the Android app.

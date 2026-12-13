@@ -44,6 +44,9 @@ await Promise.all([
   db.collection('staffNotifications').createIndex({ audience: 1, croId: 1, createdAt: -1 }),
   db.collection('staffNotifications').createIndex({ audience: 1, read: 1, createdAt: -1 }),
   db.collection('studyLogs').createIndex({ studentId: 1, createdAt: -1 }),
+  db.collection('engagementDaily').createIndex({ studentId: 1, dayKey: 1 }, { unique: true }),
+  db.collection('mentorSessions').createIndex({ startsAt: 1, status: 1 }),
+  db.collection('mentorSessions').createIndex({ studentId: 1, startsAt: 1 }),
   db.collection('linkRequests').createIndex({ studentId: 1, status: 1 }, { unique: true, partialFilterExpression: { status: 'pending' } })
 ]);
 await db.collection('settings').updateOne({ _id: 'automation' }, { $setOnInsert: defaultSettings }, { upsert: true });
@@ -280,6 +283,122 @@ async function scheduleAppInstallReminders() {
       });
       for (const item of emitted) staffNotificationBus.emit(item.audience === 'admin' ? 'admin' : `cro:${item.croId}`, item);
     } finally { await session.endSession(); }
+  }
+}
+
+const istDayKey = instant => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+const istDayRange = dayKey => ({ start: new Date(`${dayKey}T00:00:00+05:30`), end: new Date(`${dayKey}T00:00:00+05:30`).getTime() + 86400000 });
+const timeOfDay = instant => { const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant); return Number(parts.find(part => part.type === 'hour').value) * 60 + Number(parts.find(part => part.type === 'minute').value); };
+const minuteOf = value => { const [hour, minute] = String(value || '18:00').split(':').map(Number); return hour * 60 + minute; };
+const validParentChannels = student => [
+  ...(isEmail(student.parentEmail) ? [{ channel: 'email', address: normalizeEmail(student.parentEmail) }] : []),
+  ...(isIndianPhone(student.parentPhone) ? [{ channel: 'sms', address: normalizePhone(student.parentPhone) }, { channel: 'whatsapp', address: normalizePhone(student.parentPhone) }] : [])
+];
+async function queueStudyNudge(student, dayKey, audience, session, scheduledAt) {
+  const recipient = audience === 'student'
+    ? { name: student.name || 'Student', address: normalizePhone(student.studentPhone) }
+    : { name: student.parentName || 'Parent', address: '' };
+  const targets = audience === 'student'
+    ? (isIndianPhone(recipient.address) ? ['sms', 'whatsapp'].map(channel => ({ channel, address: recipient.address })) : [])
+    : validParentChannels(student);
+  for (const target of targets) await queueNotification(db, {
+    studentId: student._id, action: `study-log-${audience}`, template: `study-log-${audience}`,
+    dedupeKey: `study-log:${student._id}:${dayKey}:${audience}:${target.channel}`, channel: target.channel,
+    recipient: { name: audience === 'student' ? recipient.name : student.parentName || 'Parent', address: target.address },
+    subject: audience === 'student' ? 'Add your study log today' : `Study log reminder for ${student.name || 'your student'}`,
+    body: audience === 'student' ? `Hi ${student.name || 'there'}, remember to add your study log for today in Alcovia.` : `Hi ${student.parentName || 'Parent'}, ${student.name || 'your student'} has not added today's study log yet. Please check in with them.`,
+    guard: 'study-log-missing', scheduledAt, variables: { studentName: student.name || 'your student', parentName: student.parentName || 'Parent', dayKey }
+  }, session);
+}
+async function scheduleEngagementNudges() {
+  const settings = await getSettings(db), currentTime = automationNow(settings), dayKey = istDayKey(currentTime), minute = timeOfDay(currentTime);
+  const { start, end } = istDayRange(dayKey);
+  const activeStudents = await db.collection('students').find({ stage: 'Active', setupCompletedAt: { $type: 'date' }, engagementAutomationPaused: { $ne: true } }).sort({ updatedAt: -1 }).limit(1000).toArray();
+  for (const student of activeStudents) {
+    const loggedToday = await db.collection('studyLogs').findOne({ studentId: student._id, createdAt: { $gte: start, $lt: new Date(end) } });
+    const trackId = `${student._id}:${dayKey}`;
+    if (loggedToday) {
+      await db.collection('engagementDaily').updateOne({ _id: trackId }, { $set: { completedAt: loggedToday.createdAt, updatedAt: now() } }, { upsert: true });
+      await db.collection('students').updateOne({ _id: student._id }, { $set: { engagementMissedDays: 0, engagementLastCheckedDate: dayKey }, $unset: { engagementInactivityEscalatedAt: '' } });
+      await db.collection('notifications').updateMany({ studentId: student._id, 'variables.dayKey': dayKey, guard: 'study-log-missing', status: 'queued' }, { $set: { status: 'skipped', skipReason: 'Study log submitted', updatedAt: now() } });
+      continue;
+    }
+    if (minute >= minuteOf(settings.dailyStudyNudgeTime || '18:00')) {
+      const transaction = client.startSession(); let emitted = [];
+      try {
+        await transaction.withTransaction(async () => {
+          const tracking = db.collection('engagementDaily');
+          await tracking.updateOne({ _id: trackId }, { $setOnInsert: { _id: trackId, studentId: student._id, dayKey, createdAt: now() } }, { upsert: true, session: transaction });
+          const current = await tracking.findOne({ _id: trackId }, { session: transaction });
+          if (current.studentNudgeAt || current.completedAt) return;
+          const claim = await tracking.updateOne({ _id: trackId, studentNudgeAt: { $exists: false }, completedAt: { $exists: false } }, { $set: { studentNudgeAt: currentTime, updatedAt: now() } }, { session: transaction });
+          if (!claim.modifiedCount) return;
+          await queueStudyNudge(student, dayKey, 'student', transaction, currentTime);
+          const streak = await db.collection('students').updateOne({ _id: student._id, engagementLastCheckedDate: { $ne: dayKey } }, { $inc: { engagementMissedDays: 1 }, $set: { engagementLastCheckedDate: dayKey, updatedAt: now() } }, { session: transaction });
+          if (streak.modifiedCount) {
+            const refreshed = await db.collection('students').findOne({ _id: student._id }, { session: transaction });
+            const threshold = Math.max(2, Math.min(30, Number(settings.inactivityEscalationDays) || 3));
+            if (Number(refreshed.engagementMissedDays || 0) >= threshold && !refreshed.engagementInactivityEscalatedAt) {
+              await db.collection('students').updateOne({ _id: student._id, engagementInactivityEscalatedAt: { $exists: false } }, { $set: { engagementInactivityEscalatedAt: currentTime } }, { session: transaction });
+              emitted = await notifyAssignedCro(student._id, { type: 'engagement_inactivity_escalation', title: 'Repeated study inactivity', message: `${student.name || 'A student'} has missed study logs for ${refreshed.engagementMissedDays} consecutive days. Last activity: ${student.lastActivityAt ? new Date(student.lastActivityAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'none recorded'}. ${settings.escalation || ''}` }, { session: transaction, eventKey: `${student._id}:study-inactivity:${dayKey}` }) || [];
+            }
+          }
+        });
+      } finally { await transaction.endSession(); }
+      for (const item of emitted) staffNotificationBus.emit(item.audience === 'admin' ? 'admin' : `cro:${item.croId}`, item);
+    }
+    const followUpHours = Math.max(1, Math.min(168, Number(settings.parentStudyFollowUpHours) || 4));
+    const pendingFollowUps = await db.collection('engagementDaily').find({ studentId: student._id, parentNudgeAt: { $exists: false }, completedAt: { $exists: false }, studentNudgeAt: { $type: 'date' } }).sort({ studentNudgeAt: 1 }).limit(30).toArray();
+    for (const pending of pendingFollowUps) {
+      const sentStudentNudge = await db.collection('notifications').findOne({ studentId: student._id, action: 'study-log-student', 'variables.dayKey': pending.dayKey, status: 'delivered' }, { sort: { deliveredAt: 1 } });
+      if (!sentStudentNudge?.deliveredAt || new Date(sentStudentNudge.deliveredAt).getTime() + followUpHours * 3600000 > currentTime.getTime()) continue;
+      const pendingRange = istDayRange(pending.dayKey);
+      const followUpLog = await db.collection('studyLogs').findOne({ studentId: student._id, createdAt: { $gte: pendingRange.start, $lt: new Date(pendingRange.end) } });
+      if (followUpLog) { await db.collection('engagementDaily').updateOne({ _id: pending._id }, { $set: { completedAt: followUpLog.createdAt, updatedAt: now() } }); continue; }
+      const tx = client.startSession();
+      try { await tx.withTransaction(async () => {
+        const claimed = await db.collection('engagementDaily').updateOne({ _id: pending._id, parentNudgeAt: { $exists: false }, completedAt: { $exists: false } }, { $set: { parentNudgeAt: currentTime, updatedAt: now() } }, { session: tx });
+        if (claimed.modifiedCount) await queueStudyNudge(student, pending.dayKey, 'parent', tx, currentTime);
+      }); } finally { await tx.endSession(); }
+    }
+  }
+}
+async function queueSessionNotice(sessionRecord, student, status, transaction, scheduledAt) {
+  const at = new Date(sessionRecord.startsAt), sessionTime = at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const targets = [
+    ...(isIndianPhone(student.studentPhone) ? [{ who: 'student', name: student.name || 'Student', phone: normalizePhone(student.studentPhone), email: '' }] : []),
+    { who: 'parent', name: student.parentName || 'Parent', phone: normalizePhone(student.parentPhone), email: normalizeEmail(student.parentEmail) }
+  ];
+  const variablesFor = target => ({ studentName: student.name || 'Student', recipientName: target.name, sessionStatus: status, sessionTitle: sessionRecord.title, mentorName: sessionRecord.mentorName || 'your mentor', sessionTime });
+  for (const target of targets) {
+    const channelsToUse = [...(isIndianPhone(target.phone) ? ['sms', 'whatsapp'] : []), ...(isEmail(target.email) ? ['email'] : [])];
+    for (const channel of channelsToUse) await queueNotification(db, { studentId: student._id, action: `mentor-session-${status}`, template: 'mentor-session-reminder', variables: variablesFor(target), dedupeKey: `mentor-session:${sessionRecord._id}:${status}:${target.who}:${channel}`, channel, recipient: { name: target.name, address: channel === 'email' ? target.email : target.phone }, subject: `${status === 'missed' ? 'Missed' : 'Upcoming'} session: ${sessionRecord.title}`, body: `${student.name || 'Student'} has a ${status} session: ${sessionRecord.title} with ${sessionRecord.mentorName || 'your mentor'} at ${sessionTime}.`, scheduledAt }, transaction);
+  }
+}
+async function scheduleMentorSessions() {
+  const settings = await getSettings(db), currentTime = automationNow(settings), configuredThreshold = Number(settings.sessionReminderHours), threshold = Math.max(0, Math.min(168, Number.isFinite(configuredThreshold) ? configuredThreshold : 24));
+  const records = await db.collection('mentorSessions').find({ status: 'scheduled', startsAt: { $lte: new Date(currentTime.getTime() + threshold * 3600000) } }).sort({ startsAt: 1 }).limit(500).toArray();
+  for (const item of records) {
+    const student = await db.collection('students').findOne({ _id: item.studentId }); if (!student || student.engagementAutomationPaused) continue;
+    if (new Date(item.startsAt) <= currentTime) {
+      const tx = client.startSession(); let emitted = [];
+      try { await tx.withTransaction(async () => {
+        const changed = await db.collection('mentorSessions').updateOne({ _id: item._id, status: 'scheduled' }, { $set: { status: 'missed', missedAt: currentTime, updatedAt: now() } }, { session: tx });
+        if (!changed.modifiedCount) return;
+        await queueSessionNotice({ ...item, status: 'missed' }, student, 'missed', tx, currentTime);
+        emitted = await notifyAssignedCro(student._id, { type: 'mentor_session_missed', title: 'Mentor session missed', message: `${student.name || 'A student'} missed “${item.title}” with ${item.mentorName || 'their mentor'} scheduled for ${new Date(item.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.` }, { session: tx, eventKey: `${item._id}:missed` }) || [];
+      }); } finally { await tx.endSession(); }
+      for (const notification of emitted) staffNotificationBus.emit(notification.audience === 'admin' ? 'admin' : `cro:${notification.croId}`, notification);
+    } else if (!item.reminderSentAt && new Date(item.startsAt).getTime() - currentTime.getTime() <= threshold * 3600000) {
+      const tx = client.startSession(); let emitted = [];
+      try { await tx.withTransaction(async () => {
+        const changed = await db.collection('mentorSessions').updateOne({ _id: item._id, status: 'scheduled', reminderSentAt: { $exists: false } }, { $set: { reminderSentAt: currentTime, updatedAt: now() } }, { session: tx });
+        if (!changed.modifiedCount) return;
+        await queueSessionNotice(item, student, 'upcoming', tx, currentTime);
+        emitted = await notifyAssignedCro(student._id, { type: 'mentor_session_pending', title: 'Upcoming mentor session', message: `${student.name || 'A student'} has “${item.title}” with ${item.mentorName || 'their mentor'} at ${new Date(item.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.` }, { session: tx, eventKey: `${item._id}:upcoming` }) || [];
+      }); } finally { await tx.endSession(); }
+      for (const notification of emitted) staffNotificationBus.emit(notification.audience === 'admin' ? 'admin' : `cro:${notification.croId}`, notification);
+    }
   }
 }
 
@@ -785,7 +904,7 @@ app.post('/api/auth/otp/verify', asyncRoute(async (req, res) => {
   await db.collection('otpChallenges').updateOne({ _id: challenge._id, consumedAt: null }, { $set: { consumedAt: now() } });
   const student = await db.collection('students').findOne({ _id: challenge.studentId });
   if (!student) return res.status(404).json({ error: 'Student account not found.' });
-  await db.collection('students').updateOne({ _id: student._id }, { $set: { firstLoginAt: student.firstLoginAt || now(), appInstalledAt: student.appInstalledAt || now(), stage: 'Active', updatedAt: now() } });
+  await db.collection('students').updateOne({ _id: student._id }, { $set: { studentPhone: student.studentPhone || challenge.phone, firstLoginAt: student.firstLoginAt || now(), appInstalledAt: student.appInstalledAt || now(), stage: 'Active', updatedAt: now() } });
   if (!student.firstLoginAt) await notifyAssignedCro(student._id, { type: 'student_activated', title: 'Student is now active', message: `${student.name || 'Your student'} completed their first login.` });
   const sessionToken = makeToken(), expiresAt = new Date(Date.now() + 30 * 86400000);
   await db.collection('sessions').insertOne({ _id: randomUUID(), role: 'student', studentId: student._id, tokenHash: hash(sessionToken), createdAt: now(), expiresAt });
@@ -878,12 +997,20 @@ app.get('/api/student/dashboard', authenticateStudent, asyncRoute(async (req, re
   ]);
   res.json({ student: publicStudent(student), logs });
 }));
+app.get('/api/student/sessions', authenticateStudent, asyncRoute(async (req, res) => {
+  const sessions = await db.collection('mentorSessions').find({ studentId: req.studentId, status: { $in: ['scheduled', 'missed'] } }).sort({ startsAt: 1 }).limit(50).toArray();
+  res.json(sessions);
+}));
 app.post('/api/student/logs', authenticateStudent, asyncRoute(async (req, res) => {
   const subject = String(req.body?.subject || '').trim(), activity = String(req.body?.activity || '').trim(), minutes = Number(req.body?.minutes);
   if (!subject || !activity || !Number.isFinite(minutes) || minutes < 1 || minutes > 1440) return res.status(400).json({ error: 'Enter a subject, activity, and valid time spent.' });
   const log = { _id: randomUUID(), studentId: req.studentId, subject, activity, minutes, createdAt: now() };
   await db.collection('studyLogs').insertOne(log);
   await db.collection('students').updateOne({ _id: req.studentId }, { $set: { lastActivityAt: log.createdAt, updatedAt: now() } });
+  const dayKey = istDayKey(log.createdAt), trackingId = `${req.studentId}:${dayKey}`;
+  await db.collection('engagementDaily').updateOne({ _id: trackingId }, { $setOnInsert: { _id: trackingId, studentId: req.studentId, dayKey, createdAt: log.createdAt }, $set: { completedAt: log.createdAt, updatedAt: now() } }, { upsert: true });
+  await db.collection('students').updateOne({ _id: req.studentId }, { $set: { engagementMissedDays: 0, engagementLastCheckedDate: dayKey }, $unset: { engagementInactivityEscalatedAt: '' } });
+  await db.collection('notifications').updateMany({ studentId: req.studentId, 'variables.dayKey': dayKey, guard: 'study-log-missing', status: 'queued' }, { $set: { status: 'skipped', skipReason: 'Study log submitted', updatedAt: now() } });
   res.status(201).json(log);
 }));
 
@@ -900,6 +1027,42 @@ app.get('/api/admin/students', asyncRoute(async (req, res) => {
   const filter = query ? { $or: [{ name: { $regex: query, $options: 'i' } }, { parentName: { $regex: query, $options: 'i' } }, { parentEmail: { $regex: query, $options: 'i' } }] } : {};
   const students = await db.collection('students').find(filter).sort({ updatedAt: -1 }).limit(500).toArray();
   res.json(students);
+}));
+app.get('/api/admin/engagement', asyncRoute(async (_req, res) => {
+  const settings = await getSettings(db), students = await db.collection('students').find({ stage: 'Active', setupCompletedAt: { $type: 'date' } }).sort({ updatedAt: -1 }).limit(1000).toArray();
+  const ids = students.map(student => student._id), since = new Date(Date.now() - 7 * 86400000);
+  const [logs, sessions] = await Promise.all([
+    db.collection('studyLogs').find({ studentId: { $in: ids }, createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(10000).toArray(),
+    db.collection('mentorSessions').find({ status: { $in: ['scheduled', 'missed'] } }).sort({ startsAt: 1 }).limit(250).toArray()
+  ]);
+  const activeIds = new Set(logs.map(log => log.studentId)), minutes = logs.reduce((sum, log) => sum + Number(log.minutes || 0), 0), studyDays = new Set(logs.map(log => `${log.studentId}:${istDayKey(log.createdAt)}`)).size;
+  const atRisk = students.filter(student => Number(student.engagementMissedDays || 0) > 0 || !activeIds.has(student._id)).map(student => ({ ...student, missedDays: Number(student.engagementMissedDays || 0), lastActivityAt: student.lastActivityAt || null }));
+  res.json({ total: students.length, weeklyActive: activeIds.size, weeklyActivePct: students.length ? Math.round(activeIds.size * 100 / students.length) : 0, averageDailyHours: studyDays ? (minutes / studyDays / 60).toFixed(1) : '0.0', loggedStudySessions: logs.length, atRisk, recentLogs: logs.slice(0, 25), sessions, settings: { dailyStudyNudgeTime: settings.dailyStudyNudgeTime || '18:00', parentStudyFollowUpHours: settings.parentStudyFollowUpHours || 4, inactivityEscalationDays: settings.inactivityEscalationDays || 3, sessionReminderHours: settings.sessionReminderHours ?? 24 } });
+}));
+app.get('/api/admin/sessions', asyncRoute(async (_req, res) => res.json(await db.collection('mentorSessions').find().sort({ startsAt: 1 }).limit(500).toArray())));
+app.post('/api/admin/sessions', asyncRoute(async (req, res) => {
+  const studentId = String(req.body?.studentId || ''), title = String(req.body?.title || '').trim(), mentorName = String(req.body?.mentorName || '').trim(), rawStart = String(req.body?.startsAt || ''), startsAt = new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(rawStart) ? rawStart : `${rawStart}:00+05:30`);
+  const student = await db.collection('students').findOne({ _id: studentId, stage: 'Active' });
+  if (!student || !title || title.length > 120 || !mentorName || mentorName.length > 100 || !Number.isFinite(startsAt.getTime()) || startsAt <= now()) return res.status(400).json({ error: 'Choose an active student, session name, mentor and future start time.' });
+  const record = { _id: randomUUID(), studentId, studentName: student.name || 'Student', parentName: student.parentName || '', title, mentorName, startsAt, status: 'scheduled', createdAt: now(), updatedAt: now() };
+  await db.collection('mentorSessions').insertOne(record);
+  res.status(201).json(record);
+}));
+app.patch('/api/admin/sessions/:sessionId', asyncRoute(async (req, res) => {
+  const status = String(req.body?.status || '');
+  if (!['completed', 'cancelled'].includes(status)) return res.status(400).json({ error: 'Session status must be completed or cancelled.' });
+  const fields = { status, updatedAt: now() }; if (status === 'completed') fields.completedAt = now();
+  const updated = await db.collection('mentorSessions').findOneAndUpdate({ _id: req.params.sessionId, status: { $in: ['scheduled', 'missed'] } }, { $set: fields }, { returnDocument: 'after' });
+  if (!updated) return res.status(404).json({ error: 'Open session not found.' });
+  await db.collection('notifications').updateMany({ dedupeKey: { $regex: `^mentor-session:${req.params.sessionId}:` }, status: 'queued' }, { $set: { status: 'skipped', skipReason: `Session ${status}`, updatedAt: now() } });
+  res.json(updated);
+}));
+app.patch('/api/admin/students/:studentId/engagement', asyncRoute(async (req, res) => {
+  if (typeof req.body?.paused !== 'boolean') return res.status(400).json({ error: 'Set paused to true or false.' });
+  const result = await db.collection('students').updateOne({ _id: req.params.studentId, stage: 'Active' }, { $set: { engagementAutomationPaused: req.body.paused, engagementAutomationUpdatedAt: now(), updatedAt: now() } });
+  if (!result.matchedCount) return res.status(404).json({ error: 'Active student not found.' });
+  if (req.body.paused) await db.collection('notifications').updateMany({ studentId: req.params.studentId, action: { $in: ['study-log-student', 'study-log-parent', 'mentor-session-upcoming', 'mentor-session-missed'] }, status: 'queued' }, { $set: { status: 'skipped', skipReason: 'Student engagement automation paused', updatedAt: now() } });
+  res.json({ ok: true, paused: req.body.paused });
 }));
 app.get('/api/admin/parents', asyncRoute(async (req, res) => {
   const query = String(req.query.q || '').trim();
@@ -950,6 +1113,25 @@ app.patch('/api/admin/settings', asyncRoute(async (req, res) => {
     if (!Number.isInteger(count) || count < 1 || count > 10) return res.status(400).json({ error: 'Maximum reminders must be between 1 and 10.' });
     set.maxReminders = count;
   }
+  if (patch.dailyStudyNudgeTime != null) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(patch.dailyStudyNudgeTime))) return res.status(400).json({ error: 'Choose a valid daily study reminder time.' });
+    set.dailyStudyNudgeTime = String(patch.dailyStudyNudgeTime);
+  }
+  if (patch.parentStudyFollowUpHours != null) {
+    const hours = Number(patch.parentStudyFollowUpHours);
+    if (!Number.isFinite(hours) || hours < 1 || hours > 72) return res.status(400).json({ error: 'Study follow-up delay must be between 1 and 72 hours.' });
+    set.parentStudyFollowUpHours = hours;
+  }
+  if (patch.inactivityEscalationDays != null) {
+    const days = Number(patch.inactivityEscalationDays);
+    if (!Number.isInteger(days) || days < 2 || days > 30) return res.status(400).json({ error: 'Inactivity escalation must be between 2 and 30 days.' });
+    set.inactivityEscalationDays = days;
+  }
+  if (patch.sessionReminderHours != null) {
+    const hours = Number(patch.sessionReminderHours);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 168) return res.status(400).json({ error: 'Session reminder must be between 0 and 168 hours.' });
+    set.sessionReminderHours = hours;
+  }
   if (patch.escalation != null) {
     if (typeof patch.escalation !== 'string' || !patch.escalation.trim() || patch.escalation.length > 500) return res.status(400).json({ error: 'Enter an escalation rule up to 500 characters.' });
     set.escalation = patch.escalation.trim();
@@ -981,6 +1163,8 @@ app.post('/api/admin/simulator/start', asyncRoute(async (_req, res) => {
   await db.collection('settings').updateOne({ _id: 'automation' }, { $set: { simulatedAt, updatedAt: now() } });
   await scheduleParentReminders();
   await scheduleAppInstallReminders();
+  await scheduleEngagementNudges();
+  await scheduleMentorSessions();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt, currentTime: simulatedAt, timezone: 'Asia/Kolkata' });
 }));
@@ -991,6 +1175,8 @@ app.post('/api/admin/simulator/advance', asyncRoute(async (req, res) => {
   await db.collection('settings').updateOne({ _id: 'automation' }, { $set: { simulatedAt, updatedAt: now() } });
   await scheduleParentReminders();
   await scheduleAppInstallReminders();
+  await scheduleEngagementNudges();
+  await scheduleMentorSessions();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt, currentTime: simulatedAt, timezone: 'Asia/Kolkata' });
 }));
@@ -1004,6 +1190,8 @@ app.post('/api/admin/simulator/reset', asyncRoute(async (_req, res) => {
   await db.collection('notifications').updateMany({ status: 'queued', holdReason: 'Outside allowed notification window' }, { $set: { scheduledAt: realNow }, $unset: { holdReason: '' } });
   await scheduleParentReminders();
   await scheduleAppInstallReminders();
+  await scheduleEngagementNudges();
+  await scheduleMentorSessions();
   await processQueue(db, { onFailed: notifyQueueFailure });
   res.json({ simulatedAt: null, currentTime: realNow, timezone: 'Asia/Kolkata' });
 }));
@@ -1058,12 +1246,14 @@ let reminderWorkerRunning = false;
 const reminderTimer = setInterval(async () => {
   if (reminderWorkerRunning) return;
   reminderWorkerRunning = true;
-  try { await scheduleParentReminders(); await scheduleAppInstallReminders(); } catch (error) { console.error('Onboarding reminder scheduler:', error.message); }
+  try { await scheduleParentReminders(); await scheduleAppInstallReminders(); await scheduleEngagementNudges(); await scheduleMentorSessions(); } catch (error) { console.error('Engagement scheduler:', error.message); }
   finally { reminderWorkerRunning = false; }
 }, 15000);
 reminderTimer.unref();
 scheduleParentReminders().catch(error => console.error('Parent reminder scheduler:', error.message));
 scheduleAppInstallReminders().catch(error => console.error('App install reminder scheduler:', error.message));
+scheduleEngagementNudges().catch(error => console.error('Study log scheduler:', error.message));
+scheduleMentorSessions().catch(error => console.error('Mentor session scheduler:', error.message));
 
 app.use((error, _req, res, _next) => {
   console.error('API request failed:', error.message);
