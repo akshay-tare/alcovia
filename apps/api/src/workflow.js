@@ -1,0 +1,232 @@
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+
+export const channels = ['email', 'sms', 'whatsapp'];
+export const hash = value => createHash('sha256').update(value).digest('hex');
+export const makeToken = () => randomBytes(32).toString('base64url');
+export const makeOtp = () => String(randomInt(100000, 1000000));
+export const now = () => new Date();
+
+export const defaultSettings = {
+  _id: 'automation', timezone: 'Asia/Kolkata', quietHours: { start: '20:00', end: '08:00' },
+  reminderIntervalHours: 4, maxReminders: 3, escalation: 'Notify the assigned CRO after the final parent reminder and stop automated parent reminders.', simulatedAt: null, services: {
+    email: { enabled: true, failNext: 0 }, sms: { enabled: true, failNext: 0 }, whatsapp: { enabled: true, failNext: 0 }
+  }, updatedAt: now()
+};
+
+export function normalizeEmail(email) { return String(email || '').trim().toLowerCase(); }
+export function automationNow(settings, instant = now()) {
+  const simulatedAt = settings?.simulatedAt ? new Date(settings.simulatedAt) : null;
+  return simulatedAt && Number.isFinite(simulatedAt.getTime()) ? simulatedAt : instant;
+}
+export function normalizePhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  return String(phone || '').trim();
+}
+export function isEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email)); }
+export function isIndianPhone(phone) { return /^\+91[6-9]\d{9}$/.test(normalizePhone(phone)); }
+
+export async function getSettings(db) {
+  await db.collection('settings').updateOne({ _id: 'automation' }, { $setOnInsert: defaultSettings }, { upsert: true });
+  const current = await db.collection('settings').findOne({ _id: 'automation' });
+  const services = { ...defaultSettings.services };
+  for (const channel of channels) {
+    const value = current.services?.[channel];
+    services[channel] = typeof value === 'boolean' ? { enabled: value, failNext: 0 } : { ...services[channel], ...(value || {}), enabled: typeof value?.enabled === 'boolean' ? value.enabled : services[channel].enabled };
+  }
+  const quietHours = current.quietHours?.start && current.quietHours?.end ? current.quietHours : defaultSettings.quietHours;
+  await db.collection('settings').updateOne({ _id: 'automation' }, { $set: { services, quietHours } });
+  return { ...current, services, quietHours };
+}
+
+export async function queueNotification(db, input, session) {
+  const scheduledAt = input.scheduledAt || now();
+  const notification = {
+    _id: randomUUID(), ...input, status: 'queued', attempts: 0,
+    scheduledAt, createdAt: now(), updatedAt: now()
+  };
+  await db.collection('notifications').updateOne(
+    { dedupeKey: notification.dedupeKey },
+    { $setOnInsert: notification },
+    { upsert: true, ...(session ? { session } : {}) }
+  );
+  return db.collection('notifications').findOne({ dedupeKey: notification.dedupeKey }, session ? { session } : undefined);
+}
+
+export async function createToken(db, { studentId, flow, recipient, lifetimeDays = 7 }, session) {
+  const token = makeToken();
+  const createdAt = now();
+  await db.collection('onboardingTokens').insertOne({
+    _id: randomUUID(), tokenHash: hash(token), studentId, flow, recipient,
+    status: 'active', createdAt, expiresAt: new Date(createdAt.getTime() + lifetimeDays * 86400000)
+  }, session ? { session } : undefined);
+  return token;
+}
+
+export async function sendParentOnboardingLink(db, { studentId, parent, studentName, dedupePrefix = 'parent-onboarding', session, clientUrl }) {
+  const token = await createToken(db, { studentId, flow: 'parent', recipient: parent, lifetimeDays: 7 }, session);
+  const base = String(clientUrl || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const onboardingUrl = new URL(`${base}/parent-onboarding/`);
+  onboardingUrl.searchParams.set('token', token);
+  const link = onboardingUrl.toString();
+  const channelsForRecipient = [
+    { channel: 'email', address: normalizeEmail(parent.email), fallbackChannel: 'sms', fallbackAddress: normalizePhone(parent.phone) },
+    { channel: 'sms', address: normalizePhone(parent.phone), fallbackChannel: 'email', fallbackAddress: normalizeEmail(parent.email) },
+    { channel: 'whatsapp', address: normalizePhone(parent.phone), fallbackChannel: 'email', fallbackAddress: normalizeEmail(parent.email) }
+  ];
+  for (const target of channelsForRecipient) {
+    const body = `Hi ${parent.name}, complete ${studentName || 'your student'}'s secure Alcovia parent setup: ${link}`;
+    await queueNotification(db, {
+      studentId, action: 'parent-onboarding', template: 'parent-onboarding',
+      variables: { studentName: studentName || 'your student', parentName: parent.name, link },
+      dedupeKey: `${dedupePrefix}:${studentId}:${target.channel}`, channel: target.channel,
+      recipient: { name: parent.name, address: target.address },
+      subject: 'Complete your Alcovia parent setup', body, actionUrl: link, guard: 'parent-not-submitted',
+      fallback: { channel: target.fallbackChannel, notification: {
+        template: 'parent-onboarding', recipient: { name: parent.name, address: target.fallbackAddress },
+        subject: 'Complete your Alcovia parent setup', body, actionUrl: link, guard: 'parent-not-submitted'
+      } }
+    }, session);
+  }
+  return { token, link };
+}
+
+export async function beginParentOnboarding(db, { studentId = randomUUID(), paymentId, parent, studentName = '', cro = 'Unassigned', source = 'payment', clientUrl }, session) {
+  const students = db.collection('students');
+  const timestamp = now();
+  await students.insertOne({
+    _id: studentId, name: studentName || 'New student', stage: 'Parent onboarding',
+    parentName: parent.name, parentEmail: normalizeEmail(parent.email), parentPhone: normalizePhone(parent.phone),
+    studentPhone: '', city: parent.city, relationship: '', cro, parentCro: cro, studentCro: cro, source, paymentId,
+    parentSubmittedAt: null, appInstalledAt: null, firstLoginAt: null, reminderCount: 0, onboardingStartedAt: timestamp,
+    createdAt: timestamp, updatedAt: timestamp
+  }, session ? { session } : undefined);
+  const { token, link } = await sendParentOnboardingLink(db, { studentId, parent, studentName, session, clientUrl });
+  return { studentId, token, link };
+}
+
+export async function isQuietTime(settings, instant = now()) {
+  const zone = settings.timezone || 'Asia/Kolkata';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant);
+  const current = Number(parts.find(x => x.type === 'hour').value) * 60 + Number(parts.find(x => x.type === 'minute').value);
+  const [sh, sm] = String(settings.quietHours?.start || '08:00').split(':').map(Number);
+  const [eh, em] = String(settings.quietHours?.end || '20:00').split(':').map(Number);
+  const start = sh * 60 + sm, end = eh * 60 + em;
+  return start <= end ? current >= start && current < end : current >= start || current < end;
+}
+
+export async function nextAllowedTime(settings, instant = now()) {
+  const candidate = new Date(instant);
+  candidate.setSeconds(0, 0);
+  candidate.setMinutes(candidate.getMinutes() + 1);
+  for (let i = 0; i < 24 * 60; i++, candidate.setMinutes(candidate.getMinutes() + 1)) {
+    if (!await isQuietTime(settings, candidate)) return new Date(candidate);
+  }
+  return new Date(instant.getTime() + 3600000);
+}
+
+async function accountFor(db, channel, address, displayName) {
+  const addressKey = channel === 'email' ? normalizeEmail(address) : normalizePhone(address);
+  const result = await db.collection('mockAccounts').findOneAndUpdate(
+    { channel, addressKey },
+    { $setOnInsert: { _id: randomUUID(), channel, address: addressKey, addressKey, displayName: displayName || addressKey, createdAt: now() } },
+    { upsert: true, returnDocument: 'after' }
+  );
+  return result;
+}
+
+async function actionAlreadyComplete(db, notification) {
+  if (!notification.guard || !notification.studentId) return false;
+  const student = await db.collection('students').findOne({ _id: notification.studentId });
+  if (!student) return true;
+  if (notification.guard === 'parent-not-submitted') return Boolean(student.parentSubmittedAt || student.stage === 'Student details' || student.stage === 'App install' || student.stage === 'Active');
+  if (notification.guard === 'app-not-installed') return Boolean(student.appInstalledAt || student.firstLoginAt);
+  if (notification.guard === 'first-login-not-complete') return Boolean(student.firstLoginAt);
+  return false;
+}
+
+export async function processQueue(db, { onFailed } = {}) {
+  const settings = await getSettings(db);
+  const currentTime = automationNow(settings);
+  if (await isQuietTime(settings, currentTime)) {
+    const scheduledAt = await nextAllowedTime(settings, currentTime);
+    await db.collection('notifications').updateMany(
+      { status: 'queued', scheduledAt: { $lte: currentTime } },
+      { $set: { scheduledAt, holdReason: 'Outside allowed notification window', updatedAt: now() } }
+    );
+    return;
+  }
+  for (const channel of channels) {
+    if (!settings.services?.[channel]?.enabled) continue;
+    for (let count = 0; count < 30; count++) {
+      const item = await db.collection('notifications').findOneAndUpdate(
+        { channel, status: 'queued', scheduledAt: { $lte: currentTime } },
+        { $set: { status: 'processing', lockedAt: now(), updatedAt: now() } },
+        { sort: { scheduledAt: 1 }, returnDocument: 'after' }
+      );
+      if (!item) break;
+      try {
+        if (await actionAlreadyComplete(db, item)) {
+          await db.collection('notifications').updateOne({ _id: item._id }, { $set: { status: 'skipped', skipReason: 'Action already completed', updatedAt: now() } });
+          continue;
+        }
+        const currentSettings = await getSettings(db);
+        const service = currentSettings.services?.[channel] || {};
+        if (!service.enabled) {
+          await db.collection('notifications').updateOne({ _id: item._id }, { $set: { status: 'queued', holdReason: 'Service paused', updatedAt: now() }, $unset: { lockedAt: '' } });
+          break;
+        }
+        const deliveryTime = automationNow(currentSettings);
+        if (await isQuietTime(currentSettings, deliveryTime)) {
+          await db.collection('notifications').updateOne({ _id: item._id }, { $set: { status: 'queued', scheduledAt: await nextAllowedTime(currentSettings, deliveryTime), holdReason: 'Outside allowed notification window', updatedAt: now() }, $unset: { lockedAt: '' } });
+          break;
+        }
+        if (service.failNext > 0) {
+          await db.collection('settings').updateOne({ _id: 'automation' }, { $inc: { [`services.${channel}.failNext`]: -1 } });
+          throw new Error('Simulated provider failure');
+        }
+        const account = await accountFor(db, channel, item.recipient.address, item.recipient.name);
+        const title = item.subject || item.variables?.title || item.template;
+        const message = {
+          _id: randomUUID(), accountId: account._id, channel, from: 'Alcovia Launchpad',
+          subject: title, preview: item.body?.slice(0, 180) || '', body: item.body || '',
+          actionUrl: item.actionUrl || '', studentId: item.studentId,
+          status: 'delivered', createdAt: now(), readAt: null
+        };
+        await db.collection('mockMessages').insertOne(message);
+        await db.collection('notifications').updateOne({ _id: item._id }, { $set: { status: 'delivered', deliveredAt: message.createdAt, mockAccountId: account._id, mockMessageId: message._id, updatedAt: now() } });
+      } catch (error) {
+        const attempts = (item.attempts || 0) + 1;
+        const maxAttempts = Number(settings.maxAttempts || 3);
+        const status = attempts >= maxAttempts ? 'failed' : 'queued';
+        await db.collection('notifications').updateOne({ _id: item._id }, {
+          $set: { status, attempts, error: error.message, updatedAt: now(), scheduledAt: new Date(automationNow(settings).getTime() + Math.min(60, 2 ** attempts) * 60000) },
+          $unset: { lockedAt: '' }
+        });
+        if (status === 'failed' && item.fallback) {
+          const fallbackChannel = item.fallback.channel;
+          await queueNotification(db, {
+            ...item.fallback.notification, studentId: item.studentId, action: item.action,
+            dedupeKey: `${item.dedupeKey}:fallback`, channel: fallbackChannel,
+            status: 'queued', fallback: null, error: undefined
+          });
+        }
+        if (status === 'failed' && onFailed) {
+          try { await onFailed(item, error); } catch (notificationError) { console.error('Staff notification:', notificationError.message); }
+        }
+      }
+    }
+  }
+}
+
+export async function enqueueOtp(db, { student, phone, email, code, challengeId = randomUUID() }) {
+  const message = `Your Alcovia verification code is ${code}. It expires in 5 minutes.`;
+  const recipient = isIndianPhone(phone) ? normalizePhone(phone) : normalizeEmail(email);
+  for (const channel of ['sms', 'whatsapp']) await queueNotification(db, {
+    studentId: student._id, action: 'otp', template: 'otp', channel,
+    dedupeKey: `otp:${challengeId}:${channel}`,
+    recipient: { name: student.name, address: recipient },
+    subject: 'Your Alcovia sign-in code', body: message
+  });
+}

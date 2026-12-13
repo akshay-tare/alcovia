@@ -5,3 +5,6 @@ dist/
 .env.*
 !.env.example
 npm-debug.log*
+
+dev-out.log
+dev-err.log
