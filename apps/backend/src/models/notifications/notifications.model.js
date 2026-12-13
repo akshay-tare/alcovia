@@ -1,0 +1,37 @@
+import mongoose from 'mongoose';
+import { defineCollectionModel } from '../../database/model.factory.js';
+
+export function createNotificationsModels() {
+  return {
+    notifications: defineCollectionModel(
+      'Notification',
+      'notifications',
+      {
+        studentId: mongoose.Schema.Types.Mixed,
+        channel: String,
+        status: String,
+        scheduledAt: Date,
+        createdAt: Date,
+        updatedAt: Date,
+        dedupeKey: String,
+      },
+      [
+        [
+          { dedupeKey: 1 },
+          { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
+        ],
+        [{ status: 1, scheduledAt: 1, channel: 1 }],
+        [{ status: 1, lockedAt: 1 }],
+        [{ studentId: 1, createdAt: -1 }],
+        [{ studentId: 1, sentAt: -1 }],
+      ],
+    ),
+    messageTemplates: defineCollectionModel('MessageTemplate', 'messageTemplates', {
+      name: String,
+      channels: [String],
+      active: Boolean,
+      createdAt: Date,
+      updatedAt: Date,
+    }),
+  };
+}

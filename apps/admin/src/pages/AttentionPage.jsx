@@ -1,0 +1,261 @@
+import { staffFetch } from '../auth.jsx';
+import React from 'react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState.jsx';
+function AdminAttentionPage() {
+  const [requests, setRequests] = React.useState([]),
+    [sending, setSending] = React.useState(''),
+    [error, setError] = React.useState(''),
+    [attention, setAttention] = React.useState([]);
+  const refresh = React.useCallback(async () => {
+    try {
+      const [r, a] = await Promise.all([
+        staffFetch('/api/admin/link-requests'),
+        staffFetch('/api/admin/attention'),
+      ]);
+      if (r.ok) setRequests(await r.json());
+      if (a.ok) setAttention(await a.json());
+    } catch {}
+  }, []);
+  const resolve = async (row) => {
+    if (row.kind === 'contact') {
+      await staffFetch(`/api/admin/contact-issues/${encodeURIComponent(row.issueId)}/resolve`, {
+        method: 'PATCH',
+      });
+    } else if (row.kind === 'student-contact') {
+      await staffFetch(`/api/admin/students/${encodeURIComponent(row.studentId)}/contact-review`, {
+        method: 'PATCH',
+      });
+    } else return;
+    await refresh();
+  };
+  React.useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  const send = async (id) => {
+    setSending(id);
+    setError('');
+    try {
+      const r = await staffFetch(`/api/admin/link-requests/${id}/send`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sentBy: 'Admin',
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Unable to send the link.');
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSending('');
+    }
+  };
+  return (
+    <>
+      <section className="card recent">
+        <div className="card-head">
+          <div>
+            <h2>Parent link requests</h2>
+            <p>Expired onboarding links waiting for an admin to issue a fresh secure link.</p>
+          </div>
+          <span className="badge onboard">
+            {requests.filter((x) => x.status === 'pending').length} pending
+          </span>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        {requests.length ? (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parent</th>
+                  <th>Email</th>
+                  <th>Mobile</th>
+                  <th>Requested</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map((x) => (
+                  <tr key={x._id}>
+                    <td>
+                      <b>{x.parentName}</b>
+                    </td>
+                    <td>{x.parentEmail}</td>
+                    <td>{x.parentPhone}</td>
+                    <td>
+                      {new Date(x.createdAt).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                      })}
+                    </td>
+                    <td>
+                      <span
+                        className={'badge ' + (x.status === 'pending' ? 'attention' : 'active-b')}
+                      >
+                        {x.status}
+                      </span>
+                    </td>
+                    <td>
+                      {x.status === 'pending' && (
+                        <button
+                          className="grant"
+                          disabled={sending === x._id}
+                          onClick={() => send(x._id)}
+                        >
+                          {sending === x._id ? 'Sending…' : 'Send link'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState title="No link requests right now">
+            Expired onboarding links will appear here when a parent requests a new one.
+          </EmptyState>
+        )}
+      </section>
+      <section className="card recent">
+        <div className="card-head">
+          <div>
+            <h2>Needs attention</h2>
+            <p>Failed sends, stalled onboarding and contact issues.</p>
+          </div>
+          <span className="badge attention">{attention.length} open</span>
+        </div>
+        {attention.length ? (
+          <div className="attention-list">
+            {attention.map((x) => (
+              <div className="attention-item" key={x._id}>
+                <div className="warning-icon">
+                  <TriangleAlert size={19} />
+                </div>
+                <div className="attention-copy">
+                  <b>
+                    {x.title}{' '}
+                    <span>
+                      ·{' '}
+                      {x.studentName ||
+                        x.parentName ||
+                        x.parentEmail ||
+                        x.parentPhone ||
+                        'Contact issue'}
+                    </span>
+                  </b>
+                  <p>
+                    {x.detail}
+                    {x.parentEmail ? ` · ${x.parentEmail}` : ''}
+                    {x.parentPhone ? ` · ${x.parentPhone}` : ''}
+                  </p>
+                  <small>
+                    {x.createdAt
+                      ? new Date(x.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+                      : ''}
+                  </small>
+                </div>
+                <span className={'badge ' + (x.severity === 'High' ? 'attention' : 'onboard')}>
+                  {x.severity}
+                </span>
+                {['contact', 'student-contact'].includes(x.kind) && (
+                  <button className="filter" onClick={() => resolve(x)}>
+                    Mark reviewed
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon={CircleCheck} title="You're all caught up">
+            Failed sends, stalled onboarding and contact issues will appear here.
+          </EmptyState>
+        )}
+      </section>
+    </>
+  );
+}
+function CroAttentionPage() {
+  const [rows, setRows] = React.useState([]);
+  React.useEffect(() => {
+    let alive = true;
+    const refresh = () =>
+      staffFetch('/api/cro/attention')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((d) => alive && setRows(d))
+        .catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <section className="card recent">
+      <div className="card-head">
+        <div>
+          <h2>My follow-ups</h2>
+          <p>Only assigned families with overdue onboarding or a pending parent request.</p>
+        </div>
+        <span className={'badge ' + (rows.length ? 'attention' : 'active-b')}>
+          {rows.length} open
+        </span>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Parent</th>
+              <th>Contact</th>
+              <th>Stage</th>
+              <th>Action needed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((student, i) => (
+              <tr key={student._id}>
+                <td>
+                  <div className="student">
+                    <div className={'person p' + (i % 5)}>
+                      {(student.name || 'Student')
+                        .split(' ')
+                        .map((x) => x[0])
+                        .join('')
+                        .slice(0, 2)}
+                    </div>
+                    <b>{student.name || 'Student'}</b>
+                  </div>
+                </td>
+                <td>{student.parentName || '—'}</td>
+                <td>{student.parentPhone || student.parentEmail || '—'}</td>
+                <td>
+                  <span
+                    className={
+                      'badge ' + (student.stage === 'Needs attention' ? 'attention' : 'onboard')
+                    }
+                  >
+                    {student.stage}
+                  </span>
+                </td>
+                <td>{student.attentionReason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <p className="muted">No assigned families need attention right now.</p>}
+      </div>
+    </section>
+  );
+}
+export function AttentionPage({ isCro = false }) {
+  return isCro ? <CroAttentionPage /> : <AdminAttentionPage />;
+}

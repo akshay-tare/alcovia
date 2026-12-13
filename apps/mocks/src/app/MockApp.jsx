@@ -1,0 +1,269 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  ChevronDown,
+  X,
+  Mail as MailIcon,
+  CreditCard,
+  Landmark,
+  Wallet,
+  Mail,
+  MessageCircle,
+  MoreVertical,
+  Paperclip,
+  Plus,
+  Search,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Smile,
+} from 'lucide-react';
+import { channels } from '../constants/channels.js';
+import {
+  createMockPayment,
+  listMockPayments,
+  listMockAccounts,
+  readMockInbox,
+} from '../services/mockApi.js';
+import MockSidebar from '../components/MockSidebar.jsx';
+import SalesPage from '../pages/SalesPage.jsx';
+import PaymentsPage from '../pages/PaymentsPage.jsx';
+import InboxPage from '../pages/InboxPage.jsx';
+function App() {
+  const [tab, setTab] = useState(window.location.pathname === '/sales' ? 'Sales page' : 'Payments');
+  const [channel, setChannel] = useState('Email');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [city, setCity] = useState('');
+  const [account, setAccount] = useState('');
+  const [result, setResult] = useState('');
+  const [mobileStep, setMobileStep] = useState('intro');
+  const [paymentStatus, setPaymentStatus] = useState('');
+  const [selectedMethod, setSelectedMethod] = useState('UPI');
+  const [inboxes, setInboxes] = useState({
+    Email: [],
+    SMS: [],
+    WhatsApp: [],
+  });
+  const [accounts, setAccounts] = useState({
+    Email: [],
+    SMS: [],
+    WhatsApp: [],
+  });
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentId, setPaymentId] = useState('');
+  const [delivery, setDelivery] = useState([]);
+  const [checkoutKey, setCheckoutKey] = useState('');
+  const [inboxRefresh, setInboxRefresh] = useState(0);
+  const [paymentRows, setPaymentRows] = useState([]);
+  const openChannel = (name) => {
+    setChannel(name);
+    setTab(name);
+  };
+  const startPayment = () => {
+    if (!customerName.trim()) {
+      setResult('Enter your name.');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setResult('Enter a valid email address.');
+      return;
+    }
+    if (!/^\+91[6-9]\d{9}$/.test(phone)) {
+      setResult('Enter a valid Indian mobile number with +91.');
+      return;
+    }
+    if (!city.trim()) {
+      setResult('Enter your city.');
+      return;
+    }
+    setResult('');
+    setCheckoutKey(crypto.randomUUID());
+    setPaymentStatus('choosing');
+  };
+  const completePayment = async (success) => {
+    setPaymentBusy(true);
+    try {
+      const data = await createMockPayment({
+        idempotencyKey: checkoutKey,
+        status: success ? 'captured' : 'failed',
+        amount: 2500000,
+        parent: {
+          name: customerName,
+          email,
+          phone,
+          city,
+        },
+      });
+      setPaymentId(data.payment?._id || '');
+      setDelivery(data.delivery || []);
+      setAccount(email);
+      setResult('');
+      setPaymentStatus(success ? 'success' : 'failed');
+    } catch (error) {
+      setResult(error.message);
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (tab !== 'Payments') return;
+    let active = true;
+    const refreshPayments = () =>
+      listMockPayments()
+        .then((rows) => {
+          if (active) setPaymentRows(rows);
+        })
+        .catch(() => {});
+    refreshPayments();
+    const timer = setInterval(refreshPayments, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [tab]);
+  useEffect(() => {
+    if (tab === 'Sales page' || tab === 'Payments') return;
+    let active = true;
+    const refresh = async () => {
+      const channelKey = channel.toLowerCase();
+      try {
+        const accountList = await listMockAccounts(channelKey);
+        if (!active) return;
+        setAccounts((previous) => ({
+          ...previous,
+          [channel]: accountList,
+        }));
+        const chosen = accountList.some((item) => item.address === account)
+          ? account
+          : accountList[0]?.address || '';
+        if (chosen !== account) setAccount(chosen);
+        if (!chosen) {
+          setInboxes((previous) => ({
+            ...previous,
+            [channel]: [],
+          }));
+          return;
+        }
+        const inbox = await readMockInbox(channelKey, chosen);
+        if (active)
+          setInboxes((previous) => ({
+            ...previous,
+            [channel]: inbox.messages || [],
+          }));
+      } catch {
+        if (active)
+          setInboxes((previous) => ({
+            ...previous,
+            [channel]: [],
+          }));
+      }
+    };
+    refresh();
+    const timer = setInterval(refresh, 2500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [tab, channel, account, inboxRefresh]);
+  const brandMark = <img src="/alcovia-horizontal.svg" alt="Alcovia" />;
+  const nav = (
+    <MockSidebar
+      {...{
+        inboxes,
+        openChannel,
+        setTab,
+        tab,
+      }}
+    />
+  );
+  const salesPage = (
+    <SalesPage
+      {...{
+        brandMark,
+        completePayment,
+        city,
+        customerName,
+        delivery,
+        email,
+        mobileStep,
+        paymentId,
+        paymentStatus,
+        phone,
+        result,
+        selectedMethod,
+        setCity,
+        setCustomerName,
+        setEmail,
+        setMobileStep,
+        setPaymentStatus,
+        setPhone,
+        setResult,
+        setSelectedMethod,
+        startPayment,
+      }}
+    />
+  );
+  const paymentsView = (
+    <PaymentsPage
+      {...{
+        paymentRows,
+      }}
+    />
+  );
+  const inboxView = (
+    <InboxPage
+      {...{
+        account,
+        accounts,
+        channel,
+        inboxes,
+        setAccount,
+        setInboxRefresh,
+        setTab,
+      }}
+    />
+  );
+  return tab === 'Sales page' ? (
+    salesPage
+  ) : (
+    <div className="mock-app">
+      {nav}
+      <main className="mock-main">
+        <header className="mock-top">
+          <div className="crumb">
+            Alcovia demo <span>/</span> <b>{tab === 'Payments' ? 'Payments' : tab + ' inbox'}</b>
+          </div>
+          <span className="mode">SANDBOX</span>
+        </header>
+        {tab === 'Payments' ? paymentsView : inboxView}
+        {tab !== 'Payments' && (
+          <div className="channel-shortcuts">
+            {channels.map((name) => (
+              <button
+                key={name}
+                onClick={() => openChannel(name)}
+                className={tab === name ? 'on' : ''}
+              >
+                {name === 'Email' ? (
+                  <Mail size={15} />
+                ) : name === 'SMS' ? (
+                  <Smartphone size={15} />
+                ) : (
+                  <MessageCircle size={15} />
+                )}
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+export default App;

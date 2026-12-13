@@ -1,0 +1,11 @@
+import { createOnboardingController } from '../../controllers/onboarding/client-onboarding.controller.js';
+export function registerOnboardingRoutes(app, dependencies) {
+  const controller = createOnboardingController(dependencies);
+  app.get('/api/onboarding/:token', controller.getOnboardingBytoken);
+  app.post('/api/onboarding/:token/otp/request', controller.postOnboardingBytokenOtpRequest);
+  app.post('/api/onboarding/:token/otp/verify', controller.postOnboardingBytokenOtpVerify);
+  app.post('/api/onboarding/link-request', controller.postOnboardingLinkRequest);
+  app.post('/api/onboarding/:token/parent', controller.postOnboardingBytokenParent);
+  app.post('/api/onboarding/:token/student', controller.postOnboardingBytokenStudent);
+  app.post('/api/onboarding/:token/parent-session', controller.postOnboardingBytokenParentSession);
+}

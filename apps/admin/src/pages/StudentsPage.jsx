@@ -1,0 +1,172 @@
+import { staffFetch } from '../auth.jsx';
+import React from 'react';
+import { Search, ChevronDown } from 'lucide-react';
+export function StudentsPage({ onSelect, isCro = false }) {
+  const [students, setStudents] = React.useState([]),
+    [query, setQuery] = React.useState(''),
+    [stage, setStage] = React.useState('All stages');
+  React.useEffect(() => {
+    let active = true;
+    const refresh = () =>
+      staffFetch(isCro ? '/api/cro/students' : '/api/admin/students')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows) => {
+          if (active) setStudents(rows);
+        })
+        .catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [isCro]);
+  const filtered = students.filter(
+    (s) =>
+      (stage === 'All stages' || s.stage === stage) &&
+      [s.name, s.parentName, s.parentEmail, s.parentPhone].some((v) =>
+        String(v || '')
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      ),
+  );
+  const active = students.filter((s) => s.stage === 'Active').length,
+    onboarding = students.length - active;
+  const dateValue = (s) => s.lastActivityAt || s.updatedAt || s.createdAt;
+  const stageDuration = (s) => {
+    const start = s.stageEnteredAt || dateValue(s);
+    if (!start) return '—';
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(start).getTime()) / 60000));
+    if (minutes < 60) return `${minutes}m`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    return `${Math.floor(minutes / 1440)}d ${Math.floor((minutes % 1440) / 60)}h`;
+  };
+  return (
+    <>
+      <div className="detail-metrics">
+        <div>
+          <b>{students.length}</b>
+          <span>All students</span>
+        </div>
+        <div>
+          <b>{onboarding}</b>
+          <span>Onboarding</span>
+        </div>
+        <div>
+          <b>{active}</b>
+          <span>Active</span>
+        </div>
+        <div>
+          <b>{students.filter((s) => s.stage === 'Needs attention').length}</b>
+          <span>Needs attention</span>
+        </div>
+      </div>
+      <section className="card recent">
+        <div className="card-head">
+          <div>
+            <h2>Student pipeline</h2>
+            <p>Current stage and time since last activity.</p>
+          </div>
+          <label className="cro-select">
+            <select value={stage} onChange={(e) => setStage(e.target.value)}>
+              <option>All stages</option>
+              {[...new Set(students.map((s) => s.stage).filter(Boolean))].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
+        <div className="table-tools">
+          <label className="search">
+            <Search size={16} />
+            <input
+              placeholder="Search students or parent contacts…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Stage</th>
+                <th>Assigned CRO</th>
+                <th>Last activity</th>
+                <th>Time in stage</th>
+                <th>Next action</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((student, i) => (
+                <tr key={student._id} onClick={() => onSelect(student)}>
+                  <td>
+                    <div className="student">
+                      <div className={`person p${i % 5}`}>
+                        {(student.name || 'Student')
+                          .split(' ')
+                          .map((x) => x[0])
+                          .join('')
+                          .slice(0, 2)}
+                      </div>
+                      <div>
+                        <b>{student.name || 'New student'}</b>
+                        <small>
+                          {student.parentName || 'Parent'} ·{' '}
+                          {student.parentEmail || student.parentPhone || ''}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        'badge ' +
+                        (student.stage === 'Active'
+                          ? 'active-b'
+                          : student.stage === 'Needs attention'
+                            ? 'attention'
+                            : 'onboard')
+                      }
+                    >
+                      {student.stage}
+                    </span>
+                  </td>
+                  <td>{student.cro || 'Unassigned'}</td>
+                  <td>
+                    {dateValue(student)
+                      ? new Date(dateValue(student)).toLocaleDateString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                        })
+                      : '—'}
+                  </td>
+                  <td>{stageDuration(student)}</td>
+                  <td>
+                    {student.stage === 'Parent onboarding'
+                      ? 'Complete parent setup'
+                      : student.stage === 'Student details'
+                        ? 'Complete student details'
+                        : student.stage === 'App install'
+                          ? 'Install the Alcovia app'
+                          : student.stage === 'Active'
+                            ? 'Review progress'
+                            : 'Review record'}
+                  </td>
+                  <td>›</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!filtered.length && (
+            <p className="muted">
+              {students.length ? 'No students match this search.' : 'No student records yet.'}
+            </p>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

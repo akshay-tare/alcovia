@@ -1,14 +1,26 @@
 {
   "name": "alcovia-onboarding-engine",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "concurrently -k -n api,client,admin,mocks -c blue,green,magenta,yellow \"npm:dev:api\" \"npm:dev:client\" \"npm:dev:admin\" \"npm:dev:mocks\"",
-    "dev:api": "npm --workspace @alcovia/api run dev",
+    "dev": "concurrently -k -n backend,client,admin,mocks -c blue,green,magenta,yellow \"npm:dev:backend\" \"npm:dev:client\" \"npm:dev:admin\" \"npm:dev:mocks\"",
     "dev:client": "npm --workspace @alcovia/client run dev -- --host 0.0.0.0",
     "dev:admin": "npm --workspace @alcovia/admin run dev -- --host 0.0.0.0",
     "dev:mocks": "npm --workspace @alcovia/mocks run dev -- --host 0.0.0.0",
-    "seed": "npm --workspace @alcovia/api run seed"
+    "seed": "npm --workspace @alcovia/backend run seed",
+    "dev:backend": "npm --workspace @alcovia/backend run dev",
+    "build:client": "npm --workspace @alcovia/client run build",
+    "build:admin": "npm --workspace @alcovia/admin run build",
+    "build:mocks": "npm --workspace @alcovia/mocks run build",
+    "build": "npm run build:client && npm run build:admin && npm run build:mocks",
+    "format": "prettier --write \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\"",
+    "format:check": "prettier --check \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\""
   },
-  "devDependencies": { "concurrently": "^9.2.1" }
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prettier": "^3.10.2"
+  }
 }

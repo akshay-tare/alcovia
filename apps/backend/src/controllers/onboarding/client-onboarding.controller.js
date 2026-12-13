@@ -1,0 +1,558 @@
+export function createOnboardingController(dependencies) {
+  const {
+    asyncRoute,
+    client,
+    enqueueOtp,
+    hash,
+    isEmail,
+    isIndianPhone,
+    makeOtp,
+    makeToken,
+    models,
+    normalizeEmail,
+    normalizePhone,
+    notifyAssignedCro,
+    notifyQueueFailure,
+    now,
+    processQueue,
+    queueNotification,
+    randomUUID,
+    validToken,
+  } = dependencies;
+  const getOnboardingBytoken = asyncRoute(async (req, res) => {
+    const token = await models.onboardingTokens.findOne({
+      tokenHash: hash(req.params.token),
+      status: {
+        $in: ['active', 'completed'],
+      },
+      expiresAt: {
+        $gt: now(),
+      },
+    });
+    if (!token)
+      return res.status(410).json({
+        error: 'This onboarding link is invalid or expired.',
+      });
+    const student = await models.students.findOne({
+      _id: token.studentId,
+    });
+    if (!student)
+      return res.status(404).json({
+        error: 'Onboarding record not found.',
+      });
+    res.json({
+      flow: token.flow,
+      verified: Boolean(token.verifiedAt),
+      stage: student.stage,
+      parent: {
+        name: student.parentName,
+        email: student.parentEmail,
+        phone: student.parentPhone,
+      },
+      student: {
+        name: student.name === 'New student' ? '' : student.name,
+        grade: student.grade || '',
+        phone: student.studentPhone || '',
+      },
+    });
+  });
+  const postOnboardingBytokenOtpRequest = asyncRoute(async (req, res) => {
+    const token = await validToken(req.params.token, 'parent');
+    if (!token)
+      return res.status(410).json({
+        error: 'This onboarding link is invalid or expired.',
+      });
+    const student = await models.students.findOne({
+      _id: token.studentId,
+      stage: 'Parent onboarding',
+    });
+    if (!student)
+      return res.status(409).json({
+        error: 'This parent onboarding has already been completed.',
+      });
+    const payment = await models.payments.findOne({
+      _id: student.paymentId,
+      status: {
+        $in: ['captured', 'trial'],
+      },
+    });
+    if (!payment)
+      return res.status(403).json({
+        error: 'A successful payment or authorized trial is required.',
+      });
+    if (!isIndianPhone(student.parentPhone))
+      return res.status(409).json({
+        error: 'No valid parent mobile number is associated with this payment.',
+      });
+    const challenges = models.otpChallenges;
+    const recent = await challenges.countDocuments({
+      tokenId: token._id,
+      createdAt: {
+        $gte: new Date(Date.now() - 10 * 60000),
+      },
+    });
+    if (recent >= 5)
+      return res.status(429).json({
+        error: 'Too many codes requested. Please wait a few minutes.',
+      });
+    const active = await challenges.findOne(
+      {
+        tokenId: token._id,
+        consumedAt: null,
+        expiresAt: {
+          $gt: now(),
+        },
+      },
+      {
+        sort: {
+          createdAt: -1,
+        },
+      },
+    );
+    if (!active || Date.now() - active.createdAt.getTime() > 60000) {
+      const code = makeOtp(),
+        challengeId = randomUUID();
+      await challenges.insertOne({
+        _id: challengeId,
+        tokenId: token._id,
+        studentId: student._id,
+        phone: student.parentPhone,
+        flow: 'parent',
+        codeHash: hash(code),
+        attempts: 0,
+        createdAt: now(),
+        expiresAt: new Date(Date.now() + 5 * 60000),
+        consumedAt: null,
+      });
+      await enqueueOtp(models, {
+        student,
+        phone: student.parentPhone,
+        code,
+        challengeId,
+      });
+      processQueue(models, {
+        onFailed: notifyQueueFailure,
+      }).catch((error) => console.error('Notification worker:', error.message));
+    }
+    res.status(202).json({
+      ok: true,
+      phone: student.parentPhone,
+      message: 'Verification codes have been sent to your SMS and WhatsApp inboxes.',
+    });
+  });
+  const postOnboardingBytokenOtpVerify = asyncRoute(async (req, res) => {
+    const token = await validToken(req.params.token, 'parent');
+    if (!token)
+      return res.status(410).json({
+        error: 'This onboarding link is invalid or expired.',
+      });
+    const code = String(req.body?.code || '');
+    if (!/^\d{6}$/.test(code))
+      return res.status(400).json({
+        error: 'Enter the six-digit verification code.',
+      });
+    const challenge = await models.otpChallenges.findOne(
+      {
+        tokenId: token._id,
+        flow: 'parent',
+        consumedAt: null,
+        expiresAt: {
+          $gt: now(),
+        },
+      },
+      {
+        sort: {
+          createdAt: -1,
+        },
+      },
+    );
+    if (!challenge)
+      return res.status(401).json({
+        error: 'The verification code is invalid or expired.',
+      });
+    if (challenge.attempts >= 5)
+      return res.status(429).json({
+        error: 'Too many incorrect codes. Request a new code.',
+      });
+    if (hash(code) !== challenge.codeHash) {
+      await models.otpChallenges.updateOne(
+        {
+          _id: challenge._id,
+        },
+        {
+          $inc: {
+            attempts: 1,
+          },
+        },
+      );
+      return res.status(401).json({
+        error: 'The verification code is invalid or expired.',
+      });
+    }
+    await models.otpChallenges.updateOne(
+      {
+        _id: challenge._id,
+        consumedAt: null,
+      },
+      {
+        $set: {
+          consumedAt: now(),
+        },
+      },
+    );
+    await models.onboardingTokens.updateOne(
+      {
+        _id: token._id,
+        status: 'active',
+      },
+      {
+        $set: {
+          verifiedAt: now(),
+          verifiedPhone: challenge.phone,
+        },
+      },
+    );
+    res.json({
+      ok: true,
+    });
+  });
+  const postOnboardingLinkRequest = asyncRoute(async (req, res) => {
+    const raw = String(req.body?.token || '');
+    const token =
+      raw.length >= 32
+        ? await models.onboardingTokens.findOne({
+            tokenHash: hash(raw),
+            flow: 'parent',
+          })
+        : null;
+    if (!token)
+      return res.status(404).json({
+        error: 'We could not match this link to a family. Please contact Alcovia support.',
+      });
+    if (token.status === 'active' && token.expiresAt > now())
+      return res.status(409).json({
+        error: 'This link is still valid. Open the original link to continue.',
+      });
+    const student = await models.students.findOne({
+      _id: token.studentId,
+    });
+    if (!student || student.stage !== 'Parent onboarding')
+      return res.status(409).json({
+        error: 'This onboarding is already complete or no longer pending.',
+      });
+    const request = {
+      _id: randomUUID(),
+      studentId: student._id,
+      parentName: student.parentName,
+      parentEmail: student.parentEmail,
+      parentPhone: student.parentPhone,
+      status: 'pending',
+      createdAt: now(),
+    };
+    try {
+      await models.linkRequests.insertOne(request);
+      await notifyAssignedCro(student._id, {
+        type: 'link_requested',
+        title: 'Parent requested a new link',
+        message: `${student.parentName || 'A parent'} requested a fresh onboarding link for ${student.name || 'their student'}.`,
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+    res.status(202).json({
+      ok: true,
+      message: 'Your request is waiting for the Alcovia team to send a new secure link.',
+    });
+  });
+  const postOnboardingBytokenParent = asyncRoute(async (req, res) => {
+    const token = await validToken(req.params.token, 'parent');
+    if (!token)
+      return res.status(410).json({
+        error: 'This onboarding link is invalid or expired.',
+      });
+    if (!token.verifiedAt)
+      return res.status(403).json({
+        error: 'Verify the payment mobile number before continuing.',
+      });
+    const name = String(req.body?.name || '').trim(),
+      email = normalizeEmail(req.body?.email),
+      relationship = String(req.body?.relationship || '').trim();
+    if (
+      !name ||
+      !isEmail(email) ||
+      !['Mother', 'Father', 'Guardian', 'Other'].includes(relationship)
+    )
+      return res.status(400).json({
+        error: 'Enter the required parent information.',
+      });
+    const result = await models.students.updateOne(
+      {
+        _id: token.studentId,
+        parentSubmittedAt: null,
+      },
+      {
+        $set: {
+          parentName: name,
+          parentEmail: email,
+          relationship,
+          stage: 'Student details',
+          stageEnteredAt: now(),
+          parentSubmittedAt: now(),
+          updatedAt: now(),
+        },
+      },
+    );
+    if (!result.matchedCount)
+      return res.status(409).json({
+        error: 'Parent information has already been submitted.',
+      });
+    await notifyAssignedCro(token.studentId, {
+      type: 'parent_onboarding_complete',
+      title: 'Parent onboarding completed',
+      message: `${name} completed parent onboarding.`,
+    });
+    res.json({
+      ok: true,
+      stage: 'Student details',
+    });
+  });
+  const postOnboardingBytokenStudent = asyncRoute(async (req, res) => {
+    const token = await validToken(req.params.token, 'parent');
+    if (!token)
+      return res.status(410).json({
+        error: 'This onboarding link is invalid or expired.',
+      });
+    if (!token.verifiedAt)
+      return res.status(403).json({
+        error: 'Verify the payment mobile number before continuing.',
+      });
+    const name = String(req.body?.name || '').trim(),
+      grade = String(req.body?.grade || '').trim();
+    const studentPhone = req.body?.phone ? normalizePhone(req.body.phone) : '';
+    if (
+      !name ||
+      !grade ||
+      req.body?.consent !== true ||
+      (studentPhone && !isIndianPhone(studentPhone))
+    )
+      return res.status(400).json({
+        error: 'Enter the student name and grade and accept the parent/guardian consent.',
+      });
+    const student = await models.students.findOne({
+      _id: token.studentId,
+    });
+    if (!student || student.parentSubmittedAt == null)
+      return res.status(409).json({
+        error: 'Complete the parent information first.',
+      });
+    const installStartedAt = now();
+    const parentSessionToken = makeToken(),
+      parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
+    const appLink = process.env.APP_DOWNLOAD_URL || 'https://alcovia.in/app';
+    const recipients = [
+      {
+        label: 'parent',
+        name: student.parentName,
+        phone: student.parentPhone,
+        email: student.parentEmail,
+      },
+    ];
+    if (studentPhone)
+      recipients.push({
+        label: 'student',
+        name,
+        phone: studentPhone,
+      });
+    const onboardingSession = client.startSession();
+    let submitted = false;
+    try {
+      await onboardingSession.withTransaction(async () => {
+        submitted = false;
+        const result = await models.students.updateOne(
+          {
+            _id: token.studentId,
+            stage: 'Student details',
+            firstLoginAt: null,
+          },
+          {
+            $set: {
+              name,
+              grade,
+              studentPhone,
+              stage: 'App install',
+              stageEnteredAt: installStartedAt,
+              appInstallStartedAt: installStartedAt,
+              appReminderCount: 0,
+              updatedAt: installStartedAt,
+            },
+          },
+          {
+            session: onboardingSession,
+          },
+        );
+        if (!result.matchedCount) return;
+        submitted = true;
+        await models.onboardingTokens.updateOne(
+          {
+            _id: token._id,
+            status: 'active',
+          },
+          {
+            $set: {
+              status: 'completed',
+              completedAt: now(),
+            },
+          },
+          {
+            session: onboardingSession,
+          },
+        );
+        await models.sessions.insertOne(
+          {
+            _id: randomUUID(),
+            role: 'parent',
+            studentId: student._id,
+            parentPhone: student.parentPhone,
+            tokenHash: hash(parentSessionToken),
+            createdAt: now(),
+            expiresAt: parentSessionExpiresAt,
+          },
+          {
+            session: onboardingSession,
+          },
+        );
+        for (const recipient of recipients) {
+          const suffix = `${token.studentId}:${recipient.label}`;
+          const channelsToSend = recipient.email
+            ? ['email', 'sms', 'whatsapp']
+            : ['sms', 'whatsapp'];
+          for (const channel of channelsToSend)
+            await queueNotification(
+              models,
+              {
+                studentId: token.studentId,
+                action: 'app-download',
+                template: 'app-download',
+                channel,
+                variables: {
+                  parentName: recipient.name,
+                  studentName: name,
+                  link: appLink,
+                },
+                dedupeKey: `app-download:${suffix}:${channel}`,
+                recipient: {
+                  name: recipient.name,
+                  address: channel === 'email' ? recipient.email : recipient.phone,
+                },
+                subject: 'Download the Alcovia app',
+                body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                actionUrl: appLink,
+                guard: 'app-not-installed',
+                fallback: (
+                  channel === 'email' ? isIndianPhone(recipient.phone) : isEmail(recipient.email)
+                )
+                  ? {
+                      channel: channel === 'email' ? 'sms' : 'email',
+                      notification: {
+                        template: 'app-download',
+                        recipient: {
+                          name: recipient.name,
+                          address:
+                            channel === 'email' ? recipient.phone : normalizeEmail(recipient.email),
+                        },
+                        subject: 'Download the Alcovia app',
+                        body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                        actionUrl: appLink,
+                        guard: 'app-not-installed',
+                      },
+                    }
+                  : null,
+              },
+              onboardingSession,
+            );
+        }
+        await notifyAssignedCro(
+          token.studentId,
+          {
+            type: 'student_profile_complete',
+            title: 'Student profile completed',
+            message: `${name}'s profile is ready and app download instructions have been queued for the family.`,
+          },
+          {
+            session: onboardingSession,
+            eventKey: `${student._id}:student-profile-complete`,
+          },
+        );
+      });
+    } finally {
+      await onboardingSession.endSession();
+    }
+    if (!submitted)
+      return res.status(409).json({
+        error: 'Student details have already been submitted.',
+      });
+    processQueue(models, {
+      onFailed: notifyQueueFailure,
+    }).catch((error) => console.error('Notification worker:', error.message));
+    res.json({
+      ok: true,
+      stage: 'App install',
+      parentSessionToken,
+      parentSessionExpiresAt,
+    });
+  });
+  const postOnboardingBytokenParentSession = asyncRoute(async (req, res) => {
+    const token = await models.onboardingTokens.findOne({
+      tokenHash: hash(req.params.token),
+      flow: 'parent',
+      status: 'completed',
+      expiresAt: {
+        $gt: now(),
+      },
+      verifiedAt: {
+        $exists: true,
+      },
+    });
+    if (!token)
+      return res.status(410).json({
+        error: 'This verified onboarding link is invalid or expired.',
+      });
+    const student = await models.students.findOne({
+      _id: token.studentId,
+      parentSubmittedAt: {
+        $ne: null,
+      },
+      stage: {
+        $in: ['App install', 'Active'],
+      },
+    });
+    if (!student)
+      return res.status(409).json({
+        error: 'Parent onboarding is not complete yet.',
+      });
+    const parentSessionToken = makeToken(),
+      expiresAt = new Date(Date.now() + 30 * 86400000);
+    await models.sessions.insertOne({
+      _id: randomUUID(),
+      role: 'parent',
+      studentId: student._id,
+      parentPhone: student.parentPhone,
+      tokenHash: hash(parentSessionToken),
+      createdAt: now(),
+      expiresAt,
+    });
+    res.json({
+      parentSessionToken,
+      expiresAt,
+    });
+  });
+  return {
+    getOnboardingBytoken,
+    postOnboardingBytokenOtpRequest,
+    postOnboardingBytokenOtpVerify,
+    postOnboardingLinkRequest,
+    postOnboardingBytokenParent,
+    postOnboardingBytokenStudent,
+    postOnboardingBytokenParentSession,
+  };
+}
