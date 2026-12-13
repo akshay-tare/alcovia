@@ -64,7 +64,7 @@ function App() {
     setDashboard(null);
     setStudentSessions([]);
     setView('Student sign in');
-    navigate('/student-onboarding/', { replace: true });
+    navigate('/login/', { replace: true });
   };
   const nav = [
     ['Today', House],
@@ -80,9 +80,8 @@ function App() {
     'Link expired',
     'Link requested',
   ];
+  const loginFlow = ['Student sign in', 'OTP verification'];
   const studentFlow = [
-    'Student sign in',
-    'OTP verification',
     'Exam selection',
     'Exam question',
     'Interests',
@@ -94,7 +93,10 @@ function App() {
       setView(v);
       return;
     }
-    if (studentFlow.includes(view) && studentFlow.includes(v)) {
+    if (
+      (studentFlow.includes(view) && studentFlow.includes(v)) ||
+      (loginFlow.includes(view) && loginFlow.includes(v))
+    ) {
       setView(v);
       return;
     }
@@ -109,9 +111,11 @@ function App() {
     if (routedView && routedView !== view) return;
     const canonical = parentFlow.includes(view)
       ? '/parent-onboarding/'
-      : studentFlow.includes(view)
-        ? '/student-onboarding/'
-        : null;
+      : loginFlow.includes(view)
+        ? '/login/'
+        : studentFlow.includes(view)
+          ? '/student-onboarding/'
+          : null;
     if (canonical && pathname !== canonical)
       navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
   }, [view, pathname, location.search, location.hash, navigate]);
@@ -184,19 +188,21 @@ function App() {
     };
   }, []);
   const privateViews = ['Today', 'Progress', 'Mentors', 'Account', 'Study log', 'Parent home'];
+  const studentOnboardingViews = studentFlow;
   useEffect(() => {
-    if (!privateViews.includes(view)) return;
+    if (!privateViews.includes(view) && !studentOnboardingViews.includes(view)) return;
     const parentView = view === 'Parent home',
       sessionKey = parentView ? 'alcovia:parent-auth-token' : 'alcovia:auth-token';
     if (!sessionStorage.getItem(sessionKey)) {
-      navigate('/student-onboarding/', { replace: true });
+      navigate('/login/', { replace: true });
       return;
     }
+    if (studentOnboardingViews.includes(view)) return;
     apiRequest(parentView ? '/api/parent/dashboard' : '/api/student/dashboard')
       .then(parentView ? setParentDashboard : setDashboard)
       .catch(() => {
         sessionStorage.removeItem(sessionKey);
-        navigate('/student-onboarding/', { replace: true });
+        navigate('/login/', { replace: true });
       });
   }, [view]);
   useEffect(() => {
@@ -262,7 +268,11 @@ function App() {
     }
   };
   useEffect(() => {
-    if (view !== 'Student sign in' || !sessionStorage.getItem('alcovia:auth-token')) return;
+    if (
+      !['Student sign in', 'Question flow'].includes(view) ||
+      !sessionStorage.getItem('alcovia:auth-token')
+    )
+      return;
     let alive = true;
     apiRequest('/api/student/question-flow')
       .then((data) => {
@@ -273,7 +283,11 @@ function App() {
         );
         setView(data.completed ? 'Complete' : 'Question flow');
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!alive) return;
+        sessionStorage.removeItem('alcovia:auth-token');
+        navigate('/login/', { replace: true });
+      });
     return () => {
       alive = false;
     };

@@ -98,7 +98,7 @@ export default function ParentDashboardPage(props) {
           className="outline wide"
           onClick={() => {
             sessionStorage.removeItem('alcovia:parent-auth-token');
-            window.location.replace('/student-onboarding/');
+            window.location.replace('/login/');
           }}
         >
           <LogOut size={16} /> Sign out
