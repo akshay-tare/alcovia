@@ -272,7 +272,7 @@ body {
   gap: 17px;
   margin-bottom: 17px;
 }
-.card {
+.page-wrap > .card {
   background: #fff;
   border: 1px solid #dce4ea;
   border-radius: 16px;
@@ -4120,5 +4120,207 @@ body {
 @media (max-width: 760px) {
   .empty-state {
     align-items: flex-start;
+  }
+}
+
+/* Compact CRO directory density while keeping the profile table spacing intact. */
+.cro-management .cro-stats {
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cro-management .cro-stats > div {
+  min-height: 82px;
+  grid-template-columns: 42px 1fr;
+  column-gap: 10px;
+  padding: 11px 15px;
+  border-radius: 14px;
+}
+.cro-management .cro-stats > div > svg {
+  width: 30px;
+  height: 30px;
+}
+.cro-management .cro-stats span {
+  font-size: 12px;
+  line-height: 1.25;
+}
+.cro-management .cro-stats b {
+  font-size: 25px;
+}
+.cro-management .cro-list-card {
+  padding: 14px 14px 8px;
+}
+.cro-management .cro-tools {
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.cro-management .cro-tools > label {
+  gap: 5px;
+  font-size: 12px;
+}
+.cro-management .cro-tools select {
+  height: 38px;
+  border-radius: 9px;
+  padding-left: 12px;
+  font-size: 13px;
+}
+.cro-management .cro-tools > label > svg {
+  bottom: 10px;
+  width: 15px;
+  height: 15px;
+}
+.cro-management .cro-search {
+  height: 38px;
+  gap: 8px;
+  border-radius: 9px;
+  padding: 0 12px;
+}
+.cro-management .cro-search > svg {
+  width: 17px;
+  height: 17px;
+}
+.cro-management .cro-search input {
+  font-size: 13px;
+}
+
+/* Tighten the CRO profile summary without changing the profile table. */
+.cro-profile-page .cro-profile-summary {
+  padding: 16px;
+}
+.cro-profile-page .cro-profile-top {
+  gap: 14px;
+  padding-bottom: 14px;
+}
+.cro-profile-page .cro-profile-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 28px;
+}
+.cro-profile-page .cro-profile-identity h2 {
+  gap: 10px;
+  font-size: 26px;
+}
+.cro-profile-page .cro-profile-identity p {
+  margin-top: 3px;
+  font-size: 14px;
+}
+.cro-profile-page .cro-profile-top > .filter,
+.cro-profile-page .cro-profile-top > .grant {
+  height: 44px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+.cro-profile-page .cro-profile-metrics {
+  padding-top: 12px;
+}
+.cro-profile-page .cro-profile-metrics > div {
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 12px;
+}
+.cro-profile-page .cro-profile-metrics svg {
+  width: 22px;
+  height: 22px;
+}
+.cro-profile-page .cro-profile-metrics span b,
+.cro-profile-page .cro-profile-metrics > div > b {
+  font-size: 14px;
+}
+.cro-profile-page .cro-profile-metrics small {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.cro-profile-page .cro-profile-metrics .cro-meter {
+  width: 145px;
+  height: 10px;
+}
+.cro-profile-page .cro-profile-metrics strong {
+  font-size: 13px;
+}
+.cro-profile-page .escalation-pill {
+  padding: 5px 12px;
+}
+
+/* Shared compact sizing for Admin page chrome and summary cards. */
+:root {
+  --admin-space-1: 6px;
+  --admin-space-2: 10px;
+  --admin-space-3: 14px;
+  --admin-space-4: 18px;
+  --admin-card-radius: 14px;
+  --admin-control-height: 40px;
+}
+.page-wrap {
+  padding: 22px 24px 32px;
+}
+.page-heading {
+  margin-bottom: 16px;
+}
+.page-heading h1 {
+  font-size: 27px;
+  letter-spacing: -0.8px;
+}
+.grant {
+  border-radius: 9px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.card {
+  border-radius: var(--admin-card-radius);
+  padding: 15px;
+}
+.card-head h2 {
+  font-size: 18px;
+}
+.page-wrap .stats {
+  gap: var(--admin-space-3);
+  margin-bottom: var(--admin-space-3);
+}
+.page-wrap .stat {
+  min-height: 86px;
+  padding: var(--admin-space-3);
+  gap: 12px;
+  border-radius: var(--admin-card-radius);
+}
+.page-wrap .stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.page-wrap .stat-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.page-wrap .stat b {
+  font-size: 27px;
+}
+.page-wrap .stat small {
+  font-size: 13px;
+}
+.page-wrap .detail-metrics {
+  gap: var(--admin-space-3);
+  margin-bottom: var(--admin-space-3);
+}
+.page-wrap .detail-metrics > div {
+  min-height: 82px;
+  padding: var(--admin-space-3);
+  border-radius: var(--admin-card-radius);
+}
+.page-wrap .detail-metrics b {
+  font-size: 25px;
+}
+@media (max-width: 1400px) {
+  .page-wrap {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 680px) {
+  .page-wrap {
+    padding: 16px 12px 24px;
+  }
+  .page-wrap > .card {
+    padding: 13px;
+  }
+  .page-wrap .stat {
+    min-height: 76px;
   }
 }
