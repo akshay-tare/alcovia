@@ -11,6 +11,7 @@ import {
   hash, isEmail, isIndianPhone, isQuietTime, makeOtp, makeToken, nextAllowedTime,
   normalizeEmail, normalizePhone, now, processQueue, queueNotification, sendParentOnboardingLink
 } from './workflow.js';
+import { currentQuestion, defaultQuestionFlow, validateQuestionFlow } from './question-flow.js';
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../../.env') });
 if (!process.env.MONGODB_URI || process.env.MONGODB_URI.includes('<user>')) throw new Error('Set MONGODB_URI in the root .env file.');
@@ -45,6 +46,7 @@ await Promise.all([
   db.collection('linkRequests').createIndex({ studentId: 1, status: 1 }, { unique: true, partialFilterExpression: { status: 'pending' } })
 ]);
 await db.collection('settings').updateOne({ _id: 'automation' }, { $setOnInsert: defaultSettings }, { upsert: true });
+await db.collection('questionFlows').updateOne({ _id: 'student-onboarding' }, { $setOnInsert: { draft: defaultQuestionFlow, publishedFlow: defaultQuestionFlow, publishedAt: now(), updatedAt: now() } }, { upsert: true });
 await db.collection('students').updateMany(
   { stage: 'Parent onboarding', parentSubmittedAt: null, reminderCount: { $exists: false } },
   [{ $set: { reminderCount: { $ifNull: ['$reminderCount', 0] }, onboardingStartedAt: { $ifNull: ['$onboardingStartedAt', '$createdAt'] } } }]
@@ -442,6 +444,27 @@ app.post('/api/cro/students/:studentId/resend', asyncRoute(async (req, res) => {
 app.use('/api/admin', requireAdmin);
 app.use('/api/demo', requireAdmin);
 app.get('/api/admin/auth/me', asyncRoute(async (req, res) => res.json({ role: req.staffSession.role, name: req.staffSession.name })));
+app.get('/api/admin/questions', asyncRoute(async (_req, res) => {
+  const saved = await db.collection('questionFlows').findOne({ _id: 'student-onboarding' });
+  res.json({ draft: saved?.draft || defaultQuestionFlow, published: saved?.publishedFlow || defaultQuestionFlow, publishedAt: saved?.publishedAt || null });
+}));
+app.put('/api/admin/questions', asyncRoute(async (req, res) => {
+  let draft;
+  try { draft = validateQuestionFlow(req.body?.flow); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  await db.collection('questionFlows').updateOne({ _id: 'student-onboarding' }, { $set: { draft, updatedAt: now(), updatedBy: req.staffSession.name || 'Admin' } }, { upsert: true });
+  res.json({ draft });
+}));
+app.post('/api/admin/questions/publish', asyncRoute(async (_req, res) => {
+  const saved = await db.collection('questionFlows').findOne({ _id: 'student-onboarding' });
+  let published;
+  try { published = validateQuestionFlow(saved?.draft || defaultQuestionFlow, { requireReachable: true }); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  published.version = Number(saved?.publishedFlow?.version || 0) + 1;
+  const publishedAt = now();
+  await db.collection('questionFlows').updateOne({ _id: 'student-onboarding' }, { $set: { publishedFlow: published, publishedAt, updatedAt: publishedAt, publishedBy: 'Admin' } }, { upsert: true });
+  res.json({ published, publishedAt });
+}));
 app.get('/api/admin/staff-notifications', asyncRoute(async (_req, res) => {
   const items = await db.collection('staffNotifications').find({ audience: 'admin' }).sort({ createdAt: -1 }).limit(100).toArray();
   res.json({ items, unread: items.filter(item => !item.read).length });
@@ -772,12 +795,52 @@ app.get('/api/student/me', authenticateStudent, asyncRoute(async (req, res) => {
   if (!student) return res.status(404).json({ error: 'Student account not found.' });
   res.json(publicStudent(student));
 }));
+app.get('/api/student/question-flow', authenticateStudent, asyncRoute(async (req, res) => {
+  const [saved, student] = await Promise.all([
+    db.collection('questionFlows').findOne({ _id: 'student-onboarding' }),
+    db.collection('students').findOne({ _id: req.studentId })
+  ]);
+  if (!student) return res.status(404).json({ error: 'Student account not found.' });
+  const flow = saved?.publishedFlow || defaultQuestionFlow, answers = student.onboardingAnswers || {};
+  const question = currentQuestion(flow, answers);
+  res.json({ flow: { id: flow.id, name: flow.name, version: flow.version }, question, answers, completed: !question });
+}));
+app.post('/api/student/question-flow/answer', authenticateStudent, asyncRoute(async (req, res) => {
+  const [saved, student] = await Promise.all([
+    db.collection('questionFlows').findOne({ _id: 'student-onboarding' }),
+    db.collection('students').findOne({ _id: req.studentId })
+  ]);
+  if (!student) return res.status(404).json({ error: 'Student account not found.' });
+  const flow = saved?.publishedFlow || defaultQuestionFlow, answers = student.onboardingAnswers || {};
+  const question = currentQuestion(flow, answers);
+  if (!question || req.body?.nodeId !== question.id) return res.status(409).json({ error: 'This question is not the next question for your answers. Reload your onboarding flow.' });
+  let answer = req.body?.answer;
+  if (question.type === 'message') {
+    if (answer !== true) return res.status(400).json({ error: 'Continue to the next onboarding step.' });
+    answer = true;
+  } else if (answer == null || answer === '') {
+    if (question.required !== false || !question.skipNodeId) return res.status(400).json({ error: 'Choose an answer for this question.' });
+    answer = null;
+  } else if (question.answerType === 'multi') {
+    if (!Array.isArray(answer)) return res.status(400).json({ error: 'Choose one or more answers.' });
+    answer = [...new Set(answer.map(value => String(value)))];
+    if (!answer.length || answer.some(value => !question.options.some(option => option.value === value))) return res.status(400).json({ error: 'Choose valid answers for this question.' });
+  } else {
+    answer = String(answer ?? '');
+    if (!question.options.some(option => option.value === answer)) return res.status(400).json({ error: 'Choose a valid answer for this question.' });
+  }
+  const updates = { [`onboardingAnswers.${question.id}`]: answer, updatedAt: now() };
+  if (question.key === 'examPreparation') { updates.examPreparation = answer === 'Yes'; if (answer === 'No') updates.exam = ''; }
+  if (question.key === 'exam') updates.exam = answer;
+  if (question.key === 'interests') updates.interests = answer;
+  const nextAnswers = { ...answers, [question.id]: answer }, nextQuestion = currentQuestion(flow, nextAnswers);
+  if (!nextQuestion) updates.setupCompletedAt = now();
+  const savedAnswer = await db.collection('students').updateOne({ _id: student._id, [`onboardingAnswers.${question.id}`]: { $exists: false } }, { $set: updates });
+  if (!savedAnswer.matchedCount) return res.status(409).json({ error: 'This answer was already saved. Reload your onboarding flow.' });
+  res.json({ question: nextQuestion, answers: nextAnswers, completed: !nextQuestion });
+}));
 app.patch('/api/student/setup', authenticateStudent, asyncRoute(async (req, res) => {
-  const examPreparation = req.body?.examPreparation;
-  if (examPreparation !== null && typeof examPreparation !== 'boolean') return res.status(400).json({ error: 'Choose whether you are preparing for an exam.' });
-  const interests = Array.isArray(req.body?.interests) ? [...new Set(req.body.interests.map(x => String(x).trim()).filter(Boolean))].slice(0, 12) : [];
-  await db.collection('students').updateOne({ _id: req.studentId }, { $set: { examPreparation, exam: req.body?.exam || '', interests, setupCompletedAt: now(), updatedAt: now() } });
-  res.json({ ok: true });
+  res.status(410).json({ error: 'This setup endpoint has been replaced by the active branching question flow.' });
 }));
 app.get('/api/student/dashboard', authenticateStudent, asyncRoute(async (req, res) => {
   const [student, logs] = await Promise.all([

@@ -61,6 +61,10 @@ These routes require the matching authenticated session. The parent session is c
 
 The client validates private routes against role-specific sessions. Parent and student onboarding steps remain in place on their secure entry URLs.
 
+### Stage 5 assumptions
+
+The admin question builder saves a MongoDB draft and publishes a versioned flow for students. The backend serves only the next reachable question and records each answer before resolving its branch; the exam question is therefore unreachable after a “No” answer. This decision stays rule-based so eligibility and question visibility are deterministic and auditable. No LLM is used to choose questions or interpret answers in v1; a later optional LLM could summarize free-text goals, while routing remains rules-driven.
+
 ### Stage 4 assumptions
 
 After the parent and student forms are submitted, the API queues the configurable `APP_DOWNLOAD_URL` to the parent's email and mobile and the student's mobile when provided. The mock app records its first launch when the student requests an OTP (`appInstalledAt`); the first successful OTP verification records `firstLoginAt` and moves the student to `Active`. App setup reminders follow the same IST window, interval, and limit as parent reminders, and stop as soon as that first login succeeds. This launch signal is the v1 install receipt; production APK distribution should send a signed install callback from the Android app.
