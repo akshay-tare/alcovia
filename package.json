@@ -1,0 +1,14 @@
+{
+  "name": "alcovia-onboarding-engine",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently -k -n api,client,admin,mocks -c blue,green,magenta,yellow \"npm:dev:api\" \"npm:dev:client\" \"npm:dev:admin\" \"npm:dev:mocks\"",
+    "dev:api": "npm --workspace @alcovia/api run dev",
+    "dev:client": "npm --workspace @alcovia/client run dev -- --host 0.0.0.0",
+    "dev:admin": "npm --workspace @alcovia/admin run dev -- --host 0.0.0.0",
+    "dev:mocks": "npm --workspace @alcovia/mocks run dev -- --host 0.0.0.0",
+    "seed": "npm --workspace @alcovia/api run seed"
+  },
+  "devDependencies": { "concurrently": "^9.2.1" }
+}
