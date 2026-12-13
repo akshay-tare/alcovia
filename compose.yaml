@@ -62,7 +62,13 @@ services:
       MONGODB_DB: alcovia_takehome_demo
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
     restart: "no"
-    command: ["npm", "run", "seed"]
+    command:
+      - sh
+      - -c
+      - >-
+        npm run seed:system &&
+        if [ "$${SEED_SAMPLE_DATA}" = "true" ]; then npm run seed:sample;
+        else echo "Skipping optional sample data (SEED_SAMPLE_DATA=false)."; fi
     depends_on:
       mongo:
         condition: service_healthy
