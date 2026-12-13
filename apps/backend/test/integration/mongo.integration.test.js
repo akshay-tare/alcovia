@@ -9,10 +9,19 @@ import { createAdminOnboardingController } from '../../src/controllers/admin/adm
 import { createAdminWorkspaceController } from '../../src/controllers/admin/core.controller.js';
 import { createCroController } from '../../src/controllers/admin/cro.controller.js';
 import { createPaymentPipelineService } from '../../src/services/payments/payment-pipeline.service.js';
+import { createReminderScheduler } from '../../src/jobs/engagement/reminder-scheduler.js';
 import {
+  automationNow,
   beginParentOnboarding,
+  getSettings,
+  isEmail,
+  isIndianPhone,
+  isQuietTime,
   normalizeEmail,
   normalizePhone,
+  nextAllowedTime,
+  processQueue,
+  queueNotification,
   recoverInterruptedNotifications,
 } from '../../src/services/notifications/workflow.service.js';
 import { asyncRoute, mockResponse } from '../../test-support/http.js';
@@ -144,6 +153,151 @@ integrationTest(
     assert.equal(recovered.lastRecoveryReason, 'Recovered after interrupted delivery');
   },
 );
+
+integrationTest(
+  'Mongo daily engagement scheduler claims and queues one nudge per student',
+  async () => {
+    const studentId = randomUUID();
+    const currentTime = new Date('2026-12-14T13:00:00.000Z');
+    await models.settings.updateOne(
+      { _id: 'automation' },
+      { $set: { simulatedAt: currentTime, dailyStudyNudgeTime: '18:00' } },
+      { upsert: true },
+    );
+    await models.students.insertOne({
+      _id: studentId,
+      name: 'Engagement Student',
+      parentName: 'Engagement Parent',
+      parentEmail: 'engagement@example.test',
+      parentPhone: '+919876543211',
+      studentPhone: '+919876543210',
+      stage: 'Active',
+      setupCompletedAt: new Date(currentTime.getTime() - 86400000),
+      engagementMissedDays: 0,
+    });
+    const scheduler = createReminderScheduler({
+      automationNow,
+      client: mongoClient,
+      getSettings,
+      isEmail,
+      isIndianPhone,
+      isQuietTime,
+      models,
+      nextAllowedTime,
+      normalizeEmail,
+      normalizePhone,
+      notifyAssignedCro: async () => [],
+      now: () => currentTime,
+      queueNotification,
+      staffNotificationBus: { emit() {} },
+    });
+
+    await scheduler.scheduleEngagementNudges();
+    await scheduler.scheduleEngagementNudges();
+    const dayKey = currentTime.toISOString().slice(0, 10);
+    const daily = await models.engagementDaily.findOne({ _id: `${studentId}:${dayKey}` });
+    assert.ok(daily.studentNudgeAt);
+    assert.equal(
+      await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
+      2,
+    );
+    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 1);
+  },
+);
+
+integrationTest(
+  'Mongo reminder scheduler persists a due parent reminder and updated count',
+  async () => {
+    const studentId = randomUUID();
+    const currentTime = new Date('2026-12-14T10:00:00.000Z');
+    await models.settings.updateOne(
+      { _id: 'automation' },
+      { $set: { simulatedAt: currentTime, reminderIntervalHours: 4, maxReminders: 3 } },
+      { upsert: true },
+    );
+    await models.students.insertOne({
+      _id: studentId,
+      name: 'Scheduled Student',
+      parentName: 'Schedule Parent',
+      parentEmail: 'schedule@example.test',
+      parentPhone: '+919876543210',
+      stage: 'Parent onboarding',
+      source: 'payment',
+      onboardingStartedAt: new Date(currentTime.getTime() - 6 * 3600000),
+      reminderCount: 0,
+      parentSubmittedAt: null,
+    });
+    await models.notifications.insertOne({
+      _id: randomUUID(),
+      studentId,
+      action: 'parent-onboarding',
+      channel: 'email',
+      status: 'delivered',
+      actionUrl: 'https://client.example.test/parent-onboarding/?token=opaque-test-token',
+      createdAt: new Date(currentTime.getTime() - 6 * 3600000),
+    });
+    const scheduler = createReminderScheduler({
+      automationNow,
+      client: mongoClient,
+      getSettings,
+      isEmail,
+      isIndianPhone,
+      isQuietTime,
+      models,
+      nextAllowedTime,
+      normalizeEmail,
+      normalizePhone,
+      notifyAssignedCro: async () => [],
+      now: () => currentTime,
+      queueNotification,
+      staffNotificationBus: { emit() {} },
+    });
+
+    await scheduler.scheduleParentReminders();
+    assert.equal((await models.students.findOne({ _id: studentId })).reminderCount, 1);
+    assert.equal(
+      await models.notifications.countDocuments({
+        studentId,
+        action: 'parent-onboarding-reminder',
+      }),
+      3,
+    );
+  },
+);
+
+integrationTest('concurrent Mongo queue workers deliver one notification only once', async () => {
+  const notificationId = randomUUID();
+  const deliveryTime = new Date('2026-12-14T10:00:00.000Z');
+  await models.settings.updateOne(
+    { _id: 'automation' },
+    {
+      $set: {
+        simulatedAt: deliveryTime,
+        services: {
+          email: { enabled: true },
+          sms: { enabled: true },
+          whatsapp: { enabled: true },
+        },
+      },
+    },
+    { upsert: true },
+  );
+  await models.notifications.insertOne({
+    _id: notificationId,
+    channel: 'email',
+    action: 'integration-delivery-race',
+    status: 'queued',
+    scheduledAt: new Date(deliveryTime.getTime() - 1000),
+    recipient: { name: 'Race Parent', address: 'race@example.test' },
+    subject: 'Race test',
+    body: 'One durable delivery.',
+    createdAt: deliveryTime,
+  });
+
+  await Promise.all([processQueue(models), processQueue(models)]);
+  assert.equal((await models.notifications.findOne({ _id: notificationId })).status, 'delivered');
+  assert.equal(await models.mockMessages.countDocuments({ notificationId }), 1);
+});
 
 integrationTest(
   'CRO student directory and per-student controls stay within the assigned CRO scope',
