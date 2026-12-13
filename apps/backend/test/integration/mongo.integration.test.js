@@ -1,0 +1,537 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import { randomUUID } from 'node:crypto';
+import { connectDatabase } from '../../src/config/database.js';
+import { ensureDatabaseIndexes } from '../../src/database/indexes.js';
+import { createModels } from '../../src/models/index.js';
+import { createAdminOnboardingController } from '../../src/controllers/admin/admin-onboarding.controller.js';
+import { createAdminWorkspaceController } from '../../src/controllers/admin/core.controller.js';
+import { createCroController } from '../../src/controllers/admin/cro.controller.js';
+import { createStudentController } from '../../src/controllers/students/students.controller.js';
+import { createPaymentPipelineService } from '../../src/services/payments/payment-pipeline.service.js';
+import { createReminderScheduler } from '../../src/jobs/engagement/reminder-scheduler.js';
+import {
+  automationNow,
+  beginParentOnboarding,
+  getSettings,
+  isEmail,
+  isIndianPhone,
+  isQuietTime,
+  normalizeEmail,
+  normalizePhone,
+  nextAllowedTime,
+  processQueue,
+  queueNotification,
+  recoverInterruptedNotifications,
+} from '../../src/services/notifications/workflow.service.js';
+import {
+  currentQuestion,
+  defaultQuestionFlow,
+} from '../../src/services/questions/question-flow.service.js';
+import { asyncRoute, mockResponse } from '../../test-support/http.js';
+
+const mongoUri = process.env.MONGODB_TEST_URI;
+const testDbName = `alcovia_test_${randomUUID().replaceAll('-', '')}`;
+let models;
+let mongoClient;
+
+before(async () => {
+  if (!mongoUri) return;
+  ({ client: mongoClient } = await connectDatabase(mongoUri, testDbName));
+  models = createModels();
+  await ensureDatabaseIndexes(models);
+});
+
+after(async () => {
+  if (!mongoUri || mongoose.connection.readyState !== 1) return;
+  await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+});
+
+const integrationTest = (name, run) =>
+  test(
+    name,
+    { skip: mongoUri ? false : 'Set MONGODB_TEST_URI to run replica-set integration tests.' },
+    run,
+  );
+
+integrationTest(
+  'Mongo unique indexes and transactions keep concurrent payment retries idempotent',
+  async () => {
+    let studentSequence = 0;
+    const pipeline = createPaymentPipelineService({
+      models,
+      client: mongoClient,
+      beginParentOnboarding,
+      chooseCroForPayment: async () => 'Integration CRO',
+      notifyAssignedCro: async () => {},
+      normalizeEmail,
+      normalizePhone,
+      now: () => new Date(),
+      randomUUID,
+    });
+    const input = {
+      idempotencyKey: `integration:${randomUUID()}`,
+      status: 'captured',
+      amount: 19900,
+      parent: {
+        name: 'Integration Parent',
+        email: `${randomUUID()}@example.test`,
+        phone: '+919876543210',
+        city: 'Pune',
+      },
+      studentName: `Integration Student ${++studentSequence}`,
+      clientUrl: 'http://localhost:5173',
+    };
+
+    const results = await Promise.all([pipeline(input), pipeline(input)]);
+    assert.equal(results.filter((result) => result.duplicate).length, 1);
+    assert.equal(results[0].studentId, results[1].studentId);
+    assert.equal(await models.payments.countDocuments({ idempotencyKey: input.idempotencyKey }), 1);
+    assert.equal(await models.students.countDocuments({ paymentId: results[0].payment._id }), 1);
+    assert.equal(
+      await models.onboardingTokens.countDocuments({ studentId: results[0].studentId }),
+      1,
+    );
+    assert.equal(await models.notifications.countDocuments({ studentId: results[0].studentId }), 3);
+  },
+);
+
+integrationTest(
+  'Mongo transaction rolls back payment and student when onboarding creation fails',
+  async () => {
+    const idempotencyKey = `rollback:${randomUUID()}`;
+    const pipeline = createPaymentPipelineService({
+      models,
+      client: mongoClient,
+      beginParentOnboarding: async (transactionModels, _input, session) => {
+        await transactionModels.students.insertOne(
+          { _id: randomUUID(), name: 'Must roll back', source: 'payment' },
+          { session },
+        );
+        throw new Error('Injected onboarding transaction failure');
+      },
+      chooseCroForPayment: async () => 'Integration CRO',
+      notifyAssignedCro: async () => {},
+      normalizeEmail,
+      normalizePhone,
+      now: () => new Date(),
+      randomUUID,
+    });
+
+    await assert.rejects(
+      pipeline({
+        idempotencyKey,
+        status: 'captured',
+        parent: { name: 'Rollback Parent', email: 'rollback@example.test', phone: '+919876543210' },
+      }),
+      /Injected onboarding transaction failure/,
+    );
+    assert.equal(await models.payments.countDocuments({ idempotencyKey }), 0);
+    assert.equal(await models.students.countDocuments({ name: 'Must roll back' }), 0);
+  },
+);
+
+integrationTest(
+  'Mongo recovery requeues stale processing notifications after reconnect',
+  async () => {
+    const notificationId = randomUUID();
+    const recoveryTime = new Date('2026-12-14T12:00:00.000Z');
+    await models.notifications.insertOne({
+      _id: notificationId,
+      channel: 'email',
+      status: 'processing',
+      lockedAt: new Date(recoveryTime.getTime() - 5 * 60000),
+      scheduledAt: new Date(recoveryTime.getTime() - 10 * 60000),
+      createdAt: recoveryTime,
+    });
+
+    await mongoose.disconnect();
+    ({ client: mongoClient } = await connectDatabase(mongoUri, testDbName));
+    models = createModels();
+    await recoverInterruptedNotifications(models, recoveryTime, 120000);
+    const recovered = await models.notifications.findOne({ _id: notificationId });
+    assert.equal(recovered.status, 'queued');
+    assert.equal(recovered.scheduledAt.toISOString(), recoveryTime.toISOString());
+    assert.equal(recovered.recoveryCount, 1);
+    assert.equal(recovered.lastRecoveryReason, 'Recovered after interrupted delivery');
+  },
+);
+
+integrationTest(
+  'Mongo daily engagement scheduler claims and queues one nudge per student',
+  async () => {
+    const studentId = randomUUID();
+    const currentTime = new Date('2026-12-14T13:00:00.000Z');
+    await models.settings.updateOne(
+      { _id: 'automation' },
+      { $set: { simulatedAt: currentTime, dailyStudyNudgeTime: '18:00' } },
+      { upsert: true },
+    );
+    await models.students.insertOne({
+      _id: studentId,
+      name: 'Engagement Student',
+      parentName: 'Engagement Parent',
+      parentEmail: 'engagement@example.test',
+      parentPhone: '+919876543211',
+      studentPhone: '+919876543210',
+      stage: 'Active',
+      setupCompletedAt: new Date(currentTime.getTime() - 86400000),
+      engagementMissedDays: 0,
+    });
+    const scheduler = createReminderScheduler({
+      automationNow,
+      client: mongoClient,
+      getSettings,
+      isEmail,
+      isIndianPhone,
+      isQuietTime,
+      models,
+      nextAllowedTime,
+      normalizeEmail,
+      normalizePhone,
+      notifyAssignedCro: async () => [],
+      now: () => currentTime,
+      queueNotification,
+      staffNotificationBus: { emit() {} },
+    });
+
+    await scheduler.scheduleEngagementNudges();
+    await scheduler.scheduleEngagementNudges();
+    const dayKey = currentTime.toISOString().slice(0, 10);
+    const daily = await models.engagementDaily.findOne({ _id: `${studentId}:${dayKey}` });
+    assert.ok(daily.studentNudgeAt);
+    assert.equal(
+      await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
+      2,
+    );
+    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 1);
+
+    const nextDay = new Date(currentTime.getTime() + 86400000);
+    await models.settings.updateOne({ _id: 'automation' }, { $set: { simulatedAt: nextDay } });
+    await scheduler.scheduleEngagementNudges();
+    const nextDayKey = nextDay.toISOString().slice(0, 10);
+    assert.ok(await models.engagementDaily.findOne({ _id: `${studentId}:${nextDayKey}` }));
+    assert.equal(
+      await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
+      4,
+    );
+    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 2);
+  },
+);
+
+integrationTest(
+  'Mongo reminder scheduler persists a due parent reminder and updated count',
+  async () => {
+    const studentId = randomUUID();
+    const currentTime = new Date('2026-12-14T10:00:00.000Z');
+    await models.settings.updateOne(
+      { _id: 'automation' },
+      { $set: { simulatedAt: currentTime, reminderIntervalHours: 4, maxReminders: 3 } },
+      { upsert: true },
+    );
+    await models.students.insertOne({
+      _id: studentId,
+      name: 'Scheduled Student',
+      parentName: 'Schedule Parent',
+      parentEmail: 'schedule@example.test',
+      parentPhone: '+919876543210',
+      stage: 'Parent onboarding',
+      source: 'payment',
+      onboardingStartedAt: new Date(currentTime.getTime() - 6 * 3600000),
+      reminderCount: 0,
+      parentSubmittedAt: null,
+    });
+    await models.notifications.insertOne({
+      _id: randomUUID(),
+      studentId,
+      action: 'parent-onboarding',
+      channel: 'email',
+      status: 'delivered',
+      actionUrl: 'https://client.example.test/parent-onboarding/?token=opaque-test-token',
+      createdAt: new Date(currentTime.getTime() - 6 * 3600000),
+    });
+    const scheduler = createReminderScheduler({
+      automationNow,
+      client: mongoClient,
+      getSettings,
+      isEmail,
+      isIndianPhone,
+      isQuietTime,
+      models,
+      nextAllowedTime,
+      normalizeEmail,
+      normalizePhone,
+      notifyAssignedCro: async () => [],
+      now: () => currentTime,
+      queueNotification,
+      staffNotificationBus: { emit() {} },
+    });
+
+    await scheduler.scheduleParentReminders();
+    assert.equal((await models.students.findOne({ _id: studentId })).reminderCount, 1);
+    assert.equal(
+      await models.notifications.countDocuments({
+        studentId,
+        action: 'parent-onboarding-reminder',
+      }),
+      3,
+    );
+  },
+);
+
+integrationTest('concurrent Mongo queue workers deliver one notification only once', async () => {
+  const notificationId = randomUUID();
+  const deliveryTime = new Date('2026-12-14T10:00:00.000Z');
+  await models.settings.updateOne(
+    { _id: 'automation' },
+    {
+      $set: {
+        simulatedAt: deliveryTime,
+        services: {
+          email: { enabled: true },
+          sms: { enabled: true },
+          whatsapp: { enabled: true },
+        },
+      },
+    },
+    { upsert: true },
+  );
+  await models.notifications.insertOne({
+    _id: notificationId,
+    channel: 'email',
+    action: 'integration-delivery-race',
+    status: 'queued',
+    scheduledAt: new Date(deliveryTime.getTime() - 1000),
+    recipient: { name: 'Race Parent', address: 'race@example.test' },
+    subject: 'Race test',
+    body: 'One durable delivery.',
+    createdAt: deliveryTime,
+  });
+
+  await Promise.all([processQueue(models), processQueue(models)]);
+  assert.equal((await models.notifications.findOne({ _id: notificationId })).status, 'delivered');
+  assert.equal(await models.mockMessages.countDocuments({ notificationId }), 1);
+});
+
+integrationTest('student branching answers persist and complete setup in Mongo', async () => {
+  const studentId = randomUUID();
+  const submittedAt = new Date('2026-12-14T10:00:00.000Z');
+  await models.students.insertOne({
+    _id: studentId,
+    name: 'Question Flow Student',
+    stage: 'Active',
+    onboardingAnswers: {},
+  });
+  const controller = createStudentController({
+    asyncRoute,
+    automationNow: () => submittedAt,
+    currentQuestion,
+    defaultQuestionFlow,
+    getSettings: async () => ({}),
+    istDayKey: () => '2026-12-14',
+    models,
+    now: () => submittedAt,
+    publicStudent: (student) => student,
+    randomUUID,
+  });
+  const questionResponse = mockResponse();
+  await controller.getStudentQuestionFlow({ studentId }, questionResponse);
+  assert.equal(questionResponse.body.question.id, 'q1');
+
+  const branchResponse = mockResponse();
+  await controller.postStudentQuestionFlowAnswer(
+    { studentId, body: { nodeId: 'q1', answer: 'No' } },
+    branchResponse,
+  );
+  assert.equal(branchResponse.body.question.id, 'q3');
+  assert.equal(branchResponse.body.answers.q1, 'No');
+  let savedStudent = await models.students.findOne({ _id: studentId });
+  assert.equal(savedStudent.examPreparation, false);
+  assert.equal(savedStudent.onboardingAnswers.q1, 'No');
+
+  const completionResponse = mockResponse();
+  await controller.postStudentQuestionFlowAnswer(
+    { studentId, body: { nodeId: 'q3', answer: ['Coding', 'Business'] } },
+    completionResponse,
+  );
+  assert.equal(completionResponse.body.completed, true);
+  savedStudent = await models.students.findOne({ _id: studentId });
+  assert.deepEqual(savedStudent.interests, ['Coding', 'Business']);
+  assert.deepEqual(savedStudent.onboardingAnswers.q3, ['Coding', 'Business']);
+  assert.equal(savedStudent.setupCompletedAt.toISOString(), submittedAt.toISOString());
+});
+
+integrationTest(
+  'CRO student directory and per-student controls stay within the assigned CRO scope',
+  async () => {
+    const croId = randomUUID();
+    const assignedId = randomUUID();
+    const otherId = randomUUID();
+    const cro = {
+      _id: croId,
+      name: 'CRO Integration',
+      email: 'cro@example.test',
+      status: 'Active',
+    };
+    await models.croUsers.insertOne(cro);
+    await models.students.insertMany([
+      {
+        _id: assignedId,
+        name: 'Assigned Student',
+        stage: 'Parent onboarding',
+        cro: cro.name,
+        parentCro: cro.name,
+        studentCro: cro.name,
+        source: 'payment',
+      },
+      {
+        _id: otherId,
+        name: 'Other CRO Student',
+        stage: 'Parent onboarding',
+        cro: 'Another CRO',
+        parentCro: 'Another CRO',
+        studentCro: 'Another CRO',
+        source: 'payment',
+      },
+    ]);
+
+    const croController = createCroController({
+      asyncRoute,
+      croStudentScope: (user) => ({
+        $or: [{ cro: user.name }, { parentCro: user.name }, { studentCro: user.name }],
+      }),
+      models,
+    });
+    const directory = mockResponse();
+    await croController.getCroStudents({ staffSession: { croId }, query: {} }, directory);
+    assert.deepEqual(
+      directory.body.map((student) => student._id),
+      [assignedId],
+    );
+
+    await models.notifications.insertMany([
+      {
+        _id: randomUUID(),
+        studentId: assignedId,
+        action: 'parent-onboarding',
+        status: 'queued',
+        createdAt: new Date(),
+      },
+      {
+        _id: randomUUID(),
+        studentId: otherId,
+        action: 'parent-onboarding',
+        status: 'queued',
+        createdAt: new Date(),
+      },
+    ]);
+    const onboardingController = createAdminOnboardingController({
+      asyncRoute,
+      models,
+      now: () => new Date(),
+    });
+    const paused = mockResponse();
+    await onboardingController.patchAdminStudentAutomation(
+      { params: { studentId: otherId }, body: { paused: true } },
+      paused,
+    );
+    assert.equal(paused.statusCode, 200);
+    assert.equal((await models.students.findOne({ _id: otherId })).automationPaused, true);
+    assert.equal((await models.notifications.findOne({ studentId: otherId })).status, 'paused');
+
+    const resumed = mockResponse();
+    await onboardingController.patchAdminStudentAutomation(
+      { params: { studentId: otherId }, body: { paused: false } },
+      resumed,
+    );
+    assert.equal(resumed.statusCode, 200);
+    assert.equal((await models.students.findOne({ _id: otherId })).automationPaused, false);
+    assert.equal((await models.notifications.findOne({ studentId: otherId })).status, 'queued');
+    assert.equal((await models.students.findOne({ _id: assignedId })).automationPaused, undefined);
+  },
+);
+
+integrationTest(
+  'admin notification history filters to the requested student in Mongo',
+  async () => {
+    const studentOne = randomUUID();
+    const studentTwo = randomUUID();
+    await models.notifications.insertMany([
+      {
+        _id: randomUUID(),
+        studentId: studentOne,
+        action: 'parent-onboarding',
+        status: 'delivered',
+        createdAt: new Date(),
+      },
+      {
+        _id: randomUUID(),
+        studentId: studentTwo,
+        action: 'parent-onboarding',
+        status: 'queued',
+        createdAt: new Date(),
+      },
+    ]);
+    const controller = createAdminWorkspaceController({ asyncRoute, models });
+    const res = mockResponse();
+    await controller.getAdminNotifications({ query: { studentId: studentOne } }, res);
+    assert.equal(res.body.length, 1);
+    assert.equal(res.body[0].studentId, studentOne);
+  },
+);
+
+integrationTest(
+  'admin needs-attention aggregation includes failed delivery, invalid contact, and stalled stages',
+  async () => {
+    const studentId = randomUUID();
+    const overdueStudentId = randomUUID();
+    await models.students.insertMany([
+      {
+        _id: studentId,
+        name: 'Failed Delivery Student',
+        parentName: 'Asha Rao',
+        parentEmail: 'asha@example.test',
+        parentPhone: '+919876543210',
+        stage: 'Active',
+        source: 'payment',
+      },
+      {
+        _id: overdueStudentId,
+        name: 'Stalled Student',
+        parentName: 'Parent Rao',
+        parentEmail: 'parent@example.test',
+        parentPhone: '+919876543211',
+        stage: 'Parent onboarding',
+        stageEnteredAt: new Date(Date.now() - 9 * 3600000),
+        source: 'payment',
+      },
+    ]);
+    await models.notifications.insertOne({
+      _id: randomUUID(),
+      studentId,
+      channel: 'sms',
+      status: 'failed',
+      error: 'Provider unavailable',
+      createdAt: new Date(),
+    });
+    await models.contactIssues.insertOne({
+      _id: randomUUID(),
+      status: 'open',
+      source: 'payment',
+      parentName: 'Invalid Contact',
+      invalidFields: ['mobile'],
+      reason: 'Invalid mobile number.',
+      createdAt: new Date(),
+    });
+
+    const controller = createAdminWorkspaceController({ asyncRoute, models });
+    const res = mockResponse();
+    await controller.getAdminAttention({}, res);
+    const kinds = new Set(res.body.map((row) => row.kind));
+    assert.equal(kinds.has('notification'), true);
+    assert.equal(kinds.has('contact'), true);
+    assert.equal(kinds.has('stage'), true);
+  },
+);
