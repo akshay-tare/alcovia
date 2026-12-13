@@ -12,7 +12,6 @@ import {
   beginParentOnboarding,
   channels,
   createToken,
-  defaultSettings,
   enqueueOtp,
   getSettings,
   hash,
@@ -29,8 +28,8 @@ import {
   recoverInterruptedNotifications,
   queueNotification,
   sendParentOnboardingLink,
-  ensureMessageTemplates,
 } from './services/notifications/workflow.service.js';
+import { ensureSystemData } from './services/setup/system-data.service.js';
 import {
   currentQuestion,
   defaultQuestionFlow,
@@ -44,36 +43,9 @@ import { registerMockRoutes } from './routes/mocks/mock.routes.js';
 loadEnvironment();
 const { client } = await connectDatabase();
 const models = createModels();
-await ensureMessageTemplates(models);
+await ensureSystemData(models);
 await ensureDatabaseIndexes(models);
 await recoverInterruptedNotifications(models);
-await models.settings.updateOne(
-  {
-    _id: 'automation',
-  },
-  {
-    $setOnInsert: defaultSettings,
-  },
-  {
-    upsert: true,
-  },
-);
-await models.questionFlows.updateOne(
-  {
-    _id: 'student-onboarding',
-  },
-  {
-    $setOnInsert: {
-      draft: defaultQuestionFlow,
-      publishedFlow: defaultQuestionFlow,
-      publishedAt: now(),
-      updatedAt: now(),
-    },
-  },
-  {
-    upsert: true,
-  },
-);
 await models.students.updateMany(
   {
     stage: 'Parent onboarding',

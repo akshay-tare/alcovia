@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
-    "seed": "node scripts/seed.js",
+    "seed": "npm run seed:system",
+    "seed:system": "node scripts/seed-system.js",
+    "seed:sample": "node scripts/seed-sample.js",
+    "seed:sample:remove": "node scripts/remove-sample-data.js",
     "start": "node src/server.js"
   },
   "dependencies": {
