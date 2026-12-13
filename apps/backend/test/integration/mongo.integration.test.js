@@ -202,6 +202,17 @@ integrationTest(
       2,
     );
     assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 1);
+
+    const nextDay = new Date(currentTime.getTime() + 86400000);
+    await models.settings.updateOne({ _id: 'automation' }, { $set: { simulatedAt: nextDay } });
+    await scheduler.scheduleEngagementNudges();
+    const nextDayKey = nextDay.toISOString().slice(0, 10);
+    assert.ok(await models.engagementDaily.findOne({ _id: `${studentId}:${nextDayKey}` }));
+    assert.equal(
+      await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
+      4,
+    );
+    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 2);
   },
 );
 
