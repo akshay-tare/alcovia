@@ -2,12 +2,27 @@
 
 Alcovia onboarding and engagement workspace. The repository contains four separate application workspaces: the React client, React Admin console, React Mocks app, and the Express backend. The three frontends communicate with the backend over HTTP APIs; the backend owns MongoDB access.
 
-## Run locally
+## Run with Docker
 
-1. Install Node.js 20+ and have MongoDB Atlas or a local MongoDB available.
-2. Copy `apps/backend/.env.example` to `apps/backend/.env` and set `MONGODB_URI`.
-3. Run `npm install`, then `npm run seed` if you want sample records, then `npm run dev`.
-4. The client runs at `http://localhost:5173`, Admin at `http://localhost:5174`, Mocks at `http://localhost:5175`, and backend health is at `http://localhost:3000/health`.
+Install and start Docker Desktop, then run this from the repository root:
+
+```powershell
+.\start.bat
+```
+
+On first run, the script creates `apps/backend/.env` from the example, starts the Docker MongoDB service, seeds the sample data according to `SEED_SAMPLE_DATA` in `compose.yaml` (enabled by default), starts all four apps, waits for the API health check, then opens Admin and Mocks in your browser. It does not prompt about seeding. Set `SEED_SAMPLE_DATA: "false"` under the `seed` service in `compose.yaml` to skip the initial seed.
+
+MongoDB data persists in the `alcovia_mongodb_data` Docker volume. The apps are available at Client `http://localhost:5173`, Admin `http://localhost:5174`, Mocks `http://localhost:5175`, and API health `http://localhost:3000/health`. The script opens Admin and Mocks automatically. To stop the Docker apps, run `docker compose down` from the repository root; the database volume remains intact.
+
+Docker Desktop is the only external dependency for the Docker workflow. The root `npm start` command is also available as a convenience if Node.js is installed.
+
+## Local development (optional)
+
+1. Install Node.js 20+ and configure MongoDB in `apps/backend/.env`.
+2. Run `npm install`.
+3. Run `npm run dev`; use `npm run seed` when you want to load sample records.
+
+The client runs at `http://localhost:5173`, Admin at `http://localhost:5174`, Mocks at `http://localhost:5175`, and backend health is at `http://localhost:3000/health`.
 
 ## Repository structure
 
@@ -18,7 +33,7 @@ Alcovia onboarding and engagement workspace. The repository contains four separa
 - `apps/backend/src/controllers`, `models`, and `routes` — shared backend layers organized into feature subfolders. Longer running work lives under `services/` and `jobs/`; the API entry point composes the feature routers.
 - Root `package.json` and `package-lock.json` — workspace and local development/build orchestration only.
 
-Each app has its own package manifest. Frontends call the backend through their local Vite `/api` proxy during development. Run `npm run format` to format all app code or `npm run format:check` to verify formatting. Docker-based setup and single-command startup are planned as a follow-up after this structural refactor.
+Each app has its own package manifest. Frontends call the backend through their local Vite `/api` proxy during development and through the Nginx `/api` proxy in Docker. Run `npm run format` to format all app code or `npm run format:check` to verify formatting.
 
 ## Staff sign-in
 
@@ -34,6 +49,11 @@ Demo data is seeded into the `alcovia_takehome_demo` database without deleting w
 The client app uses separate page URLs for its main app sections. Onboarding flows stay on their entry URL while each step changes in place.
 
 ### Public route
+
+The Client is one React application with a single `index.html` entry point. React Router handles
+direct URLs and in-app navigation; the web server falls back to that entry point for application
+routes. Onboarding steps remain on their flow URL, while authenticated student and parent screens
+have their own URLs.
 
 | URL                                                                 | Screen                                 | Access                                                                                                                                                            |
 | ------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

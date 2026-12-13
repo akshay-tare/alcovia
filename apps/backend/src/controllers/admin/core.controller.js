@@ -36,8 +36,60 @@ export function createAdminWorkspaceController(dependencies) {
     });
   });
   const getAdminOverview = asyncRoute(async (_req, res) => {
-    const [students, payments, notifications, settings] = await Promise.all([
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const weekStart = (instant) => {
+      const dateParts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Kolkata',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        })
+          .formatToParts(instant)
+          .map((part) => [part.type, part.value]),
+      );
+      const midnight = new Date(
+        `${dateParts.year}-${dateParts.month}-${dateParts.day}T00:00:00+05:30`,
+      );
+      const localDate = new Date(
+        Date.UTC(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day)),
+      );
+      const daysSinceMonday = (localDate.getUTCDay() + 6) % 7;
+      return new Date(midnight.getTime() - daysSinceMonday * 24 * 60 * 60 * 1000);
+    };
+    const currentWeek = weekStart(new Date());
+    const firstWeek = new Date(currentWeek.getTime() - 7 * weekMs);
+    const buckets = Array.from({ length: 8 }, (_, index) => {
+      const start = new Date(firstWeek.getTime() + index * weekMs);
+      return {
+        start,
+        label: new Date(start.getTime() + 330 * 60 * 1000).toLocaleDateString('en-IN', {
+          timeZone: 'UTC',
+          day: 'numeric',
+          month: 'short',
+        }),
+        firstLogins: 0,
+        studyLogs: 0,
+      };
+    });
+    const bucketIndex = (instant) =>
+      Math.floor((weekStart(instant).getTime() - firstWeek.getTime()) / weekMs);
+    const [
+      students,
+      activeStudents,
+      onboardingStudents,
+      payments,
+      notifications,
+      settings,
+      stages,
+      firstLogins,
+      studyLogs,
+    ] = await Promise.all([
       models.students.countDocuments(),
+      models.students.countDocuments({ stage: 'Active' }),
+      models.students.countDocuments({
+        stage: { $in: ['Parent onboarding', 'Student details', 'App install'] },
+      }),
       models.payments.countDocuments({
         status: 'captured',
       }),
@@ -47,11 +99,46 @@ export function createAdminWorkspaceController(dependencies) {
         },
       }),
       getSettings(models),
+      models.students
+        .aggregate([
+          {
+            $group: {
+              _id: { $ifNull: ['$stage', 'Unassigned'] },
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ])
+        .exec(),
+      models.students
+        .find({ firstLoginAt: { $gte: firstWeek } })
+        .select({ firstLoginAt: 1 })
+        .exec(),
+      models.studyLogs
+        .find({ createdAt: { $gte: firstWeek } })
+        .select({ createdAt: 1 })
+        .exec(),
     ]);
+    for (const student of firstLogins) {
+      const index = bucketIndex(student.firstLoginAt);
+      if (buckets[index]) buckets[index].firstLogins += 1;
+    }
+    for (const log of studyLogs) {
+      const index = bucketIndex(log.createdAt);
+      if (buckets[index]) buckets[index].studyLogs += 1;
+    }
     res.json({
       students,
+      activeStudents,
+      onboardingStudents,
       capturedPayments: payments,
       attention: notifications,
+      stages,
+      activity: buckets.map(({ label, firstLogins: logins, studyLogs: completions }) => ({
+        label,
+        logins,
+        completions,
+      })),
       settings,
     });
   });

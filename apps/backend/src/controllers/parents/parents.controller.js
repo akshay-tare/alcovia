@@ -20,7 +20,7 @@ export function createParentController(dependencies) {
       .sort({
         createdAt: 1,
       })
-      .project({
+      .select({
         name: 1,
         stage: 1,
         grade: 1,

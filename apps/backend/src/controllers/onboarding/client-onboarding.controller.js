@@ -1,6 +1,7 @@
 export function createOnboardingController(dependencies) {
   const {
     asyncRoute,
+    client,
     enqueueOtp,
     hash,
     isEmail,

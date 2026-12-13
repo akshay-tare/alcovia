@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   House,
   ChartNoAxesColumnIncreasing,
@@ -8,7 +9,6 @@ import {
   CalendarDays,
   CircleCheck,
   Plus,
-  ArrowRight,
   Star,
   ChevronLeft,
   ChevronRight,
@@ -20,16 +20,17 @@ import {
   Flame,
   Target,
 } from 'lucide-react';
-import { screens, routeByView, viewByRoute } from '../constants/routes.js';
-import { apiRequest, istDayKey } from '../services/api.js';
-import Brand from '../components/Brand.jsx';
-import ClientScreens from '../pages/ClientScreens.jsx';
+import { routeByView, viewByRoute } from '../shared/constants/routes.js';
+import { apiRequest, istDayKey } from '../shared/services/api.js';
+import Brand from '../shared/components/Brand.jsx';
+import FlowProgress from '../shared/components/FlowProgress.jsx';
+import ParentOnboardingForm from '../features/onboarding/pages/ParentOnboardingForm.jsx';
+import ClientScreens from './ClientRouteView.jsx';
 function App() {
-  const pathname = window.location.pathname.endsWith('/')
-    ? window.location.pathname
-    : `${window.location.pathname}/`;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathname = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
   const [view, setView] = useState(() => viewByRoute[pathname] || 'Today');
-  const parentStep = view === 'Student details' ? 1 : 0;
   const [otp, setOtp] = useState(''),
     [saved, setSavedState] = useState(() => sessionStorage.getItem('alcovia:saved') === 'true'),
     [draft, setDraft] = useState(() =>
@@ -57,6 +58,13 @@ function App() {
   const setSaved = (value) => {
     setSavedState(value);
     sessionStorage.setItem('alcovia:saved', String(value));
+  };
+  const signOutStudent = () => {
+    sessionStorage.removeItem('alcovia:auth-token');
+    setDashboard(null);
+    setStudentSessions([]);
+    setView('Student sign in');
+    navigate('/student-onboarding/', { replace: true });
   };
   const nav = [
     ['Today', House],
@@ -90,21 +98,23 @@ function App() {
       setView(v);
       return;
     }
-    window.location.assign(routeByView[v] || '/');
+    navigate(routeByView[v] || '/');
   };
   useEffect(() => {
+    const routedView = viewByRoute[pathname];
+    if (routedView) setView(routedView);
+  }, [pathname]);
+  useEffect(() => {
+    const routedView = viewByRoute[pathname];
+    if (routedView && routedView !== view) return;
     const canonical = parentFlow.includes(view)
       ? '/parent-onboarding/'
       : studentFlow.includes(view)
         ? '/student-onboarding/'
         : null;
     if (canonical && pathname !== canonical)
-      window.history.replaceState(
-        null,
-        '',
-        `${canonical}${window.location.search}${window.location.hash}`,
-      );
-  }, []);
+      navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+  }, [view, pathname, location.search, location.hash, navigate]);
   const onboardingToken = new URLSearchParams(window.location.search).get('token') || '';
   useEffect(() => {
     if (
@@ -179,14 +189,14 @@ function App() {
     const parentView = view === 'Parent home',
       sessionKey = parentView ? 'alcovia:parent-auth-token' : 'alcovia:auth-token';
     if (!sessionStorage.getItem(sessionKey)) {
-      window.location.replace('/student-onboarding/');
+      navigate('/student-onboarding/', { replace: true });
       return;
     }
     apiRequest(parentView ? '/api/parent/dashboard' : '/api/student/dashboard')
       .then(parentView ? setParentDashboard : setDashboard)
       .catch(() => {
         sessionStorage.removeItem(sessionKey);
-        window.location.replace('/student-onboarding/');
+        navigate('/student-onboarding/', { replace: true });
       });
   }, [view]);
   useEffect(() => {
@@ -448,19 +458,6 @@ function App() {
       setError(err.message);
     }
   };
-  const progress = (items, active) => (
-    <div className="flow-progress">
-      {items.map((item, i) => (
-        <React.Fragment key={item}>
-          <div className={'flow-step ' + (i < active ? 'done' : i === active ? 'active' : '')}>
-            {i < active ? <span>✓</span> : <span>{i + 1}</span>}
-            <small>{item}</small>
-          </div>
-          {i < items.length - 1 && <i className={i < active ? 'filled' : ''} />}
-        </React.Fragment>
-      ))}
-    </div>
-  );
   const onboardingHeader = (items, active, withAvatar = false) => (
     <>
       <header className="onboard-header">
@@ -472,125 +469,19 @@ function App() {
         <Brand />
         {withAvatar && <div className="avatar">AS</div>}
       </header>
-      {progress(items, active)}
+      <FlowProgress items={items} active={active} />
     </>
   );
   const parent = (
-    <main className="onboarding-page parent-form">
-      <Brand />
-      {progress(['Parent info', 'Student details', 'Complete'], parentStep)}
-      <h1>{parentStep === 0 ? 'Parent information' : 'Student details'}</h1>
-      <p>
-        {parentStep === 0
-          ? 'Let’s start with your details.'
-          : 'Tell us a little about your student.'}
-      </p>
-      <img
-        className="hero-illustration"
-        src={
-          parentStep === 0 ? '/illustrations/parent-info.png' : '/illustrations/student-details.png'
-        }
-        alt=""
-      />
-      <form onSubmit={parentStep === 0 ? submitParent : submitStudent}>
-        {parentStep === 0 ? (
-          <>
-            <label>
-              Name <em>*</em>
-              <input
-                required
-                value={stored('Parent Name')}
-                onChange={(e) => persist('Parent Name', e.target.value)}
-                placeholder="Enter your name"
-              />
-            </label>
-            <label>
-              Email <em>*</em>
-              <input
-                required
-                type="email"
-                value={stored('Parent Email')}
-                onChange={(e) => persist('Parent Email', e.target.value)}
-                placeholder="Enter your email"
-              />
-            </label>
-            <label>
-              Relationship <em>*</em>
-              <select
-                required
-                value={stored('Relationship')}
-                onChange={(e) => persist('Relationship', e.target.value)}
-              >
-                <option value="">Select relationship</option>
-                <option>Mother</option>
-                <option>Father</option>
-                <option>Guardian</option>
-                <option>Other</option>
-              </select>
-            </label>
-          </>
-        ) : (
-          <>
-            <label>
-              Full Name <em>*</em>
-              <input
-                required
-                value={stored('Student Name')}
-                onChange={(e) => persist('Student Name', e.target.value)}
-                placeholder="Enter student's full name"
-              />
-            </label>
-            <label>
-              Grade / Year <em>*</em>
-              <select
-                required
-                value={stored('Grade')}
-                onChange={(e) => persist('Grade', e.target.value)}
-              >
-                <option value="">Select grade / year</option>
-                {[
-                  'Grade 6',
-                  'Grade 7',
-                  'Grade 8',
-                  'Grade 9',
-                  'Grade 10',
-                  'Grade 11',
-                  'Grade 12',
-                  'College',
-                ].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Student Mobile <span className="optional">Optional</span>
-              <div className="phone-input">
-                <span>🇮🇳 +91</span>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[6-9][0-9]{9}"
-                  value={stored('Student Mobile')}
-                  onChange={(e) => persist('Student Mobile', e.target.value)}
-                  placeholder="00000 00000"
-                />
-              </div>
-            </label>
-            <label className="consent">
-              <input type="checkbox" required />
-              <span>
-                I confirm that I am the parent or guardian and consent to creating this student
-                account.
-              </span>
-            </label>
-          </>
-        )}
-        <button className="primary wide" disabled={busy}>
-          {busy ? 'Saving…' : parentStep === 0 ? 'Continue' : 'Submit'} <ArrowRight size={19} />
-        </button>
-      </form>
-      {error && <p className="form-error">{error}</p>}
-    </main>
+    <ParentOnboardingForm
+      step={view}
+      busy={busy}
+      error={error}
+      stored={stored}
+      persist={persist}
+      submitParent={submitParent}
+      submitStudent={submitStudent}
+    />
   );
   const screenContent = (
     <ClientScreens
@@ -615,6 +506,7 @@ function App() {
         resendParentOtp,
         saveStudentSetup,
         saveStudyLog,
+        signOutStudent,
         saved,
         setOtp,
         setParentOtp,
@@ -648,10 +540,12 @@ function App() {
       </div>
     );
   const onboardingViews = [
+    'Parent verify',
     'Parent info',
     'Student details',
     'Download app',
     'Link expired',
+    'Link requested',
     'Student sign in',
     'OTP verification',
     'Exam selection',

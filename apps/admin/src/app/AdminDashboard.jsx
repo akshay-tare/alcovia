@@ -40,43 +40,6 @@ import {
   CROManagementPage,
   CROProfilePage,
 } from '../workspaces.jsx';
-const students = [
-  [
-    'Aarav Sharma',
-    'aarav.sharma@alcovia.edu',
-    'Active',
-    'Rohit Kumar',
-    'Review progress and suggest next module',
-  ],
-  [
-    'Diya Singh',
-    'diya.singh@alcovia.edu',
-    'Onboarding',
-    'Neha Iyer',
-    'Help complete profile & goals',
-  ],
-  [
-    'Karan Mehta',
-    'karan.mehta@alcovia.edu',
-    'Needs attention',
-    'Rohit Kumar',
-    'Follow up on 7-day inactivity',
-  ],
-  [
-    'Ishita Rao',
-    'ishita.rao@alcovia.edu',
-    'Active',
-    'Ananya Desai',
-    'Share advanced learning resources',
-  ],
-  [
-    'Vivaan Khanna',
-    'vivaan.khanna@alcovia.edu',
-    'Onboarding',
-    'Neha Iyer',
-    'Nudge to start first activity',
-  ],
-];
 const menu = [
   ['Overview', House],
   ['Students', UsersRound],
@@ -213,7 +176,8 @@ function AdminDashboard({ staff, onLogout }) {
     [croSelected, setCroSelected] = useState('Neha Iyer'),
     [q, setQ] = useState(''),
     [selected, setSelected] = useState('Aarav Sharma'),
-    [records, setRecords] = useState(students),
+    [records, setRecords] = useState([]),
+    [overview, setOverview] = useState(null),
     [notifications, setNotifications] = useState([]),
     [parents, setParents] = useState([]),
     [croOverview, setCroOverview] = useState(null),
@@ -256,7 +220,7 @@ function AdminDashboard({ staff, onLogout }) {
     staffFetch('/api/demo')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.students?.length)
+        if (Array.isArray(d?.students))
           setRecords(
             d.students.map((s) => [
               s.name,
@@ -275,6 +239,14 @@ function AdminDashboard({ staff, onLogout }) {
         if (d?.settings) setAutomation(d.settings);
       })
       .catch(() => {});
+    const refreshOverview = () =>
+      staffFetch('/api/admin/overview')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => data && setOverview(data))
+        .catch(() => {});
+    refreshOverview();
+    const overviewTimer = setInterval(refreshOverview, 15000);
+    return () => clearInterval(overviewTimer);
   }, [staff.role]);
   useEffect(() => {
     if (page !== 'Notifications') return;
@@ -465,6 +437,9 @@ function AdminDashboard({ staff, onLogout }) {
             ]),
           ),
         );
+      staffFetch('/api/admin/overview')
+        .then((x) => (x.ok ? x.json() : null))
+        .then((data) => data && setOverview(data));
     } catch (error) {
       window.alert(error.message);
     } finally {
@@ -512,6 +487,7 @@ function AdminDashboard({ staff, onLogout }) {
     trialRequestRef,
     trialSubmittingRef,
     visible,
+    overview,
     visibleMenu,
     openTrial,
     closeTrial,
@@ -537,7 +513,9 @@ function AdminDashboard({ staff, onLogout }) {
               <I size={19} />
               {n}
               {n === 'Needs attention' && (
-                <em>{staff.role === 'cro' ? croOverview?.attention || 0 : 8}</em>
+                <em>
+                  {staff.role === 'cro' ? croOverview?.attention || 0 : overview?.attention || 0}
+                </em>
               )}
             </button>
           ))}

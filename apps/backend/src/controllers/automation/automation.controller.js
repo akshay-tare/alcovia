@@ -127,7 +127,7 @@ export function createAdminAutomationController(dependencies) {
           createdAt: 1,
         })
         .limit(50)
-        .project({
+        .select({
           name: 1,
           parentName: 1,
           reminderCount: 1,
@@ -152,7 +152,7 @@ export function createAdminAutomationController(dependencies) {
           appInstallStartedAt: 1,
         })
         .limit(50)
-        .project({
+        .select({
           name: 1,
           parentName: 1,
           appReminderCount: 1,

@@ -66,6 +66,7 @@ export default function OverviewPage(props) {
     trialRequestRef,
     trialSubmittingRef,
     visible,
+    overview,
     visibleMenu,
     openTrial,
     closeTrial,
@@ -75,6 +76,38 @@ export default function OverviewPage(props) {
     createTrial,
     pageProps,
   } = props;
+  const stageColors = ['#d0a215', '#9b1f42', '#07394d', '#cbd8e1', '#8da2b3'];
+  const stages = overview?.stages || [];
+  const total = stages.reduce((sum, stage) => sum + Number(stage.count || 0), 0);
+  let stageCursor = 0;
+  const donutBackground = total
+    ? `conic-gradient(${stages
+        .filter((stage) => Number(stage.count || 0) > 0)
+        .map((stage) => {
+          const start = stageCursor;
+          stageCursor += (Number(stage.count) / total) * 100;
+          return `${stageColors[stages.indexOf(stage) % stageColors.length]} ${start}% ${stageCursor}%`;
+        })
+        .join(', ')})`
+    : '#e6edf1';
+  const activity = overview?.activity || [];
+  const chartMaximum = Math.max(
+    1,
+    ...activity.flatMap((week) => [Number(week.logins || 0), Number(week.completions || 0)]),
+  );
+  const chartPoint = (value, index) => {
+    const x = activity.length < 2 ? 350 : 5 + (index * 680) / (activity.length - 1);
+    const y = 178 - (Number(value || 0) / chartMaximum) * 145;
+    return [x, y];
+  };
+  const chartLine = (key) =>
+    activity.map((week, index) => chartPoint(week[key], index).join(',')).join(' ');
+  const chartArea = (key) => {
+    if (!activity.length) return '';
+    const points = activity.map((week, index) => chartPoint(week[key], index));
+    return `M${points.map(([x, y]) => `${x} ${y}`).join(' L')} L685 178 L5 178Z`;
+  };
+  const chartScale = [1, 0.75, 0.5, 0.25, 0].map((ratio) => Math.round(chartMaximum * ratio));
   return (
     <>
       <div className="stats">
@@ -83,7 +116,7 @@ export default function OverviewPage(props) {
             <UsersRound />
           </span>
           <div>
-            <b>128</b>
+            <b>{overview?.students ?? '—'}</b>
             <small>Students</small>
           </div>
           <ArrowUpRight className="trend" />
@@ -93,7 +126,7 @@ export default function OverviewPage(props) {
             <PlaySquare />
           </span>
           <div>
-            <b>24</b>
+            <b>{overview?.onboardingStudents ?? '—'}</b>
             <small>Onboarding</small>
           </div>
           <ArrowUpRight className="trend" />
@@ -103,7 +136,7 @@ export default function OverviewPage(props) {
             <ChartNoAxesColumnIncreasing />
           </span>
           <div>
-            <b>96</b>
+            <b>{overview?.activeStudents ?? '—'}</b>
             <small>Active</small>
           </div>
           <ArrowUpRight className="trend" />
@@ -113,7 +146,7 @@ export default function OverviewPage(props) {
             <TriangleAlert />
           </span>
           <div>
-            <b>8</b>
+            <b>{overview?.attention ?? '—'}</b>
             <small>Needs attention</small>
           </div>
           <ArrowUpRight className="trend" />
@@ -129,21 +162,19 @@ export default function OverviewPage(props) {
             <div className="legend">
               <span>
                 <i className="dot yellow" />
-                Logins
+                First logins
               </span>
               <span>
                 <i className="dot navy" />
-                Content completions
+                Study logs
               </span>
             </div>
           </div>
           <div className="chart">
             <div className="y-labels">
-              <span>1,200</span>
-              <span>900</span>
-              <span>600</span>
-              <span>300</span>
-              <span>0</span>
+              {chartScale.map((value, index) => (
+                <span key={`${value}-${index}`}>{value}</span>
+              ))}
             </div>
             <svg viewBox="0 0 700 205" preserveAspectRatio="none">
               <defs>
@@ -155,56 +186,47 @@ export default function OverviewPage(props) {
               {[10, 52, 94, 136, 178].map((y) => (
                 <line key={y} x1="0" y1={y} x2="700" y2={y} stroke="#e4e9ed" />
               ))}
-              <path
-                d="M5 125 L100 110 L195 91 L290 98 L385 73 L480 57 L575 44 L685 20 L685 178 L5 178Z"
-                fill="url(#area)"
-              />
+              <path d={chartArea('logins')} fill="url(#area)" />
+              <polyline points={chartLine('logins')} fill="none" stroke="#d0a213" strokeWidth="3" />
+              {activity.map((week, index) => {
+                const [x, y] = chartPoint(week.logins, index);
+                return (
+                  <circle
+                    key={`login-${week.label}`}
+                    cx={x}
+                    cy={y}
+                    r="4"
+                    fill="white"
+                    stroke="#d0a213"
+                    strokeWidth="3"
+                  />
+                );
+              })}
               <polyline
-                points="5,125 100,110 195,91 290,98 385,73 480,57 575,44 685,20"
-                fill="none"
-                stroke="#d0a213"
-                strokeWidth="3"
-              />
-              {[
-                [5, 125],
-                [100, 110],
-                [195, 91],
-                [290, 98],
-                [385, 73],
-                [480, 57],
-                [575, 44],
-                [685, 20],
-              ].map(([x, y]) => (
-                <circle key={x} cx={x} cy={y} r="4" fill="white" stroke="#d0a213" strokeWidth="3" />
-              ))}
-              <polyline
-                points="5,160 100,150 195,134 290,142 385,122 480,103 575,91 685,70"
+                points={chartLine('completions')}
                 fill="none"
                 stroke="#07394d"
                 strokeWidth="3"
               />
-              {[
-                [5, 160],
-                [100, 150],
-                [195, 134],
-                [290, 142],
-                [385, 122],
-                [480, 103],
-                [575, 91],
-                [685, 70],
-              ].map(([x, y]) => (
-                <circle key={x} cx={x} cy={y} r="4" fill="white" stroke="#07394d" strokeWidth="3" />
-              ))}
+              {activity.map((week, index) => {
+                const [x, y] = chartPoint(week.completions, index);
+                return (
+                  <circle
+                    key={`study-${week.label}`}
+                    cx={x}
+                    cy={y}
+                    r="4"
+                    fill="white"
+                    stroke="#07394d"
+                    strokeWidth="3"
+                  />
+                );
+              })}
             </svg>
             <div className="x-labels">
-              <span>Nov 4</span>
-              <span>Nov 11</span>
-              <span>Nov 18</span>
-              <span>Nov 25</span>
-              <span>Dec 2</span>
-              <span>Dec 9</span>
-              <span>Dec 16</span>
-              <span>Dec 23</span>
+              {activity.map((week) => (
+                <span key={week.label}>{week.label}</span>
+              ))}
             </div>
           </div>
         </section>
@@ -212,33 +234,31 @@ export default function OverviewPage(props) {
           <div className="card-head">
             <div>
               <h2>Onboarding Stages</h2>
-              <p>Progress of students in onboarding</p>
+              <p>Students by their current pipeline stage</p>
             </div>
           </div>
           <div className="stage-body">
-            <div className="donut">
+            <div className="donut" style={{ background: donutBackground }}>
               <div>
-                <b>24</b>
+                <b>{overview?.students ?? '—'}</b>
                 <small>
-                  Onboarding
+                  Total
                   <br />
                   students
                 </small>
               </div>
             </div>
             <div className="stage-list">
-              {[
-                ['Account setup', '10 (41.7%)', 'yellow'],
-                ['Profile & goals', '6 (25.0%)', 'wine'],
-                ['First activity', '5 (20.8%)', 'navy'],
-                ['Final setup', '3 (12.5%)', 'gray'],
-              ].map(([a, b, c]) => (
-                <div key={a}>
-                  <i className={c} />
-                  {a}
-                  <span>{b}</span>
+              {stages.map((stage, index) => (
+                <div key={stage._id}>
+                  <i style={{ background: stageColors[index % stageColors.length] }} />
+                  {stage._id}
+                  <span>
+                    {stage.count} ({total ? ((stage.count / total) * 100).toFixed(1) : '0.0'}%)
+                  </span>
                 </div>
               ))}
+              {!stages.length && <p className="muted">No student records yet.</p>}
             </div>
           </div>
         </section>
@@ -316,6 +336,13 @@ export default function OverviewPage(props) {
                 </td>
               </tr>
             ))}
+            {!visible.length && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  {records.length ? 'No students match this search.' : 'No student records yet.'}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </section>

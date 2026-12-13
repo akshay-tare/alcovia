@@ -8,3 +8,4 @@ npm-debug.log*
 
 dev-out.log
 dev-err.log
+.alcovia-docker-setup

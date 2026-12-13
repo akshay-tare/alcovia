@@ -1,0 +1,109 @@
+name: alcovia-takehome
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - alcovia_mongodb_data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval 'try { rs.status().ok === 1 ? quit(0) : quit(1) } catch (error) { const result = rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}); quit(result.ok === 1 ? 0 : 1) }'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: ./apps/backend/.env
+        required: false
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB: alcovia_takehome_demo
+      PORT: 3000
+      CLIENT_URL: http://localhost:5173
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    ports:
+      - "3000:3000"
+
+  seed:
+    profiles: [seed]
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    env_file:
+      - path: ./apps/backend/.env
+        required: false
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB: alcovia_takehome_demo
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
+    command: ["npm", "run", "seed"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        APP_WORKSPACE: "@alcovia/client"
+        APP_DIRECTORY: client
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+  admin:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        APP_WORKSPACE: "@alcovia/admin"
+        APP_DIRECTORY: admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5174:80"
+
+  mocks:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        APP_WORKSPACE: "@alcovia/mocks"
+        APP_DIRECTORY: mocks
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5175:80"
+
+volumes:
+  alcovia_mongodb_data:
