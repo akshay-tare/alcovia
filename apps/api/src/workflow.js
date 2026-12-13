@@ -6,6 +6,28 @@ export const makeToken = () => randomBytes(32).toString('base64url');
 export const makeOtp = () => String(randomInt(100000, 1000000));
 export const now = () => new Date();
 
+const templateSeed = [
+  { _id: 'parent-onboarding', name: 'Parent Onboarding', description: 'Secure parent setup link after payment or trial', channels: ['whatsapp', 'sms', 'email'], content: { whatsapp: { body: 'Hi {{parentName}}, complete {{studentName}}’s secure Alcovia parent setup: {{link}}' }, sms: { body: 'Hi {{parentName}}, complete {{studentName}}’s Alcovia parent setup: {{link}}' }, email: { subject: 'Complete your Alcovia parent setup', body: 'Hi {{parentName}}, complete {{studentName}}’s secure Alcovia parent setup: {{link}}' } } },
+  { _id: 'parent-onboarding-reminder', name: 'Parent Reminder', description: 'Parent onboarding follow-up reminder', channels: ['whatsapp', 'sms', 'email'], content: { whatsapp: { body: 'Hello {{parentName}}, a friendly reminder to complete {{studentName}}’s parent setup: {{link}}' }, sms: { body: 'Hello {{parentName}}, please complete {{studentName}}’s parent setup: {{link}}' }, email: { subject: 'Reminder: complete parent setup', body: 'Hello {{parentName}}, a friendly reminder to complete {{studentName}}’s parent setup: {{link}}' } } },
+  { _id: 'app-download', name: 'App Download Link', description: 'Parent and student app access link', channels: ['sms', 'whatsapp', 'email'], content: { whatsapp: { body: 'Hi {{parentName}}, {{studentName}} is ready to get started. Download the Alcovia app: {{link}}' }, sms: { body: 'Hi {{parentName}}, {{studentName}} is ready. Download Alcovia: {{link}}' }, email: { subject: 'Your Alcovia app is ready', body: 'Hi {{parentName}}, {{studentName}} is ready to get started. Download the Alcovia app: {{link}}' } } },
+  { _id: 'app-install-reminder', name: 'App Install Reminder', description: 'Reminder to install and sign in', channels: ['sms', 'whatsapp', 'email'], content: { sms: { body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' }, whatsapp: { body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' }, email: { subject: 'Reminder: finish your Alcovia app setup', body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}' } } },
+  { _id: 'otp', name: 'Verification Code', description: 'Sign-in verification code', channels: ['sms', 'whatsapp'], content: { sms: { body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.' }, whatsapp: { body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.' } } },
+  { _id: 'cro-login-otp', name: 'CRO Login Code', description: 'CRO sign-in verification code', channels: ['email'], content: { email: { subject: 'Your Alcovia admin sign-in code', body: 'Your Alcovia sign-in code is {{code}}. It expires in 5 minutes.' } } },
+  ...[
+    ['fee-reminder', 'Fee Reminder', 'Payment due notification'], ['attendance-alert', 'Attendance Alert', 'Student absence notification'], ['event-announcement', 'Event Announcement', 'Upcoming school event details'], ['exam-schedule', 'Exam Schedule', 'Exam dates and instructions'], ['result-update', 'Result Update', 'Exam results notification'], ['general-update', 'General Update', 'Important school update']
+  ].map(([id, name, description]) => ({ _id: id, name, description, channels: ['whatsapp'], content: { whatsapp: { body: 'Hello {{parentName}}, {{studentName}}: {{message}}' } } }))
+].map(template => ({ ...template, active: true, updatedAt: new Date(0), createdAt: new Date(0) }));
+
+export async function ensureMessageTemplates(db) {
+  const collection = db.collection('messageTemplates');
+  for (const template of templateSeed) {
+    await collection.updateOne({ _id: template._id }, { $setOnInsert: template }, { upsert: true });
+    await collection.updateOne({ _id: template._id, updatedBy: { $exists: false } }, { $set: template });
+  }
+}
+
+const renderTemplate = (value, variables = {}) => String(value || '').replace(/{{\s*([\w.-]+)\s*}}/g, (_match, key) => String(variables[key] ?? ''));
+
 export const defaultSettings = {
   _id: 'automation', timezone: 'Asia/Kolkata', quietHours: { start: '20:00', end: '08:00' },
   reminderIntervalHours: 4, maxReminders: 3, escalation: 'Notify the assigned CRO after the final parent reminder and stop automated parent reminders.', simulatedAt: null, services: {
@@ -41,9 +63,15 @@ export async function getSettings(db) {
 }
 
 export async function queueNotification(db, input, session) {
+  const template = input.template ? await db.collection('messageTemplates').findOne({ _id: input.template }) : null;
+  const templateChannel = template?.content?.[input.channel];
+  const templateActive = !template || (template.active !== false && template.channels?.includes(input.channel));
+  const variables = { ...(input.variables || {}), link: input.variables?.link || input.actionUrl || '' };
+  const body = templateChannel?.body ? renderTemplate(templateChannel.body, variables) : input.body;
+  const subject = templateChannel?.subject ? renderTemplate(templateChannel.subject, variables) : input.subject;
   const scheduledAt = input.scheduledAt || now();
   const notification = {
-    _id: randomUUID(), ...input, status: 'queued', attempts: 0,
+    _id: randomUUID(), ...input, ...(body ? { body } : {}), ...(subject ? { subject } : {}), status: templateActive ? 'queued' : 'skipped', ...(templateActive ? {} : { skipReason: template?.active === false ? 'Template disabled' : 'Channel disabled for template' }), attempts: 0,
     scheduledAt, createdAt: now(), updatedAt: now()
   };
   await db.collection('notifications').updateOne(
@@ -207,7 +235,7 @@ export async function processQueue(db, { onFailed } = {}) {
         if (status === 'failed' && item.fallback) {
           const fallbackChannel = item.fallback.channel;
           await queueNotification(db, {
-            ...item.fallback.notification, studentId: item.studentId, action: item.action,
+            ...item.fallback.notification, variables: item.variables, studentId: item.studentId, action: item.action,
             dedupeKey: `${item.dedupeKey}:fallback`, channel: fallbackChannel,
             status: 'queued', fallback: null, error: undefined
           });
@@ -227,6 +255,6 @@ export async function enqueueOtp(db, { student, phone, email, code, challengeId 
     studentId: student._id, action: 'otp', template: 'otp', channel,
     dedupeKey: `otp:${challengeId}:${channel}`,
     recipient: { name: student.name, address: recipient },
-    subject: 'Your Alcovia sign-in code', body: message
+    subject: 'Your Alcovia sign-in code', body: message, variables: { code }
   });
 }

@@ -9,7 +9,7 @@ import { MongoClient } from 'mongodb';
 import {
   automationNow, beginParentOnboarding, channels, createToken, defaultSettings, enqueueOtp, getSettings,
   hash, isEmail, isIndianPhone, isQuietTime, makeOtp, makeToken, nextAllowedTime,
-  normalizeEmail, normalizePhone, now, processQueue, queueNotification, sendParentOnboardingLink
+  normalizeEmail, normalizePhone, now, processQueue, queueNotification, sendParentOnboardingLink, ensureMessageTemplates
 } from './workflow.js';
 import { currentQuestion, defaultQuestionFlow, validateQuestionFlow } from './question-flow.js';
 
@@ -19,6 +19,7 @@ if (!process.env.MONGODB_URI || process.env.MONGODB_URI.includes('<user>')) thro
 const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
 await client.connect();
 const db = client.db(process.env.MONGODB_DB || 'alcovia');
+await ensureMessageTemplates(db);
 try { await db.collection('students').dropIndex('email_1'); } catch (error) { if (error.codeName !== 'IndexNotFound' && error.code !== 27) throw error; }
 await Promise.all([
   db.collection('students').createIndex({ parentEmail: 1 }),
@@ -257,7 +258,7 @@ async function scheduleAppInstallReminders() {
           const body = `Hi ${recipient.name}, ${student.name || 'your student'} has not completed their first Alcovia app login yet. Download the app and sign in: ${original.actionUrl}`;
           await queueNotification(db, {
             studentId: student._id, action: 'app-install-reminder', template: 'app-install-reminder',
-            variables: { studentName: student.name, parentName: parent.name, reminderNumber, maxReminders },
+            variables: { studentName: student.name, parentName: recipient.name, link: original.actionUrl, reminderNumber, maxReminders },
             dedupeKey: `app-install-reminder:${student._id}:${reminderNumber}:${recipient.label}:${target.channel}`,
             channel: target.channel, recipient: { name: recipient.name, address: target.address },
             subject: 'Reminder: finish your first Alcovia app login', body, actionUrl: original.actionUrl,
@@ -305,7 +306,7 @@ app.post('/api/cro/auth/otp/request', asyncRoute(async (req, res) => {
   await challenges.insertOne({ _id: challengeId, flow: 'cro', email, croId: cro._id, codeHash: hash(code), attempts: 0, consumedAt: null, createdAt: now(), expiresAt: new Date(Date.now() + 5 * 60000) });
   await queueNotification(db, {
     action: 'cro-login-otp', template: 'cro-login-otp', channel: 'email', dedupeKey: `cro-login:${challengeId}`,
-    recipient: { name: cro.name, address: email }, subject: 'Your Alcovia admin sign-in code',
+    recipient: { name: cro.name, address: email }, subject: 'Your Alcovia admin sign-in code', variables: { code },
     body: `Your Alcovia sign-in code is ${code}. It expires in 5 minutes.`
   });
   processQueue(db, { onFailed: notifyQueueFailure }).catch(error => console.error('Notification worker:', error.message));
@@ -444,6 +445,34 @@ app.post('/api/cro/students/:studentId/resend', asyncRoute(async (req, res) => {
 app.use('/api/admin', requireAdmin);
 app.use('/api/demo', requireAdmin);
 app.get('/api/admin/auth/me', asyncRoute(async (req, res) => res.json({ role: req.staffSession.role, name: req.staffSession.name })));
+app.get('/api/admin/templates', asyncRoute(async (_req, res) => {
+  const templates = await db.collection('messageTemplates').find().toArray();
+  const order = ['parent-onboarding-reminder', 'fee-reminder', 'attendance-alert', 'event-announcement', 'exam-schedule', 'result-update', 'general-update'];
+  templates.sort((a, b) => { const ai = order.indexOf(a._id), bi = order.indexOf(b._id); return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi) || a.name.localeCompare(b.name); });
+  res.json(templates);
+}));
+app.post('/api/admin/templates', asyncRoute(async (req, res) => {
+  const { name, description = '', channels: selectedChannels, content = {} } = req.body || {};
+  if (!String(name || '').trim() || !Array.isArray(selectedChannels) || !selectedChannels.length || selectedChannels.some(channel => !['email', 'sms', 'whatsapp'].includes(channel))) return res.status(400).json({ error: 'Enter a template name and select at least one supported channel.' });
+  if (selectedChannels.some(channel => !String(content[channel]?.body || '').trim())) return res.status(400).json({ error: 'Add message text for each selected channel.' });
+  const id = `${String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'template'}-${randomUUID().slice(0, 8)}`;
+  const template = { _id: id, name: String(name).trim(), description: String(description).trim(), channels: [...new Set(selectedChannels)], content: Object.fromEntries(selectedChannels.map(channel => [channel, { subject: String(content[channel]?.subject || ''), body: String(content[channel].body) }])), active: true, createdAt: now(), updatedAt: now(), updatedBy: req.staffSession.name || 'Admin' };
+  await db.collection('messageTemplates').insertOne(template);
+  res.status(201).json(template);
+}));
+app.put('/api/admin/templates/:templateId', asyncRoute(async (req, res) => {
+  const { name, description = '', channels: selectedChannels, content = {}, active = true } = req.body || {};
+  if (!String(name || '').trim() || !Array.isArray(selectedChannels) || !selectedChannels.length || selectedChannels.some(channel => !['email', 'sms', 'whatsapp'].includes(channel))) return res.status(400).json({ error: 'Enter a template name and select at least one supported channel.' });
+  if (selectedChannels.some(channel => !String(content[channel]?.body || '').trim())) return res.status(400).json({ error: 'Add message text for each selected channel.' });
+  const result = await db.collection('messageTemplates').findOneAndUpdate({ _id: req.params.templateId }, { $set: { name: String(name).trim(), description: String(description).trim(), channels: [...new Set(selectedChannels)], content: Object.fromEntries(selectedChannels.map(channel => [channel, { subject: String(content[channel]?.subject || ''), body: String(content[channel].body) }])), active: Boolean(active), updatedAt: now(), updatedBy: req.staffSession.name || 'Admin' } }, { returnDocument: 'after' });
+  if (!result) return res.status(404).json({ error: 'Template not found.' });
+  res.json(result);
+}));
+app.delete('/api/admin/templates/:templateId', asyncRoute(async (req, res) => {
+  const result = await db.collection('messageTemplates').updateOne({ _id: req.params.templateId }, { $set: { active: false, updatedAt: now(), updatedBy: req.staffSession.name || 'Admin' } });
+  if (!result.matchedCount) return res.status(404).json({ error: 'Template not found.' });
+  res.json({ ok: true });
+}));
 app.get('/api/admin/questions', asyncRoute(async (_req, res) => {
   const saved = await db.collection('questionFlows').findOne({ _id: 'student-onboarding' });
   res.json({ draft: saved?.draft || defaultQuestionFlow, published: saved?.publishedFlow || defaultQuestionFlow, publishedAt: saved?.publishedAt || null });
@@ -697,7 +726,7 @@ app.post('/api/onboarding/:token/student', asyncRoute(async (req, res) => {
         const suffix = `${token.studentId}:${recipient.label}`;
         const channelsToSend = recipient.email ? ['email', 'sms', 'whatsapp'] : ['sms', 'whatsapp'];
         for (const channel of channelsToSend) await queueNotification(db, {
-          studentId: token.studentId, action: 'app-download', template: 'app-download', channel,
+          studentId: token.studentId, action: 'app-download', template: 'app-download', channel, variables: { parentName: recipient.name, studentName: name, link: appLink },
           dedupeKey: `app-download:${suffix}:${channel}`, recipient: { name: recipient.name, address: channel === 'email' ? recipient.email : recipient.phone },
           subject: 'Download the Alcovia app', body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
           actionUrl: appLink, guard: 'app-not-installed',
