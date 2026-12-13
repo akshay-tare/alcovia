@@ -1,0 +1,33 @@
+import React from 'react';
+import ParentDashboardPage from './ParentDashboardPage.jsx';
+import StudentAppPages from './StudentAppPages.jsx';
+import OnboardingPages from './OnboardingPages.jsx';
+import StudyLogPage from './StudyLogPage.jsx';
+
+export default function ClientScreens(props) {
+  if (props.view === 'Parent info' || props.view === 'Student details') return props.parent;
+  if (props.view === 'Parent home') return <ParentDashboardPage {...props} />;
+  if (
+    props.view === 'Today' ||
+    props.view === 'Progress' ||
+    props.view === 'Mentors' ||
+    props.view === 'Account'
+  )
+    return <StudentAppPages {...props} />;
+  if (
+    props.view === 'Parent verify' ||
+    props.view === 'Download app' ||
+    props.view === 'Link expired' ||
+    props.view === 'Link requested' ||
+    props.view === 'Student sign in' ||
+    props.view === 'OTP verification' ||
+    props.view === 'Question flow' ||
+    props.view === 'Exam selection' ||
+    props.view === 'Exam question' ||
+    props.view === 'Interests' ||
+    props.view === 'Complete'
+  )
+    return <OnboardingPages {...props} />;
+  if (props.view === 'Study log') return <StudyLogPage {...props} />;
+  return null;
+}

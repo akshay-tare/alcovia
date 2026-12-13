@@ -1,0 +1,40 @@
+import { CreditCard, Mail, Smartphone, MessageCircle, ShieldCheck } from 'lucide-react';
+export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {
+  return (
+    <aside className="mock-nav">
+      <div className="mock-brand">
+        <img
+          src="/alcovia-horizontal.svg"
+          alt="Alcovia"
+          style={{
+            width: 178,
+            height: 60,
+          }}
+        />
+      </div>
+      <span className="nav-label">DEMO SERVICES</span>
+      <button className={tab === 'Payments' ? 'sel' : ''} onClick={() => setTab('Payments')}>
+        <CreditCard size={18} />
+        Payments
+      </button>
+      {channels.map((name, Icon) => (
+        <button key={name} className={tab === name ? 'sel' : ''} onClick={() => openChannel(name)}>
+          {name === 'Email' ? (
+            <Mail size={18} />
+          ) : name === 'SMS' ? (
+            <Smartphone size={18} />
+          ) : (
+            <MessageCircle size={18} />
+          )}
+          {name}
+          {inboxes[name].length > 0 && <i>1</i>}
+        </button>
+      ))}
+      <div className="mock-note">
+        <ShieldCheck size={19} />
+        <b>Safe demo mode</b>
+        <span>Payments and delivery are simulated.</span>
+      </div>
+    </aside>
+  );
+}

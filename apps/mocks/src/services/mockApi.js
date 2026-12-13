@@ -1,0 +1,29 @@
+async function readJson(response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
+  return data;
+}
+export async function createMockPayment(payment) {
+  const response = await fetch('/api/payments/mock', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payment),
+  });
+  return readJson(response);
+}
+export async function listMockPayments() {
+  const response = await fetch('/api/mock/payments');
+  return response.ok ? response.json() : [];
+}
+export async function listMockAccounts(channel) {
+  const response = await fetch('/api/mock/accounts?channel=' + encodeURIComponent(channel));
+  return response.json();
+}
+export async function readMockInbox(channel, address) {
+  const response = await fetch(
+    '/api/mock/inbox/' + encodeURIComponent(channel) + '?address=' + encodeURIComponent(address),
+  );
+  return response.json();
+}

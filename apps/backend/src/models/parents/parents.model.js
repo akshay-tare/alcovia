@@ -1,0 +1,29 @@
+import { defineCollectionModel } from '../../database/model.factory.js';
+
+export function createParentsModels() {
+  return {
+    parents: defineCollectionModel('Parent', 'parents', {
+      name: String,
+      email: String,
+      phone: String,
+      createdAt: Date,
+      updatedAt: Date,
+    }),
+    linkRequests: defineCollectionModel(
+      'LinkRequest',
+      'linkRequests',
+      {
+        studentId: String,
+        status: String,
+        createdAt: Date,
+        sentAt: Date,
+      },
+      [
+        [
+          { studentId: 1, status: 1 },
+          { unique: true, partialFilterExpression: { status: 'pending' } },
+        ],
+      ],
+    ),
+  };
+}

@@ -1,0 +1,11 @@
+import { createAdminOnboardingController } from '../../controllers/admin/admin-onboarding.controller.js';
+export function registerAdminOnboardingRoutes(app, dependencies) {
+  const controller = createAdminOnboardingController(dependencies);
+  app.post('/api/admin/students/trial', controller.postAdminStudentsTrial);
+  app.get('/api/admin/link-requests', controller.getAdminLinkRequests);
+  app.post(
+    '/api/admin/link-requests/:requestId/send',
+    controller.postAdminLinkRequestsByrequestIdSend,
+  );
+  app.post('/api/admin/students/:studentId/resend', controller.postAdminStudentsBystudentIdResend);
+}

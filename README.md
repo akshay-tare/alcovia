@@ -1,22 +1,33 @@
 # Alcovia onboarding & engagement engine
 
-An early UI-first build for the Alcovia take-home. It contains separate React apps for the student/parent experience, admin console, and payment plus notification mocks, backed by an Express API and MongoDB.
+Alcovia onboarding and engagement workspace. The repository contains four separate application workspaces: the React client, React Admin console, React Mocks app, and the Express backend. The three frontends communicate with the backend over HTTP APIs; the backend owns MongoDB access.
 
 ## Run locally
 
-1. Install Node.js 20+ and MongoDB Atlas (or local MongoDB).
-2. Copy `.env.example` to `.env` and set `MONGODB_URI`.
-3. Run `npm install`, then `npm run seed`, then `npm run dev`.
-4. Open the client at `http://localhost:5173`, admin at `http://localhost:5174`, mocks at `http://localhost:5175`, and API health at `http://localhost:3000/health`.
+1. Install Node.js 20+ and have MongoDB Atlas or a local MongoDB available.
+2. Copy `apps/backend/.env.example` to `apps/backend/.env` and set `MONGODB_URI`.
+3. Run `npm install`, then `npm run seed` if you want sample records, then `npm run dev`.
+4. The client runs at `http://localhost:5173`, Admin at `http://localhost:5174`, Mocks at `http://localhost:5175`, and backend health is at `http://localhost:3000/health`.
 
-### Staff sign-in
+## Repository structure
 
-- Admin: use `ADMIN_USERNAME` and `ADMIN_PASSWORD` from the ignored root `.env` file. Set both before starting the API.
+- `apps/client` — student and parent React experiences; its existing page URLs and in-flow onboarding steps are preserved.
+- `apps/admin` — Admin and CRO React console, with app shell, page modules, shared components, and staff session services.
+- `apps/mocks` — payment and notification receiver React app, with channel constants and mock API services.
+- `apps/backend` — Express API, Mongoose database configuration and domain schemas, API route modules, workflow services, and reminder jobs.
+- `apps/backend/src/controllers`, `models`, and `routes` — shared backend layers organized into feature subfolders. Longer running work lives under `services/` and `jobs/`; the API entry point composes the feature routers.
+- Root `package.json` and `package-lock.json` — workspace and local development/build orchestration only.
+
+Each app has its own package manifest. Frontends call the backend through their local Vite `/api` proxy during development. Run `npm run format` to format all app code or `npm run format:check` to verify formatting. Docker-based setup and single-command startup are planned as a follow-up after this structural refactor.
+
+## Staff sign-in
+
+- Admin: use `ADMIN_USERNAME` and `ADMIN_PASSWORD` from the ignored `apps/backend/.env` file before starting the backend.
 - CRO: choose **CRO** on the admin sign-in screen, request a code using an active CRO email, then read the six-digit OTP in the mock email inbox at `http://localhost:5175`.
 - The API stores staff sessions in MongoDB and requires a matching bearer token for admin and CRO workspace endpoints. CRO accounts are seeded on API startup; active preview accounts are `neha@example.com`, `rohit@example.com`, `arjun@example.com`, and `sana@example.com`.
 - CROs have access only to Overview, Students, Parents, Needs attention, and Engagement. Their API results are scoped to their assignment. The bell uses MongoDB-backed read/unread notifications and an authenticated Server-Sent Events stream; if the API is later run on multiple instances, use a shared pub/sub broker such as Redis for cross-instance push delivery.
 
-Demo data is seeded into the separate `alcovia_takehome_demo` database. The UI is being built before the workflow engine; integrations and scheduling are added in later stages.
+Demo data is seeded into the `alcovia_takehome_demo` database without deleting workflow records. The backend implements onboarding, payments mock, staff authentication, notification queueing, question flows, and engagement reminders.
 
 ## Client routes and access model
 
@@ -24,38 +35,38 @@ The client app uses separate page URLs for its main app sections. Onboarding flo
 
 ### Public route
 
-| URL | Screen | Access |
-| --- | --- | --- |
+| URL                                                                 | Screen                                 | Access                                                                                                                                                            |
+| ------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`/student-onboarding/`](http://localhost:5173/student-onboarding/) | Student sign in and student setup flow | Public entry point. OTP, exam question, exam selection, interests, and completion are steps on this same URL. This is the only route available without a session. |
 
 ### Secure onboarding routes
 
 These screens are opened from notification links and must be authorized by a short-lived, opaque onboarding token. The token must be bound server-side to the intended person and onboarding flow. Do not put names, email addresses, mobile numbers, or other user details in the URL. Invalid, used, or expired tokens should show the expired-link screen.
 
-| Flow URL | Screens on the same URL | Access |
-| --- | --- | --- |
+| Flow URL                                                          | Screens on the same URL                                                            | Access                                                        |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`/parent-onboarding/`](http://localhost:5173/parent-onboarding/) | Parent information, student details, submitted confirmation, or expired link state | Valid onboarding token; the flow step does not change the URL |
 
-Notification links should contain only an opaque token, for example `/onboarding/<opaque-token>/parent/`. The backend should validate the token, resolve its associated recipient and flow, then serve the corresponding client screen.
+Notification links should contain only an opaque token, for example `/parent-onboarding/?token=<opaque-token>`. The backend should validate the token, resolve its associated recipient and flow, then serve the corresponding client screen.
 
 ### Sign-in verification route
 
-| URL | Screen | Access |
-| --- | --- | --- |
-OTP verification is the second step of [`/student-onboarding/`](http://localhost:5173/student-onboarding/), so it does not have a separate route.
+| URL                                                                                                                                               | Screen | Access |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| OTP verification is the second step of [`/student-onboarding/`](http://localhost:5173/student-onboarding/), so it does not have a separate route. |
 
 ### Private app routes
 
 These routes require the matching authenticated session. The parent session is created after verified parent onboarding completes; student routes require a student session. Unauthenticated requests redirect to `/student-onboarding/`.
 
-| URL | Screen |
-| --- | --- |
-| [`/`](http://localhost:5173/) | Today |
-| [`/progress/`](http://localhost:5173/progress/) | Progress |
-| [`/mentors/`](http://localhost:5173/mentors/) | Mentors |
-| [`/account/`](http://localhost:5173/account/) | Account |
-| [`/study-log/`](http://localhost:5173/study-log/) | Add a study log |
-| [`/parent/`](http://localhost:5173/parent/) | Parent family dashboard |
+| URL                                               | Screen                  |
+| ------------------------------------------------- | ----------------------- |
+| [`/`](http://localhost:5173/)                     | Today                   |
+| [`/progress/`](http://localhost:5173/progress/)   | Progress                |
+| [`/mentors/`](http://localhost:5173/mentors/)     | Mentors                 |
+| [`/account/`](http://localhost:5173/account/)     | Account                 |
+| [`/study-log/`](http://localhost:5173/study-log/) | Add a study log         |
+| [`/parent/`](http://localhost:5173/parent/)       | Parent family dashboard |
 
 ### Implementation status
 

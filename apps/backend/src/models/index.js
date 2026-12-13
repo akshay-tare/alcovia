@@ -1,0 +1,25 @@
+import { createStudentsModels } from './students/students.model.js';
+import { createParentsModels } from './parents/parents.model.js';
+import { createPaymentsModels } from './payments/payments.model.js';
+import { createOnboardingModels } from './onboarding/onboarding.model.js';
+import { createNotificationsModels } from './notifications/notifications.model.js';
+import { createMockModels } from './mocks/mock.model.js';
+import { createStaffModels } from './auth/staff.model.js';
+import { createQuestionsModels } from './questions/questions.model.js';
+import { createAutomationModels } from './automation/automation.model.js';
+import { createEngagementModels } from './engagement/engagement.model.js';
+
+export function createModels() {
+  return {
+    ...createStudentsModels(),
+    ...createParentsModels(),
+    ...createPaymentsModels(),
+    ...createOnboardingModels(),
+    ...createNotificationsModels(),
+    ...createMockModels(),
+    ...createStaffModels(),
+    ...createQuestionsModels(),
+    ...createAutomationModels(),
+    ...createEngagementModels(),
+  };
+}
