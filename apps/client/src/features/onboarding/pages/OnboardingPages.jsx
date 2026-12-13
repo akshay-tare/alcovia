@@ -25,11 +25,14 @@ import { istDayKey } from '../../../shared/services/api.js';
 
 export default function OnboardingPages(props) {
   const {
+    appAccessLoading,
     busy,
     card,
+    continueOnWeb,
     dashboard,
     error,
     heading,
+    loginRole,
     onboardingHeader,
     otp,
     parent,
@@ -47,6 +50,7 @@ export default function OnboardingPages(props) {
     saveStudyLog,
     saved,
     setOtp,
+    setLoginRole,
     setParentOtp,
     setQuestionAnswer,
     setSaved,
@@ -125,7 +129,7 @@ export default function OnboardingPages(props) {
         <a className="primary wide" href="/api/app/download" target="_blank" rel="noreferrer">
           Download Android app <ArrowRight />
         </a>
-        <button className="outline wide parent-web-continue" onClick={() => pick('Parent home')}>
+        <button className="outline wide parent-web-continue" onClick={continueOnWeb}>
           Continue on web <ArrowRight />
         </button>
         <section className="first-login">
@@ -161,12 +165,46 @@ export default function OnboardingPages(props) {
         </p>
       </main>
     );
+  if (view === 'App access')
+    return (
+      <main className="onboarding-page outcome-page app-access-page">
+        <header className="onboard-header"><Brand /></header>
+        <div className="state-icon complete"><Smartphone /></div>
+        <h1>Your Alcovia app is ready</h1>
+        <p>
+          This link is for your {loginRole} account. Download the app or continue securely on the
+          web.
+        </p>
+        <a className="primary wide" href="/api/app/download" target="_blank" rel="noreferrer">
+          Download Android app <ArrowRight />
+        </a>
+        <button
+          className="outline wide parent-web-continue"
+          onClick={() => pick('Student sign in')}
+          disabled={appAccessLoading}
+        >
+          {appAccessLoading ? 'Checking your session…' : 'Continue on web'} <ArrowRight />
+        </button>
+        {error && <p className="form-error">{error}</p>}
+      </main>
+    );
   if (view === 'Student sign in')
     return (
       <main className="onboarding-page student-flow">
-        {onboardingHeader(['Sign in', 'Your goals', 'Interests', 'Complete'], 0)}
-        <h1>Sign in with mobile number</h1>
-        <p>Enter the mobile number your parent used to set up your account.</p>
+        <header className="onboard-header"><Brand /></header>
+        <h1>Sign in to Alcovia</h1>
+        <p>Choose your account type and enter the mobile number linked to your account.</p>
+        <fieldset className="login-role-select">
+          <legend>I’m signing in as</legend>
+          <label>
+            <input type="radio" name="login-role" value="parent" checked={loginRole === 'parent'} onChange={() => setLoginRole('parent')} />
+            <span>Parent</span>
+          </label>
+          <label>
+            <input type="radio" name="login-role" value="student" checked={loginRole === 'student'} onChange={() => setLoginRole('student')} />
+            <span>Student</span>
+          </label>
+        </fieldset>
         <img
           className="hero-illustration student-signin-art"
           src="/illustrations/student-signin.png"
@@ -196,9 +234,9 @@ export default function OnboardingPages(props) {
   if (view === 'OTP verification')
     return (
       <main className="onboarding-page student-flow">
-        {onboardingHeader(['Sign in', 'Your goals', 'Interests', 'Complete'], 0)}
+        <header className="onboard-header"><Brand /></header>
         <h1>Verify your number</h1>
-        <p>Enter the 6-digit code sent to +91 {stored('Login Mobile')}</p>
+        <p>Enter the 6-digit code sent to your {loginRole} mobile number, +91 {stored('Login Mobile')}</p>
         <img className="hero-illustration otp-art" src="/illustrations/student-otp.png" alt="" />
         <form onSubmit={verifyStudentOtp}>
           <label>Enter OTP</label>

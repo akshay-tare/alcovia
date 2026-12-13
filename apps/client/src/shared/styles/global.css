@@ -907,7 +907,7 @@ body:has(.onboarding-page) {
   font-style: normal;
   color: #b03246;
 }
-.onboarding-page input:not([type='checkbox']),
+.onboarding-page input:not([type='checkbox']):not([type='radio']),
 .onboarding-page select {
   display: block;
   width: 100%;
@@ -1066,6 +1066,41 @@ body:has(.onboarding-page) {
 }
 .student-flow .flow-progress {
   margin-bottom: 27px;
+}
+.login-role-select {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0 12px;
+  padding: 0;
+  border: 0;
+}
+.login-role-select legend {
+  margin-bottom: 8px;
+  color: #55535a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.login-role-select label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid #dedcdd;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.login-role-select label:has(input:checked) {
+  border-color: #811a35;
+  background: #fff8fa;
+  color: #7d1731;
+}
+.login-role-select input {
+  width: auto;
+  height: auto;
+  margin: 0;
+  accent-color: #811a35;
 }
 .student-flow h1 {
   font-size: 23px;

@@ -26,12 +26,17 @@ import Brand from '../shared/components/Brand.jsx';
 import FlowProgress from '../shared/components/FlowProgress.jsx';
 import ParentOnboardingForm from '../features/onboarding/pages/ParentOnboardingForm.jsx';
 import ClientScreens from './ClientRouteView.jsx';
+const nationalMobile = (value) => {
+  const digits = String(value || '').replace(/\D/g, '');
+  return digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+};
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathname = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
   const [view, setView] = useState(() => viewByRoute[pathname] || 'Today');
   const [otp, setOtp] = useState(''),
+    [loginRole, setLoginRole] = useState(() => sessionStorage.getItem('alcovia:login-role') || 'student'),
     [saved, setSavedState] = useState(() => sessionStorage.getItem('alcovia:saved') === 'true'),
     [draft, setDraft] = useState(() =>
       Object.fromEntries(
@@ -50,6 +55,7 @@ function App() {
     [parentPhone, setParentPhone] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
+    [appAccessLoading, setAppAccessLoading] = useState(false),
     [dashboard, setDashboard] = useState(null),
     [parentDashboard, setParentDashboard] = useState(null),
     [studentSessions, setStudentSessions] = useState([]),
@@ -61,10 +67,11 @@ function App() {
   };
   const signOutStudent = () => {
     sessionStorage.removeItem('alcovia:auth-token');
+    sessionStorage.removeItem('alcovia:app-access-token');
     setDashboard(null);
     setStudentSessions([]);
     setView('Student sign in');
-    navigate('/student-onboarding/', { replace: true });
+    navigate('/login/', { replace: true });
   };
   const nav = [
     ['Today', House],
@@ -80,9 +87,8 @@ function App() {
     'Link expired',
     'Link requested',
   ];
+  const loginFlow = ['Student sign in', 'OTP verification'];
   const studentFlow = [
-    'Student sign in',
-    'OTP verification',
     'Exam selection',
     'Exam question',
     'Interests',
@@ -94,7 +100,10 @@ function App() {
       setView(v);
       return;
     }
-    if (studentFlow.includes(view) && studentFlow.includes(v)) {
+    if (
+      (studentFlow.includes(view) && studentFlow.includes(v)) ||
+      (loginFlow.includes(view) && loginFlow.includes(v))
+    ) {
       setView(v);
       return;
     }
@@ -109,13 +118,17 @@ function App() {
     if (routedView && routedView !== view) return;
     const canonical = parentFlow.includes(view)
       ? '/parent-onboarding/'
-      : studentFlow.includes(view)
-        ? '/student-onboarding/'
-        : null;
-    if (canonical && pathname !== canonical)
-      navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+      : loginFlow.includes(view)
+        ? '/login/'
+        : studentFlow.includes(view)
+          ? '/student-onboarding/'
+          : null;
+    const routeContext = parentFlow.includes(view) ? `${location.search}${location.hash}` : '';
+    if (canonical && (pathname !== canonical || location.search || location.hash))
+      navigate(`${canonical}${routeContext}`, { replace: true });
   }, [view, pathname, location.search, location.hash, navigate]);
   const onboardingToken = new URLSearchParams(window.location.search).get('token') || '';
+  const appAccessToken = new URLSearchParams(location.search).get('token') || '';
   useEffect(() => {
     if (
       ![
@@ -137,25 +150,17 @@ function App() {
       .then(async (result) => {
         if (!active) return;
         setParentPhone(result.parent.phone || '');
+        sessionStorage.setItem('alcovia:Login Mobile', nationalMobile(result.parent.phone));
         setDraft((current) => ({
           ...current,
           'Parent Name': result.parent.name || '',
           'Parent Email': result.parent.email || '',
+          'Login Mobile': nationalMobile(result.parent.phone),
           'Student Name': result.student.name || '',
           Grade: result.student.grade || '',
           'Student Mobile': result.student.phone || '',
         }));
         if (result.stage === 'App install' || result.stage === 'Active') {
-          if (!sessionStorage.getItem('alcovia:parent-auth-token')) {
-            const session = await apiRequest(
-              `/api/onboarding/${encodeURIComponent(onboardingToken)}/parent-session`,
-              {
-                method: 'POST',
-                body: '{}',
-              },
-            );
-            sessionStorage.setItem('alcovia:parent-auth-token', session.parentSessionToken);
-          }
           setView('Download app');
           return;
         }
@@ -183,20 +188,88 @@ function App() {
       active = false;
     };
   }, []);
-  const privateViews = ['Today', 'Progress', 'Mentors', 'Account', 'Study log', 'Parent home'];
   useEffect(() => {
-    if (!privateViews.includes(view)) return;
+    if (view !== 'App access') return;
+    if (!appAccessToken) {
+      setError('This app access link is missing or invalid. You can still sign in manually.');
+      return;
+    }
+    let active = true;
+    const accessPath = `/api/auth/access/${encodeURIComponent(appAccessToken)}`;
+    setAppAccessLoading(true);
+    apiRequest(accessPath, { headers: { Authorization: '' } })
+      .then(async (context) => {
+        if (!active) return;
+        setLoginRole(context.role);
+        sessionStorage.setItem('alcovia:login-role', context.role);
+        persist('Login Mobile', nationalMobile(context.phone));
+        sessionStorage.setItem('alcovia:app-access-token', appAccessToken);
+        setError('');
+        const authKey =
+          context.role === 'parent' ? 'alcovia:parent-auth-token' : 'alcovia:auth-token';
+        const authToken = sessionStorage.getItem(authKey);
+        if (!authToken) return;
+        const validatedContext = await apiRequest(accessPath, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (!validatedContext.authenticated) {
+          sessionStorage.removeItem(authKey);
+          return;
+        }
+        sessionStorage.removeItem('alcovia:app-access-token');
+        if (context.role === 'parent') {
+          const data = await apiRequest('/api/parent/dashboard');
+          if (nationalMobile(data.parent?.phone) !== nationalMobile(context.phone)) return;
+          if (!active) return;
+          setParentDashboard(data);
+          setAppAccessLoading(false);
+          setView('Parent home');
+          return;
+        }
+        const data = await apiRequest('/api/student/question-flow');
+        if (!active) return;
+        setQuestionNode(data.question || null);
+        setQuestionAnswer(
+          data.question?.answerType === 'multi' ? [] : data.answers?.[data.question?.id] || '',
+        );
+        if (data.completed) {
+          setDashboard(await apiRequest('/api/student/dashboard'));
+          setAppAccessLoading(false);
+          setView('Today');
+        } else {
+          setAppAccessLoading(false);
+          setView('Question flow');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          if (err.status === 410) sessionStorage.removeItem('alcovia:app-access-token');
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        if (active) setAppAccessLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [view, appAccessToken]);
+  const privateViews = ['Today', 'Progress', 'Mentors', 'Account', 'Study log', 'Parent home'];
+  const studentOnboardingViews = studentFlow;
+  useEffect(() => {
+    if (!privateViews.includes(view) && !studentOnboardingViews.includes(view)) return;
     const parentView = view === 'Parent home',
       sessionKey = parentView ? 'alcovia:parent-auth-token' : 'alcovia:auth-token';
     if (!sessionStorage.getItem(sessionKey)) {
-      navigate('/student-onboarding/', { replace: true });
+      navigate('/login/', { replace: true });
       return;
     }
+    if (studentOnboardingViews.includes(view)) return;
     apiRequest(parentView ? '/api/parent/dashboard' : '/api/student/dashboard')
       .then(parentView ? setParentDashboard : setDashboard)
       .catch(() => {
         sessionStorage.removeItem(sessionKey);
-        navigate('/student-onboarding/', { replace: true });
+        navigate('/login/', { replace: true });
       });
   }, [view]);
   useEffect(() => {
@@ -236,7 +309,7 @@ function App() {
     setQuestionAnswer(
       data.question?.answerType === 'multi' ? [] : data.answers?.[data.question?.id] || '',
     );
-    setView(data.completed ? 'Complete' : 'Question flow');
+    setView(data.completed ? 'Today' : 'Question flow');
   };
   const submitQuestionAnswer = async () => {
     if (!questionNode) return;
@@ -262,7 +335,11 @@ function App() {
     }
   };
   useEffect(() => {
-    if (view !== 'Student sign in' || !sessionStorage.getItem('alcovia:auth-token')) return;
+    if (
+      !['Student sign in', 'Question flow'].includes(view) ||
+      !sessionStorage.getItem('alcovia:auth-token')
+    )
+      return;
     let alive = true;
     apiRequest('/api/student/question-flow')
       .then((data) => {
@@ -271,9 +348,13 @@ function App() {
         setQuestionAnswer(
           data.question?.answerType === 'multi' ? [] : data.answers?.[data.question?.id] || '',
         );
-        setView(data.completed ? 'Complete' : 'Question flow');
+        setView(data.completed ? 'Today' : 'Question flow');
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!alive) return;
+        sessionStorage.removeItem('alcovia:auth-token');
+        navigate('/login/', { replace: true });
+      });
     return () => {
       alive = false;
     };
@@ -382,6 +463,8 @@ function App() {
         method: 'POST',
         body: JSON.stringify({
           phone: stored('Login Mobile'),
+          role: loginRole,
+          accessToken: sessionStorage.getItem('alcovia:app-access-token') || '',
         }),
       });
       setView('OTP verification');
@@ -401,8 +484,18 @@ function App() {
         body: JSON.stringify({
           phone: stored('Login Mobile'),
           code: otp,
+          role: loginRole,
+          accessToken: sessionStorage.getItem('alcovia:app-access-token') || '',
         }),
       });
+      sessionStorage.removeItem('alcovia:app-access-token');
+      if (loginRole === 'parent') {
+        sessionStorage.setItem('alcovia:parent-auth-token', result.token);
+        sessionStorage.removeItem('alcovia:auth-token');
+        setOtp('');
+        setView('Parent home');
+        return;
+      }
       sessionStorage.setItem('alcovia:auth-token', result.token);
       setDashboard({
         student: result.student,
@@ -472,6 +565,29 @@ function App() {
       <FlowProgress items={items} active={active} />
     </>
   );
+  const continueOnWeb = async () => {
+    const phone = stored('Login Mobile') || nationalMobile(parentPhone);
+    sessionStorage.removeItem('alcovia:app-access-token');
+    setLoginRole('parent');
+    sessionStorage.setItem('alcovia:login-role', 'parent');
+    persist('Login Mobile', phone);
+    setOtp('');
+    setError('');
+    const token = sessionStorage.getItem('alcovia:parent-auth-token');
+    if (token) {
+      try {
+        const data = await apiRequest('/api/parent/dashboard');
+        if (nationalMobile(data.parent?.phone) === nationalMobile(phone)) {
+          setParentDashboard(data);
+          setView('Parent home');
+          navigate('/parent/', { replace: true });
+          return;
+        }
+      } catch {}
+      sessionStorage.removeItem('alcovia:parent-auth-token');
+    }
+    navigate('/login/', { replace: true });
+  };
   const parent = (
     <ParentOnboardingForm
       step={view}
@@ -491,7 +607,10 @@ function App() {
         dashboard,
         error,
         heading,
+        loginRole,
         onboardingHeader,
+        continueOnWeb,
+        appAccessLoading,
         otp,
         parent,
         parentDashboard,
@@ -509,6 +628,12 @@ function App() {
         signOutStudent,
         saved,
         setOtp,
+        setLoginRole: (role) => {
+          if (role !== sessionStorage.getItem('alcovia:login-role'))
+            sessionStorage.removeItem('alcovia:app-access-token');
+          sessionStorage.setItem('alcovia:login-role', role);
+          setLoginRole(role);
+        },
         setParentOtp,
         setQuestionAnswer,
         setSaved,
@@ -544,6 +669,7 @@ function App() {
     'Parent info',
     'Student details',
     'Download app',
+    'App access',
     'Link expired',
     'Link requested',
     'Student sign in',

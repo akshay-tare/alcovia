@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 export const channels = ['email', 'sms', 'whatsapp'];
+const quietHoursExemptActions = ['parent-onboarding', 'app-download', 'otp'];
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 export const makeToken = () => randomBytes(32).toString('base64url');
 export const makeOtp = () => String(randomInt(100000, 1000000));
@@ -405,6 +406,7 @@ export async function queueNotification(models, input, session) {
   const notification = {
     _id: randomUUID(),
     ...input,
+    respectQuietHours: input.respectQuietHours !== false,
     ...(body
       ? {
           body,
@@ -528,6 +530,7 @@ export async function sendParentOnboardingLink(
       {
         studentId,
         action: 'parent-onboarding',
+        respectQuietHours: false,
         template: 'parent-onboarding',
         variables: {
           studentName: studentName || 'your student',
@@ -656,6 +659,12 @@ export async function nextAllowedTime(settings, instant = now()) {
   }
   return new Date(instant.getTime() + 3600000);
 }
+function respectsQuietHours(notification) {
+  return (
+    notification.respectQuietHours !== false &&
+    !quietHoursExemptActions.includes(notification.action)
+  );
+}
 async function accountFor(models, channel, address, displayName) {
   const addressKey = channel === 'email' ? normalizeEmail(address) : normalizePhone(address);
   const result = await models.mockAccounts.findOneAndUpdate(
@@ -715,11 +724,14 @@ export async function processQueue(models, { onFailed } = {}) {
   await recoverInterruptedNotifications(models);
   const settings = await getSettings(models);
   const currentTime = automationNow(settings);
-  if (await isQuietTime(settings, currentTime)) {
+  const quietTime = await isQuietTime(settings, currentTime);
+  if (quietTime) {
     const scheduledAt = await nextAllowedTime(settings, currentTime);
     await models.notifications.updateMany(
       {
         status: 'queued',
+        respectQuietHours: { $ne: false },
+        action: { $nin: quietHoursExemptActions },
         scheduledAt: {
           $lte: currentTime,
         },
@@ -732,19 +744,27 @@ export async function processQueue(models, { onFailed } = {}) {
         },
       },
     );
-    return;
   }
   for (const channel of channels) {
     if (!settings.services?.[channel]?.enabled) continue;
     for (let count = 0; count < 30; count++) {
-      const item = await models.notifications.findOneAndUpdate(
-        {
-          channel,
-          status: 'queued',
-          scheduledAt: {
-            $lte: currentTime,
-          },
+      const queueFilter = {
+        channel,
+        status: 'queued',
+        scheduledAt: {
+          $lte: currentTime,
         },
+        ...(quietTime
+          ? {
+              $or: [
+                { respectQuietHours: false },
+                { action: { $in: quietHoursExemptActions } },
+              ],
+            }
+          : {}),
+      };
+      const item = await models.notifications.findOneAndUpdate(
+        queueFilter,
         {
           $set: {
             status: 'processing',
@@ -831,7 +851,7 @@ export async function processQueue(models, { onFailed } = {}) {
           break;
         }
         const deliveryTime = automationNow(currentSettings);
-        if (await isQuietTime(currentSettings, deliveryTime)) {
+        if (respectsQuietHours(item) && (await isQuietTime(currentSettings, deliveryTime))) {
           await models.notifications.updateOne(
             {
               _id: item._id,
@@ -848,7 +868,7 @@ export async function processQueue(models, { onFailed } = {}) {
               },
             },
           );
-          break;
+          continue;
         }
         if (service.failNext > 0) {
           await models.settings.updateOne(
@@ -983,6 +1003,7 @@ export async function enqueueOtp(
     await queueNotification(models, {
       studentId: student._id,
       action: 'otp',
+      respectQuietHours: false,
       template: 'otp',
       channel,
       dedupeKey: `otp:${challengeId}:${channel}`,

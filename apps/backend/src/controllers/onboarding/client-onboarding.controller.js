@@ -2,6 +2,7 @@ export function createOnboardingController(dependencies) {
   const {
     asyncRoute,
     client,
+    clientBaseUrl,
     enqueueOtp,
     hash,
     isEmail,
@@ -346,9 +347,8 @@ export function createOnboardingController(dependencies) {
         error: 'Complete the parent information first.',
       });
     const installStartedAt = now();
-    const parentSessionToken = makeToken(),
-      parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
-    const appLink = process.env.APP_DOWNLOAD_URL || 'https://alcovia.in/app';
+    const parentSessionToken = makeToken();
+    const parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
     const recipients = [
       {
         label: 'parent',
@@ -417,12 +417,27 @@ export function createOnboardingController(dependencies) {
             createdAt: now(),
             expiresAt: parentSessionExpiresAt,
           },
-          {
-            session: onboardingSession,
-          },
+          { session: onboardingSession },
         );
         for (const recipient of recipients) {
           const suffix = `${token.studentId}:${recipient.label}`;
+          const accessToken = makeToken();
+          const accessPhone = normalizePhone(recipient.phone);
+          const accessUrl = new URL('/app-access/', clientBaseUrl(req));
+          accessUrl.searchParams.set('token', accessToken);
+          const appLink = accessUrl.toString();
+          await models.appAccessTokens.insertOne(
+            {
+              _id: randomUUID(),
+              tokenHash: hash(accessToken),
+              studentId: token.studentId,
+              role: recipient.label,
+              phone: accessPhone,
+              createdAt: now(),
+              expiresAt: new Date(Date.now() + 90 * 86400000),
+            },
+            { session: onboardingSession },
+          );
           const channelsToSend = recipient.email
             ? ['email', 'sms', 'whatsapp']
             : ['sms', 'whatsapp'];
@@ -432,6 +447,7 @@ export function createOnboardingController(dependencies) {
               {
                 studentId: token.studentId,
                 action: 'app-download',
+                respectQuietHours: false,
                 template: 'app-download',
                 channel,
                 variables: {
@@ -501,51 +517,6 @@ export function createOnboardingController(dependencies) {
       parentSessionExpiresAt,
     });
   });
-  const postOnboardingBytokenParentSession = asyncRoute(async (req, res) => {
-    const token = await models.onboardingTokens.findOne({
-      tokenHash: hash(req.params.token),
-      flow: 'parent',
-      status: 'completed',
-      expiresAt: {
-        $gt: now(),
-      },
-      verifiedAt: {
-        $exists: true,
-      },
-    });
-    if (!token)
-      return res.status(410).json({
-        error: 'This verified onboarding link is invalid or expired.',
-      });
-    const student = await models.students.findOne({
-      _id: token.studentId,
-      parentSubmittedAt: {
-        $ne: null,
-      },
-      stage: {
-        $in: ['App install', 'Active'],
-      },
-    });
-    if (!student)
-      return res.status(409).json({
-        error: 'Parent onboarding is not complete yet.',
-      });
-    const parentSessionToken = makeToken(),
-      expiresAt = new Date(Date.now() + 30 * 86400000);
-    await models.sessions.insertOne({
-      _id: randomUUID(),
-      role: 'parent',
-      studentId: student._id,
-      parentPhone: student.parentPhone,
-      tokenHash: hash(parentSessionToken),
-      createdAt: now(),
-      expiresAt,
-    });
-    res.json({
-      parentSessionToken,
-      expiresAt,
-    });
-  });
   return {
     getOnboardingBytoken,
     postOnboardingBytokenOtpRequest,
@@ -553,6 +524,5 @@ export function createOnboardingController(dependencies) {
     postOnboardingLinkRequest,
     postOnboardingBytokenParent,
     postOnboardingBytokenStudent,
-    postOnboardingBytokenParentSession,
   };
 }
