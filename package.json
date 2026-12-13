@@ -15,6 +15,7 @@
     "build:client": "npm --workspace @alcovia/client run build",
     "build:admin": "npm --workspace @alcovia/admin run build",
     "build:mocks": "npm --workspace @alcovia/mocks run build",
+    "test": "npm --workspace @alcovia/backend run test",
     "build": "npm run build:client && npm run build:admin && npm run build:mocks",
     "format": "prettier --write \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\"",
     "format:check": "prettier --check \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\""

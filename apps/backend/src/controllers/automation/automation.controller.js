@@ -263,7 +263,7 @@ export function createAdminAutomationController(dependencies) {
     });
   });
   const postAdminSimulatorAdvance = asyncRoute(async (req, res) => {
-    const hours = Number(req.body?.hours || 4);
+    const hours = Number(req.body?.hours ?? 4);
     if (!Number.isFinite(hours) || hours < 1 || hours > 72)
       return res.status(400).json({
         error: 'Advance time by 1 to 72 hours.',

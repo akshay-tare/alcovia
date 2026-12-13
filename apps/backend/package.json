@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
+    "test": "node --test test/notifications/workflow.service.test.js test/notifications/templates.controller.test.js test/questions/question-flow.service.test.js test/questions/questions.controller.test.js test/payments/payment-pipeline.service.test.js test/onboarding/client-onboarding.controller.test.js test/auth/client-auth.controller.test.js test/automation/automation.controller.test.js test/engagement/reminder-scheduler.test.js",
     "seed": "npm run seed:system",
     "seed:system": "node scripts/seed-system.js",
     "seed:sample": "node scripts/seed-sample.js",

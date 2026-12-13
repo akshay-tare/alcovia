@@ -1,0 +1,27 @@
+# Assignment requirements test matrix
+
+Run the automated backend cases with `npm test` from the repository root. The current suite uses in-memory model doubles, so it does not connect to or modify MongoDB.
+
+| Assignment requirement                                              | Automated coverage                                                                                                                                                                                                          | Remaining coverage                                                                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Stage 1: payment/trial entry, idempotency, duplicate webhook safety | Captured payment and trial use the same pipeline; failed payment does not start onboarding; concurrent repeated idempotency keys create one onboarding pipeline.                                                            | Verify unique-index and transaction behavior against a real Mongo replica set.                                               |
+| Stage 2: secure parent onboarding notification                      | Opaque token hashing and expiry, parent name/link content, email/SMS/WhatsApp queueing, and first-send quiet-hour exemption.                                                                                                | Exercise OTP-protected submission through HTTP.                                                                              |
+| Stage 3: parent follow-ups                                          | Configurable interval and maximum reminders, CRO escalation, quiet-hour deferral to 8 AM, and quiet-hour settings validation.                                                                                               | Verify restart between reminder scheduling and delivery using persistent Mongo data.                                         |
+| Stage 4: form completion and app install                            | Parent verification gate; student form moves the record to App install; parent and student receive role-specific app-access links; no student-onboarding link is sent; student first login activates the account.           | Browser journey across parent onboarding, app download links, and Continue on web.                                           |
+| Stage 5: adaptive questions                                         | “No” skips exam questions; “Yes” routes to exam; invalid targets, loops, unreachable publish paths, and incompatible multi-select branches are rejected; draft and published flow versions persist separately.              | Browser test of the visual question editor and a full student answer submission against Mongo.                               |
+| Stage 6: engagement                                                 | Missing study log nudges student; delivered student nudge is followed by a parent reminder after the configured delay; repeated inactivity escalates to the CRO; upcoming and missed mentor sessions notify family and CRO. | Verify daily scheduling against the production Mongo adapter and browser-facing activity views.                              |
+| Admin operations: configuration and templates                       | Reminder policy/quiet hours persist and reject invalid ranges; simulator fast-forwards time and invokes all schedulers; template creation validates channels and content; question-flow drafts and publishes are covered.   | Cover pipeline filters, notification-history views, needs-attention resolution, manual resend, and per-student pause/resume. |
+| Non-negotiables: delivery, restart, timezone, security              | Provider failure retries/falls back and reports; paused services keep messages queued; completed actions are skipped; stale processing messages recover; IST boundaries are tested; secure tokens are hashed and expire.    | Run end-to-end and real-database tests for delivery races and restart recovery.                                              |
+| CRO access and app interfaces                                       | Parent/student role OTP validation and login activation are covered at controller level.                                                                                                                                    | Add authorization tests proving CRO data scoping and browser-level tests for client/admin/mock apps.                         |
+
+## Test files
+
+- `apps/backend/test/payments/payment-pipeline.service.test.js`
+- `apps/backend/test/notifications/workflow.service.test.js`
+- `apps/backend/test/notifications/templates.controller.test.js`
+- `apps/backend/test/auth/client-auth.controller.test.js`
+- `apps/backend/test/onboarding/client-onboarding.controller.test.js`
+- `apps/backend/test/questions/question-flow.service.test.js`
+- `apps/backend/test/questions/questions.controller.test.js`
+- `apps/backend/test/automation/automation.controller.test.js`
+- `apps/backend/test/engagement/reminder-scheduler.test.js`
