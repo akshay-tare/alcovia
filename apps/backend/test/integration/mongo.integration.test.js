@@ -8,6 +8,7 @@ import { createModels } from '../../src/models/index.js';
 import { createAdminOnboardingController } from '../../src/controllers/admin/admin-onboarding.controller.js';
 import { createAdminWorkspaceController } from '../../src/controllers/admin/core.controller.js';
 import { createCroController } from '../../src/controllers/admin/cro.controller.js';
+import { createStudentController } from '../../src/controllers/students/students.controller.js';
 import { createPaymentPipelineService } from '../../src/services/payments/payment-pipeline.service.js';
 import { createReminderScheduler } from '../../src/jobs/engagement/reminder-scheduler.js';
 import {
@@ -24,6 +25,10 @@ import {
   queueNotification,
   recoverInterruptedNotifications,
 } from '../../src/services/notifications/workflow.service.js';
+import {
+  currentQuestion,
+  defaultQuestionFlow,
+} from '../../src/services/questions/question-flow.service.js';
 import { asyncRoute, mockResponse } from '../../test-support/http.js';
 
 const mongoUri = process.env.MONGODB_TEST_URI;
@@ -308,6 +313,54 @@ integrationTest('concurrent Mongo queue workers deliver one notification only on
   await Promise.all([processQueue(models), processQueue(models)]);
   assert.equal((await models.notifications.findOne({ _id: notificationId })).status, 'delivered');
   assert.equal(await models.mockMessages.countDocuments({ notificationId }), 1);
+});
+
+integrationTest('student branching answers persist and complete setup in Mongo', async () => {
+  const studentId = randomUUID();
+  const submittedAt = new Date('2026-12-14T10:00:00.000Z');
+  await models.students.insertOne({
+    _id: studentId,
+    name: 'Question Flow Student',
+    stage: 'Active',
+    onboardingAnswers: {},
+  });
+  const controller = createStudentController({
+    asyncRoute,
+    automationNow: () => submittedAt,
+    currentQuestion,
+    defaultQuestionFlow,
+    getSettings: async () => ({}),
+    istDayKey: () => '2026-12-14',
+    models,
+    now: () => submittedAt,
+    publicStudent: (student) => student,
+    randomUUID,
+  });
+  const questionResponse = mockResponse();
+  await controller.getStudentQuestionFlow({ studentId }, questionResponse);
+  assert.equal(questionResponse.body.question.id, 'q1');
+
+  const branchResponse = mockResponse();
+  await controller.postStudentQuestionFlowAnswer(
+    { studentId, body: { nodeId: 'q1', answer: 'No' } },
+    branchResponse,
+  );
+  assert.equal(branchResponse.body.question.id, 'q3');
+  assert.equal(branchResponse.body.answers.q1, 'No');
+  let savedStudent = await models.students.findOne({ _id: studentId });
+  assert.equal(savedStudent.examPreparation, false);
+  assert.equal(savedStudent.onboardingAnswers.q1, 'No');
+
+  const completionResponse = mockResponse();
+  await controller.postStudentQuestionFlowAnswer(
+    { studentId, body: { nodeId: 'q3', answer: ['Coding', 'Business'] } },
+    completionResponse,
+  );
+  assert.equal(completionResponse.body.completed, true);
+  savedStudent = await models.students.findOne({ _id: studentId });
+  assert.deepEqual(savedStudent.interests, ['Coding', 'Business']);
+  assert.deepEqual(savedStudent.onboardingAnswers.q3, ['Coding', 'Business']);
+  assert.equal(savedStudent.setupCompletedAt.toISOString(), submittedAt.toISOString());
 });
 
 integrationTest(
