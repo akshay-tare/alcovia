@@ -1,6 +1,7 @@
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState.jsx';
 function AdminAttentionPage() {
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
@@ -68,55 +69,60 @@ function AdminAttentionPage() {
           </span>
         </div>
         {error && <p className="form-error">{error}</p>}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Parent</th>
-                <th>Email</th>
-                <th>Mobile</th>
-                <th>Requested</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((x) => (
-                <tr key={x._id}>
-                  <td>
-                    <b>{x.parentName}</b>
-                  </td>
-                  <td>{x.parentEmail}</td>
-                  <td>{x.parentPhone}</td>
-                  <td>
-                    {new Date(x.createdAt).toLocaleString('en-IN', {
-                      timeZone: 'Asia/Kolkata',
-                    })}
-                  </td>
-                  <td>
-                    <span
-                      className={'badge ' + (x.status === 'pending' ? 'attention' : 'active-b')}
-                    >
-                      {x.status}
-                    </span>
-                  </td>
-                  <td>
-                    {x.status === 'pending' && (
-                      <button
-                        className="grant"
-                        disabled={sending === x._id}
-                        onClick={() => send(x._id)}
-                      >
-                        {sending === x._id ? 'Sending…' : 'Send link'}
-                      </button>
-                    )}
-                  </td>
+        {requests.length ? (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Parent</th>
+                  <th>Email</th>
+                  <th>Mobile</th>
+                  <th>Requested</th>
+                  <th>Status</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {!requests.length && <p className="muted">No parent link requests at the moment.</p>}
-        </div>
+              </thead>
+              <tbody>
+                {requests.map((x) => (
+                  <tr key={x._id}>
+                    <td>
+                      <b>{x.parentName}</b>
+                    </td>
+                    <td>{x.parentEmail}</td>
+                    <td>{x.parentPhone}</td>
+                    <td>
+                      {new Date(x.createdAt).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                      })}
+                    </td>
+                    <td>
+                      <span
+                        className={'badge ' + (x.status === 'pending' ? 'attention' : 'active-b')}
+                      >
+                        {x.status}
+                      </span>
+                    </td>
+                    <td>
+                      {x.status === 'pending' && (
+                        <button
+                          className="grant"
+                          disabled={sending === x._id}
+                          onClick={() => send(x._id)}
+                        >
+                          {sending === x._id ? 'Sending…' : 'Send link'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState title="No link requests right now">
+            Expired onboarding links will appear here when a parent requests a new one.
+          </EmptyState>
+        )}
       </section>
       <section className="card recent">
         <div className="card-head">
@@ -126,47 +132,52 @@ function AdminAttentionPage() {
           </div>
           <span className="badge attention">{attention.length} open</span>
         </div>
-        <div className="attention-list">
-          {attention.map((x) => (
-            <div className="attention-item" key={x._id}>
-              <div className="warning-icon">
-                <TriangleAlert size={19} />
+        {attention.length ? (
+          <div className="attention-list">
+            {attention.map((x) => (
+              <div className="attention-item" key={x._id}>
+                <div className="warning-icon">
+                  <TriangleAlert size={19} />
+                </div>
+                <div className="attention-copy">
+                  <b>
+                    {x.title}{' '}
+                    <span>
+                      ·{' '}
+                      {x.studentName ||
+                        x.parentName ||
+                        x.parentEmail ||
+                        x.parentPhone ||
+                        'Contact issue'}
+                    </span>
+                  </b>
+                  <p>
+                    {x.detail}
+                    {x.parentEmail ? ` · ${x.parentEmail}` : ''}
+                    {x.parentPhone ? ` · ${x.parentPhone}` : ''}
+                  </p>
+                  <small>
+                    {x.createdAt
+                      ? new Date(x.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+                      : ''}
+                  </small>
+                </div>
+                <span className={'badge ' + (x.severity === 'High' ? 'attention' : 'onboard')}>
+                  {x.severity}
+                </span>
+                {['contact', 'student-contact'].includes(x.kind) && (
+                  <button className="filter" onClick={() => resolve(x)}>
+                    Mark reviewed
+                  </button>
+                )}
               </div>
-              <div className="attention-copy">
-                <b>
-                  {x.title}{' '}
-                  <span>
-                    ·{' '}
-                    {x.studentName ||
-                      x.parentName ||
-                      x.parentEmail ||
-                      x.parentPhone ||
-                      'Contact issue'}
-                  </span>
-                </b>
-                <p>
-                  {x.detail}
-                  {x.parentEmail ? ` · ${x.parentEmail}` : ''}
-                  {x.parentPhone ? ` · ${x.parentPhone}` : ''}
-                </p>
-                <small>
-                  {x.createdAt
-                    ? new Date(x.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-                    : ''}
-                </small>
-              </div>
-              <span className={'badge ' + (x.severity === 'High' ? 'attention' : 'onboard')}>
-                {x.severity}
-              </span>
-              {['contact', 'student-contact'].includes(x.kind) && (
-                <button className="filter" onClick={() => resolve(x)}>
-                  Mark reviewed
-                </button>
-              )}
-            </div>
-          ))}
-          {!attention.length && <p className="muted">Nothing needs attention right now.</p>}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon={CircleCheck} title="You're all caught up">
+            Failed sends, stalled onboarding and contact issues will appear here.
+          </EmptyState>
+        )}
       </section>
     </>
   );

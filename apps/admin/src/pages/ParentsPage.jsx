@@ -1,4 +1,5 @@
 import React from 'react';
+import { EmptyState } from '../components/EmptyState.jsx';
 import {
   House,
   UsersRound,
@@ -94,15 +95,14 @@ export default function ParentsPage(props) {
         </label>
       </div>
       <div className="table-wrap">
-        <table>
+        <table className="parent-directory-table">
           <thead>
             <tr>
               <th>Parent / guardian</th>
               <th>Email</th>
               <th>Mobile</th>
               <th>Assigned CRO</th>
-              <th>Students</th>
-              <th>Onboarding stage</th>
+              <th>Students &amp; stage</th>
             </tr>
           </thead>
           <tbody>
@@ -123,38 +123,38 @@ export default function ParentsPage(props) {
                   <td>{parent.phone || '—'}</td>
                   <td>{parent.cro || 'Unassigned'}</td>
                   <td>
-                    {parent.students?.map((student) => (
-                      <div key={student.id}>
-                        <b>{student.name || 'Student'}</b>
+                    {parent.students?.length ? (
+                      <div className="parent-student-list">
+                        {parent.students.map((student) => (
+                          <div className="parent-student-item" key={student.id}>
+                            <b>{student.name || 'Student'}</b>
+                            <span
+                              className={
+                                'badge ' +
+                                (student.stage === 'Active'
+                                  ? 'active-b'
+                                  : student.stage === 'Needs attention'
+                                    ? 'attention'
+                                    : 'onboard')
+                              }
+                            >
+                              {student.stage}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </td>
-                  <td>
-                    {parent.students?.map((student) => (
-                      <div key={student.id}>
-                        <span
-                          className={
-                            'badge ' +
-                            (student.stage === 'Active'
-                              ? 'active-b'
-                              : student.stage === 'Needs attention'
-                                ? 'attention'
-                                : 'onboard')
-                          }
-                        >
-                          {student.stage}
-                        </span>
-                      </div>
-                    ))}
+                    ) : (
+                      <span className="parent-no-students">No linked students</span>
+                    )}
                   </td>
                 </tr>
               ))}
           </tbody>
         </table>
         {!parents.length && (
-          <p className="muted">
-            No parent records yet. Successful payments and admin trials will appear here.
-          </p>
+          <EmptyState title="No parent records yet">
+            Successful payments and Admin trials will appear here.
+          </EmptyState>
         )}
       </div>
     </section>

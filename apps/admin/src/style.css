@@ -478,8 +478,46 @@ body {
   border-radius: 0 7px 7px 0;
 }
 .recent td {
-  padding: 8px 11px;
+  padding: 9px 12px;
   border-bottom: 1px solid #e8edf0;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+.table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  margin-top: 12px;
+  padding: 12px 6px 2px;
+  border-top: 1px solid #edf0f2;
+  color: #344958;
+}
+.empty-state-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  background: #edf5f5;
+  color: #17677a;
+}
+.empty-state b {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.empty-state p {
+  margin: 2px 0 0;
+  color: #71808a;
+  font-size: 11px;
+  line-height: 1.45;
 }
 .student {
   display: flex;
@@ -823,7 +861,7 @@ body {
   justify-content: center;
   margin-top: 20px;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1400px) {
   .sidebar {
     width: 190px;
   }
@@ -1653,7 +1691,7 @@ body {
 }
 .cro-profile-metrics {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: 1.4fr 1.25fr 1fr;
   align-items: center;
   padding-top: 19px;
 }
@@ -1661,8 +1699,8 @@ body {
   min-height: 52px;
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 0 22px;
+  gap: 10px;
+  padding: 0 16px;
   border-right: 1px solid #d6e0e6;
 }
 .cro-profile-metrics > div:first-child {
@@ -1694,6 +1732,11 @@ body {
 .cro-profile-metrics .cro-meter {
   width: 180px;
   height: 14px;
+  flex: none;
+}
+.cro-profile-metrics > div:first-child small,
+.cro-profile-metrics > div:nth-child(2) > b {
+  white-space: nowrap;
 }
 .cro-profile-metrics strong {
   font-size: 15px;
@@ -1938,7 +1981,7 @@ body {
 .cro-modal-actions .grant {
   font-size: 14px;
 }
-@media (max-width: 1400px) {
+@media (max-width: 1000px) {
   .cro-stats {
     gap: 9px;
   }
@@ -1957,22 +2000,27 @@ body {
   .cro-workload > i {
     width: 105px;
   }
-  .cro-profile-metrics {
-    grid-template-columns: 1fr;
-  }
-  .cro-profile-metrics > div {
-    border-right: 0;
-    border-top: 1px solid #e2e8ec;
-    padding: 12px 0;
-  }
-  .cro-profile-metrics > div:first-child {
-    padding-left: 0;
-  }
   .cro-profile-top {
     flex-wrap: wrap;
   }
   .cro-profile-identity {
     min-width: 200px;
+  }
+}
+@media (max-width: 1000px) {
+  .cro-profile-metrics {
+    grid-template-columns: 1fr;
+    padding-top: 12px;
+  }
+  .cro-profile-metrics > div {
+    min-height: 48px;
+    border-right: 0;
+    border-top: 1px solid #e2e8ec;
+    padding: 10px 0;
+  }
+  .cro-profile-metrics > div:first-child {
+    padding-left: 0;
+    border-top: 0;
   }
   .cro-profile-metrics .cro-meter {
     width: 130px;
@@ -4005,5 +4053,72 @@ body {
 @media (max-width: 680px) {
   .cro-tools {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Parent directory keeps each student's stage aligned with their name. */
+.parent-directory-table {
+  min-width: 1000px;
+  table-layout: fixed;
+}
+.parent-directory-table th:nth-child(1) {
+  width: 18%;
+}
+.parent-directory-table th:nth-child(2) {
+  width: 24%;
+}
+.parent-directory-table th:nth-child(3) {
+  width: 14%;
+}
+.parent-directory-table th:nth-child(4) {
+  width: 16%;
+}
+.parent-directory-table th:nth-child(5) {
+  width: 28%;
+}
+.parent-directory-table td {
+  vertical-align: top;
+}
+.parent-directory-table td:nth-child(2),
+.parent-directory-table td:nth-child(3) {
+  white-space: nowrap;
+}
+.parent-directory-table td:nth-child(5) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.parent-student-list {
+  display: grid;
+  gap: 2px;
+}
+.parent-student-item {
+  min-height: 25px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid #f0f3f5;
+}
+.parent-student-item:last-child {
+  border-bottom: 0;
+}
+.parent-student-item b {
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.parent-student-item .badge {
+  justify-self: start;
+  white-space: nowrap;
+}
+.parent-no-students {
+  color: #71808a;
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .empty-state {
+    align-items: flex-start;
   }
 }
