@@ -432,6 +432,7 @@ export function createOnboardingController(dependencies) {
               {
                 studentId: token.studentId,
                 action: 'app-download',
+                respectQuietHours: false,
                 template: 'app-download',
                 channel,
                 variables: {

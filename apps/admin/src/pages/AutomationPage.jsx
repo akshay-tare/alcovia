@@ -91,7 +91,10 @@ export default function AutomationPage(props) {
       <div className="setting-row">
         <div>
           <b>Allowed notification window</b>
-          <small>Outside this IST window, due reminders wait until the next opening.</small>
+          <small>
+            Initial onboarding and app links plus OTPs send immediately. Follow-up reminders wait
+            until this IST window opens.
+          </small>
         </div>
         <div className="time-input">
           <input
