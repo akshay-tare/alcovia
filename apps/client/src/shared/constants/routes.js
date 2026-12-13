@@ -9,6 +9,9 @@ export const CLIENT_ROUTES = {
   },
   parent: {
     home: '/parent/',
+    students: '/parent/students/',
+    schedule: '/parent/schedule/',
+    account: '/parent/account/',
   },
   student: {
     today: '/',
@@ -39,6 +42,9 @@ export const routeByView = {
   Complete: CLIENT_ROUTES.onboarding.student,
   'Study log': CLIENT_ROUTES.student.studyLog,
   'Parent home': CLIENT_ROUTES.parent.home,
+  'Parent students': CLIENT_ROUTES.parent.students,
+  'Parent schedule': CLIENT_ROUTES.parent.schedule,
+  'Parent account': CLIENT_ROUTES.parent.account,
 };
 
 export const viewByRoute = {
@@ -52,4 +58,7 @@ export const viewByRoute = {
   [CLIENT_ROUTES.auth.appAccess]: 'App access',
   [CLIENT_ROUTES.onboarding.student]: 'Question flow',
   [CLIENT_ROUTES.parent.home]: 'Parent home',
+  [CLIENT_ROUTES.parent.students]: 'Parent students',
+  [CLIENT_ROUTES.parent.schedule]: 'Parent schedule',
+  [CLIENT_ROUTES.parent.account]: 'Parent account',
 };
