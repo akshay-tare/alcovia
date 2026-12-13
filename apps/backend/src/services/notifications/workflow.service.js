@@ -4,9 +4,10 @@ export const hash = (value) => createHash('sha256').update(value).digest('hex');
 export const makeToken = () => randomBytes(32).toString('base64url');
 export const makeOtp = () => String(randomInt(100000, 1000000));
 export const now = () => new Date();
-const templateSeed = [
+export const templateSeed = [
   {
     _id: 'parent-onboarding',
+    systemOnly: true,
     name: 'Parent Onboarding',
     description: 'Secure parent setup link after payment or trial',
     channels: ['whatsapp', 'sms', 'email'],
@@ -79,6 +80,7 @@ const templateSeed = [
   },
   {
     _id: 'otp',
+    systemOnly: true,
     name: 'Verification Code',
     description: 'Sign-in verification code',
     channels: ['sms', 'whatsapp'],
@@ -93,6 +95,7 @@ const templateSeed = [
   },
   {
     _id: 'cro-login-otp',
+    systemOnly: true,
     name: 'CRO Login Code',
     description: 'CRO sign-in verification code',
     channels: ['email'],
@@ -154,23 +157,66 @@ const templateSeed = [
     },
   },
   ...[
-    ['fee-reminder', 'Fee Reminder', 'Payment due notification'],
-    ['attendance-alert', 'Attendance Alert', 'Student absence notification'],
-    ['event-announcement', 'Event Announcement', 'Upcoming school event details'],
-    ['exam-schedule', 'Exam Schedule', 'Exam dates and instructions'],
-    ['result-update', 'Result Update', 'Exam results notification'],
-    ['general-update', 'General Update', 'Important school update'],
-  ].map(([id, name, description]) => ({
-    _id: id,
-    name,
-    description,
-    channels: ['whatsapp'],
-    content: {
-      whatsapp: {
-        body: 'Hello {{parentName}}, {{studentName}}: {{message}}',
-      },
+    {
+      id: 'fee-reminder',
+      name: 'Fee Reminder',
+      description: 'Friendly notice for an upcoming or overdue payment',
+      preferred: 'email',
+      subject: 'Fee payment due for {{studentName}}',
+      body: 'Hello {{parentName}}, the fee of ₹{{amount}} for {{studentName}} is due on {{date}}. Please review the payment details: {{link}}',
     },
-  })),
+    {
+      id: 'attendance-alert',
+      name: 'Attendance Alert',
+      description: 'Notify a parent about a student absence',
+      preferred: 'sms',
+      subject: 'Attendance update for {{studentName}}',
+      body: 'Hello {{parentName}}, {{studentName}} was marked absent on {{date}}. Please contact us if you need any help or would like to update us.',
+    },
+    {
+      id: 'event-announcement',
+      name: 'Event Announcement',
+      description: 'Share upcoming school events and participation details',
+      preferred: 'whatsapp',
+      subject: 'Upcoming event: {{event}}',
+      body: 'Hello {{parentName}}, {{studentName}} is invited to {{event}} on {{date}} at {{time}}. {{message}} We look forward to seeing you!',
+    },
+    {
+      id: 'exam-schedule',
+      name: 'Exam Schedule',
+      description: 'Share examination dates and preparation instructions',
+      preferred: 'email',
+      subject: '{{event}} schedule for {{studentName}}',
+      body: 'Hello {{parentName}}, {{studentName}}’s {{event}} is scheduled for {{date}} at {{time}}. {{message}} Please review the schedule and help them prepare.',
+    },
+    {
+      id: 'result-update',
+      name: 'Result Update',
+      description: 'Let a family know when exam results are available',
+      preferred: 'sms',
+      subject: 'Results are ready for {{studentName}}',
+      body: 'Hello {{parentName}}, {{studentName}}’s results for {{event}} are available. {{message}} View the update: {{link}}',
+    },
+    {
+      id: 'general-update',
+      name: 'General Update',
+      description: 'Send an important school or program announcement',
+      preferred: 'whatsapp',
+      subject: 'An update from Alcovia',
+      body: 'Hello {{parentName}}, here is an update about {{studentName}}: {{message}} Please contact us if you have any questions.',
+    },
+  ].map(({ id, name, description, preferred, subject, body }) => {
+    const channels = [
+      preferred,
+      ...['whatsapp', 'sms', 'email'].filter((channel) => channel !== preferred),
+    ];
+    const channelCopy = {
+      whatsapp: { body },
+      sms: { body },
+      email: { subject, body },
+    };
+    return { _id: id, name, description, channels, content: channelCopy };
+  }),
 ].map((template) => ({
   ...template,
   active: true,

@@ -1,7 +1,7 @@
 export function createAdminTemplatesController(dependencies) {
   const { asyncRoute, models, now, randomUUID } = dependencies;
   const getAdminTemplates = asyncRoute(async (_req, res) => {
-    const templates = await models.messageTemplates.find().exec();
+    const templates = await models.messageTemplates.find({ systemOnly: { $ne: true } }).exec();
     const order = [
       'parent-onboarding-reminder',
       'fee-reminder',
@@ -89,6 +89,7 @@ export function createAdminTemplatesController(dependencies) {
     const result = await models.messageTemplates.findOneAndUpdate(
       {
         _id: req.params.templateId,
+        systemOnly: { $ne: true },
       },
       {
         $set: {
@@ -123,6 +124,7 @@ export function createAdminTemplatesController(dependencies) {
     const result = await models.messageTemplates.updateOne(
       {
         _id: req.params.templateId,
+        systemOnly: { $ne: true },
       },
       {
         $set: {

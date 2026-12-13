@@ -1,9 +1,11 @@
 import { loadEnvironment } from '../src/config/env.js';
 import { connectDatabase } from '../src/config/database.js';
 import { createModels } from '../src/models/index.js';
+import { ensureMessageTemplates } from '../src/services/notifications/workflow.service.js';
 loadEnvironment();
 const { client } = await connectDatabase();
 const models = createModels();
+await ensureMessageTemplates(models);
 const now = new Date();
 const students = [
   {

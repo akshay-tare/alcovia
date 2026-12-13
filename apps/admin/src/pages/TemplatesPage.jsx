@@ -7,6 +7,7 @@ const templateSample = {
   event: 'Parent-Teacher Meeting',
   date: '24 Jan 2025',
   time: '4:00 PM',
+  amount: '12,500',
   link: 'https://alcovia.app/start',
   code: '482913',
   message: 'Please review the update',
