@@ -16,6 +16,8 @@ import {
 export default function SalesPage({
   brandMark,
   completePayment,
+  city,
+  customerName,
   delivery,
   email,
   mobileStep,
@@ -25,6 +27,10 @@ export default function SalesPage({
   result,
   selectedMethod,
   setMobileStep,
+  setCity,
+  setCustomerName,
+  setEmail,
+  setPhone,
   setPaymentStatus,
   setResult,
   setSelectedMethod,
@@ -175,7 +181,18 @@ export default function SalesPage({
             <small>ALCOVIA LAUNCHPAD</small>
             <h1>₹25,000</h1>
             <p>Mentorship program enrollment</p>
-            {contactFields}
+            <ContactFields
+              {...{
+                city,
+                customerName,
+                email,
+                phone,
+                setCity,
+                setCustomerName,
+                setEmail,
+                setPhone,
+              }}
+            />
             {result && <div className="result bad">{result}</div>}
           </div>
           <button className="mobile-bottom-btn" onClick={startPayment}>

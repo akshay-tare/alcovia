@@ -1,4 +1,5 @@
 import { CreditCard, Mail, Smartphone, MessageCircle, ShieldCheck } from 'lucide-react';
+import { channels } from '../constants/channels.js';
 export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {
   return (
     <aside className="mock-nav">
