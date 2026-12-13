@@ -4,7 +4,7 @@ import{House,ChartNoAxesColumnIncreasing,UsersRound,UserRound,BookOpen,CalendarD
 const screens=['Today','Progress','Mentors','Account','Parent info','Student details','Download app','Link expired','Student sign in','OTP verification','Exam selection','Exam question','Interests','Complete','Study log'];
 function Brand(){return <div className="brand"><img src="/alcovia-horizontal.svg" alt="Alcovia" style={{width:172,height:58}}/></div>}
 function App(){
- const [view,setView]=useState('Today'),[parentStep,setParentStep]=useState(0),[otp,setOtp]=useState(''),[saved,setSaved]=useState(false);
+ const [view,setView]=useState(window.location.pathname==='/parent-onboarding'?'Parent info':'Today'),[parentStep,setParentStep]=useState(0),[otp,setOtp]=useState(''),[saved,setSaved]=useState(false);
  const nav=[['Today',House],['Progress',ChartNoAxesColumnIncreasing],['Mentors',UsersRound],['Account',UserRound]];
  const pick=v=>{setView(v);setSaved(false)};
  const next=v=>e=>{e.preventDefault();pick(v)};
@@ -28,6 +28,6 @@ function App(){
   if(view==='Study log')return <>{heading('Add a study log')}<p className="greeting">Capture what you worked on today.</p>{card(<form onSubmit={e=>{e.preventDefault();setSaved(true)}}><label>Subject<select required><option>Choose a subject</option><option>Business</option><option>Coding</option><option>Wellbeing</option></select></label><label>What did you work on?<input required placeholder="e.g. Designed my first logo"/></label><label>Time spent<select><option>30 minutes</option><option>1 hour</option><option>1 hour 30 minutes</option><option>2 hours</option></select></label><button className="primary wide">{saved?'Log added ✓':'Save study log'}</button></form>)}</>;
   return null;
  };
- return <div className="phone-shell"><div className="phone-status">9:41 <span>●●● ▰</span></div>{screens.includes(view)&&view==='Parent info'||view==='Student details'?parent:<div className="client-content"><header><Brand/><div className="avatar">AS</div></header>{view==='Today'&&<div className="switch"><button className="active" onClick={()=>pick('Student sign in')}>Student app</button><button onClick={()=>{setParentStep(0);pick('Parent info')}}>Parent setup</button></div>}{content()}</div>}<nav className="bottom-nav">{nav.map(([n,I])=><button key={n} onClick={()=>pick(n)} className={view===n?'selected':''}><I/><span>{n}</span></button>)}</nav><div className="dev-links"><select value={view} onChange={e=>pick(e.target.value)} aria-label="Preview screen">{screens.map(s=><option key={s}>{s}</option>)}</select><span>SCREEN PREVIEW</span></div></div>
+ return <div className="phone-shell">{screens.includes(view)&&view==='Parent info'||view==='Student details'?parent:<div className="client-content"><header><Brand/><div className="avatar">AS</div></header>{content()}</div>}{!['Parent info','Student details','Download app','Link expired','Student sign in','OTP verification','Exam selection','Exam question','Interests','Complete'].includes(view)&&<nav className="bottom-nav">{nav.map(([n,I])=><button key={n} onClick={()=>pick(n)} className={view===n?'selected':''}><I/><span>{n}</span></button>)}</nav>}</div>
 }
 export default App;
