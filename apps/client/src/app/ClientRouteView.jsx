@@ -6,7 +6,13 @@ import OnboardingPages from '../features/onboarding/pages/OnboardingPages.jsx';
 
 export default function ClientScreens(props) {
   if (props.view === 'Parent info' || props.view === 'Student details') return props.parent;
-  if (props.view === 'Parent home') return <ParentDashboardPage {...props} />;
+  if (
+    props.view === 'Parent home' ||
+    props.view === 'Parent students' ||
+    props.view === 'Parent schedule' ||
+    props.view === 'Parent account'
+  )
+    return <ParentDashboardPage {...props} />;
   if (
     props.view === 'Today' ||
     props.view === 'Progress' ||

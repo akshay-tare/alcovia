@@ -25,11 +25,33 @@ export function createParentController(dependencies) {
         stage: 1,
         grade: 1,
         interests: 1,
+        studentPhone: 1,
         setupCompletedAt: 1,
         appInstalledAt: 1,
         firstLoginAt: 1,
       })
       .exec();
+    const studentIds = students.map((student) => String(student._id));
+    const [studyLogs, sessions] = studentIds.length
+      ? await Promise.all([
+          models.studyLogs
+            .find({ studentId: { $in: studentIds } })
+            .sort({ createdAt: -1 })
+            .limit(100)
+            .exec(),
+          models.mentorSessions
+            .find({
+              studentId: { $in: studentIds },
+              $or: [
+                { status: 'missed' },
+                { status: 'scheduled', startsAt: { $gte: new Date() } },
+              ],
+            })
+            .sort({ startsAt: 1 })
+            .limit(100)
+            .exec(),
+        ])
+      : [[], []];
     res.json({
       parent: {
         name: linkedStudent.parentName,
@@ -37,6 +59,8 @@ export function createParentController(dependencies) {
         phone: linkedStudent.parentPhone,
       },
       students,
+      studyLogs,
+      sessions,
     });
   });
   return {

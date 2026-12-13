@@ -73,6 +73,14 @@ function App() {
     setView('Student sign in');
     navigate('/login/', { replace: true });
   };
+  const signOutParent = () => {
+    sessionStorage.removeItem('alcovia:parent-auth-token');
+    sessionStorage.removeItem('alcovia:app-access-token');
+    setParentDashboard(null);
+    sessionStorage.setItem('alcovia:login-role', 'parent');
+    setLoginRole('parent');
+    navigate('/login/', { replace: true });
+  };
   const nav = [
     ['Today', House],
     ['Progress', ChartNoAxesColumnIncreasing],
@@ -88,6 +96,7 @@ function App() {
     'Link requested',
   ];
   const loginFlow = ['Student sign in', 'OTP verification'];
+  const parentViews = ['Parent home', 'Parent students', 'Parent schedule', 'Parent account'];
   const studentFlow = [
     'Exam selection',
     'Exam question',
@@ -254,11 +263,18 @@ function App() {
       active = false;
     };
   }, [view, appAccessToken]);
-  const privateViews = ['Today', 'Progress', 'Mentors', 'Account', 'Study log', 'Parent home'];
+  const privateViews = [
+    'Today',
+    'Progress',
+    'Mentors',
+    'Account',
+    'Study log',
+    ...parentViews,
+  ];
   const studentOnboardingViews = studentFlow;
   useEffect(() => {
     if (!privateViews.includes(view) && !studentOnboardingViews.includes(view)) return;
-    const parentView = view === 'Parent home',
+    const parentView = parentViews.includes(view),
       sessionKey = parentView ? 'alcovia:parent-auth-token' : 'alcovia:auth-token';
     if (!sessionStorage.getItem(sessionKey)) {
       navigate('/login/', { replace: true });
@@ -626,6 +642,7 @@ function App() {
         saveStudentSetup,
         saveStudyLog,
         signOutStudent,
+        signOutParent,
         saved,
         setOtp,
         setLoginRole: (role) => {
@@ -646,19 +663,23 @@ function App() {
       }}
     />
   );
-  if (view === 'Parent home')
+  if (parentViews.includes(view))
     return (
       <div className="phone-shell parent-web-app">
         <div className="client-content">
-          <header>
+          <header className="parent-app-header">
             <Brand />
-            <div className="avatar">
+            <button
+              className="avatar parent-header-avatar"
+              aria-label="Open parent profile"
+              onClick={() => pick('Parent account')}
+            >
               {(parentDashboard?.parent?.name || 'P')
                 .split(' ')
                 .map((part) => part[0])
                 .join('')
                 .slice(0, 2)}
-            </div>
+            </button>
           </header>
           {screenContent}
         </div>
