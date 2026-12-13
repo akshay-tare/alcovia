@@ -4,13 +4,30 @@ import { TriangleAlert } from 'lucide-react';
 function AdminAttentionPage() {
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
-    [error, setError] = React.useState('');
+    [error, setError] = React.useState(''),
+    [attention, setAttention] = React.useState([]);
   const refresh = React.useCallback(async () => {
     try {
-      const r = await staffFetch('/api/admin/link-requests');
+      const [r, a] = await Promise.all([
+        staffFetch('/api/admin/link-requests'),
+        staffFetch('/api/admin/attention'),
+      ]);
       if (r.ok) setRequests(await r.json());
+      if (a.ok) setAttention(await a.json());
     } catch {}
   }, []);
+  const resolve = async (row) => {
+    if (row.kind === 'contact') {
+      await staffFetch(`/api/admin/contact-issues/${encodeURIComponent(row.issueId)}/resolve`, {
+        method: 'PATCH',
+      });
+    } else if (row.kind === 'student-contact') {
+      await staffFetch(`/api/admin/students/${encodeURIComponent(row.studentId)}/contact-review`, {
+        method: 'PATCH',
+      });
+    } else return;
+    await refresh();
+  };
   React.useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 5000);
@@ -107,54 +124,48 @@ function AdminAttentionPage() {
             <h2>Needs attention</h2>
             <p>Failed sends, stalled onboarding and contact issues.</p>
           </div>
-          <span className="badge attention">8 open</span>
+          <span className="badge attention">{attention.length} open</span>
         </div>
         <div className="attention-list">
-          {[
-            [
-              'Email bounced',
-              'Karan Mehta',
-              'Parent email returned a permanent bounce. Try SMS or update the contact.',
-              '18 min ago',
-              'High',
-            ],
-            [
-              'Parent form overdue',
-              'Diya Singh',
-              'Parent onboarding form has been open for 8 hours.',
-              '2 hours ago',
-              'Medium',
-            ],
-            [
-              'Invalid mobile number',
-              'Rohan Patel',
-              'WhatsApp delivery failed. Phone number needs review.',
-              'Yesterday',
-              'High',
-            ],
-            [
-              'First login overdue',
-              'Vivaan Khanna',
-              'App link delivered, but first login has not been detected.',
-              '1 day ago',
-              'Medium',
-            ],
-          ].map((x) => (
-            <div className="attention-item" key={x[1]}>
+          {attention.map((x) => (
+            <div className="attention-item" key={x._id}>
               <div className="warning-icon">
                 <TriangleAlert size={19} />
               </div>
               <div className="attention-copy">
                 <b>
-                  {x[0]} <span>· {x[1]}</span>
+                  {x.title}{' '}
+                  <span>
+                    ·{' '}
+                    {x.studentName ||
+                      x.parentName ||
+                      x.parentEmail ||
+                      x.parentPhone ||
+                      'Contact issue'}
+                  </span>
                 </b>
-                <p>{x[2]}</p>
-                <small>{x[3]}</small>
+                <p>
+                  {x.detail}
+                  {x.parentEmail ? ` · ${x.parentEmail}` : ''}
+                  {x.parentPhone ? ` · ${x.parentPhone}` : ''}
+                </p>
+                <small>
+                  {x.createdAt
+                    ? new Date(x.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+                    : ''}
+                </small>
               </div>
-              <span className={'badge ' + (x[4] === 'High' ? 'attention' : 'onboard')}>{x[4]}</span>
-              <button className="filter">Review</button>
+              <span className={'badge ' + (x.severity === 'High' ? 'attention' : 'onboard')}>
+                {x.severity}
+              </span>
+              {['contact', 'student-contact'].includes(x.kind) && (
+                <button className="filter" onClick={() => resolve(x)}>
+                  Mark reviewed
+                </button>
+              )}
             </div>
           ))}
+          {!attention.length && <p className="muted">Nothing needs attention right now.</p>}
         </div>
       </section>
     </>

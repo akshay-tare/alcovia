@@ -180,6 +180,8 @@ export function createAdminEngagementController(dependencies) {
       },
       {
         $set: {
+          automationPaused: req.body.paused,
+          automationPausedAt: req.body.paused ? now() : null,
           engagementAutomationPaused: req.body.paused,
           engagementAutomationUpdatedAt: now(),
           updatedAt: now(),
@@ -206,10 +208,22 @@ export function createAdminEngagementController(dependencies) {
         },
         {
           $set: {
-            status: 'skipped',
-            skipReason: 'Student engagement automation paused',
+            status: 'paused',
+            holdReason: 'Student automation paused',
             updatedAt: now(),
           },
+        },
+      );
+    else
+      await models.notifications.updateMany(
+        {
+          studentId: req.params.studentId,
+          status: 'paused',
+          holdReason: 'Student automation paused',
+        },
+        {
+          $set: { status: 'queued', scheduledAt: now(), updatedAt: now() },
+          $unset: { holdReason: '' },
         },
       );
     res.json({

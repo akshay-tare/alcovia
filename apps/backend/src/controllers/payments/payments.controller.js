@@ -1,3 +1,8 @@
+import {
+  recordContactIssue,
+  resolveContactIssue,
+} from '../../services/contacts/contact-issues.service.js';
+
 export function createPaymentController(dependencies) {
   const {
     asyncRoute,
@@ -8,6 +13,7 @@ export function createPaymentController(dependencies) {
     models,
     notifyQueueFailure,
     processQueue,
+    now,
   } = dependencies;
   const postPaymentsMock = asyncRoute(async (req, res) => {
     const {
@@ -25,15 +31,25 @@ export function createPaymentController(dependencies) {
       return res.status(400).json({
         error: 'Unsupported payment status.',
       });
-    if (
-      !parent?.name?.trim() ||
-      !isEmail(parent.email) ||
-      !isIndianPhone(parent.phone) ||
-      !parent?.city?.trim()
-    )
+    const invalidFields = [];
+    if (!parent?.name?.trim()) invalidFields.push('name');
+    if (!isEmail(parent?.email)) invalidFields.push('email');
+    if (!isIndianPhone(parent?.phone)) invalidFields.push('phone');
+    if (!parent?.city?.trim()) invalidFields.push('city');
+    if (invalidFields.length) {
+      await recordContactIssue(models, {
+        source: 'payment',
+        idempotencyKey,
+        parent,
+        invalidFields,
+        reason: 'Payment setup contains invalid or missing parent contact details.',
+        now,
+      });
       return res.status(400).json({
         error: 'Enter a name, valid email, Indian mobile number, and city.',
       });
+    }
+    await resolveContactIssue(models, 'payment', idempotencyKey, now);
     const result = await createPaymentPipeline({
       idempotencyKey,
       status,

@@ -8,6 +8,7 @@ import { createStaffModels } from './auth/staff.model.js';
 import { createQuestionsModels } from './questions/questions.model.js';
 import { createAutomationModels } from './automation/automation.model.js';
 import { createEngagementModels } from './engagement/engagement.model.js';
+import { createContactsModels } from './contacts/contacts.model.js';
 
 export function createModels() {
   return {
@@ -21,5 +22,6 @@ export function createModels() {
     ...createQuestionsModels(),
     ...createAutomationModels(),
     ...createEngagementModels(),
+    ...createContactsModels(),
   };
 }

@@ -26,6 +26,7 @@ import {
   normalizePhone,
   now,
   processQueue,
+  recoverInterruptedNotifications,
   queueNotification,
   sendParentOnboardingLink,
   ensureMessageTemplates,
@@ -45,6 +46,7 @@ const { client } = await connectDatabase();
 const models = createModels();
 await ensureMessageTemplates(models);
 await ensureDatabaseIndexes(models);
+await recoverInterruptedNotifications(models);
 await models.settings.updateOne(
   {
     _id: 'automation',
@@ -93,6 +95,27 @@ await models.students.updateMany(
     },
   ],
 );
+for (const stage of [
+  'Parent onboarding',
+  'Student details',
+  'App install',
+  'Active',
+  'Needs attention',
+]) {
+  const fallback =
+    stage === 'Parent onboarding'
+      ? { $ifNull: ['$onboardingStartedAt', '$createdAt'] }
+      : stage === 'Student details'
+        ? { $ifNull: ['$parentSubmittedAt', '$updatedAt'] }
+        : stage === 'App install'
+          ? { $ifNull: ['$appInstallStartedAt', '$updatedAt'] }
+          : stage === 'Active'
+            ? { $ifNull: ['$firstLoginAt', '$updatedAt'] }
+            : { $ifNull: ['$updatedAt', '$createdAt'] };
+  await models.students.updateMany({ stage, stageEnteredAt: { $exists: false } }, [
+    { $set: { stageEnteredAt: fallback } },
+  ]);
+}
 await models.students.updateMany(
   {
     stage: 'App install',

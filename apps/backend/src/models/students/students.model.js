@@ -22,6 +22,8 @@ export function createStudentsModels() {
         parentPhone: String,
         studentPhone: String,
         stage: String,
+        stageEnteredAt: Date,
+        automationPaused: Boolean,
         source: String,
         cro: String,
         parentCro: String,

@@ -18,10 +18,17 @@ export function createMockModels() {
       'mockMessages',
       {
         accountId: mongoose.Schema.Types.Mixed,
+        notificationId: String,
         createdAt: Date,
         channel: String,
       },
-      [[{ accountId: 1, createdAt: -1 }]],
+      [
+        [{ accountId: 1, createdAt: -1 }],
+        [
+          { notificationId: 1 },
+          { unique: true, partialFilterExpression: { notificationId: { $type: 'string' } } },
+        ],
+      ],
     ),
   };
 }

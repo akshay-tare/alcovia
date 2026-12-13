@@ -541,6 +541,7 @@ export async function beginParentOnboarding(
       _id: studentId,
       name: studentName || 'New student',
       stage: 'Parent onboarding',
+      stageEnteredAt: timestamp,
       parentName: parent.name,
       parentEmail: normalizeEmail(parent.email),
       parentPhone: normalizePhone(parent.phone),
@@ -665,6 +666,7 @@ async function actionAlreadyComplete(models, notification) {
   return false;
 }
 export async function processQueue(models, { onFailed } = {}) {
+  await recoverInterruptedNotifications(models);
   const settings = await getSettings(models);
   const currentTime = automationNow(settings);
   if (await isQuietTime(settings, currentTime)) {
@@ -713,6 +715,40 @@ export async function processQueue(models, { onFailed } = {}) {
       );
       if (!item) break;
       try {
+        const priorMessage = await models.mockMessages.findOne({ notificationId: item._id });
+        if (priorMessage) {
+          await models.notifications.updateOne(
+            { _id: item._id },
+            {
+              $set: {
+                status: 'delivered',
+                deliveredAt: priorMessage.createdAt,
+                mockAccountId: priorMessage.accountId,
+                mockMessageId: priorMessage._id,
+                updatedAt: now(),
+              },
+              $unset: { lockedAt: '' },
+            },
+          );
+          continue;
+        }
+        const student = item.studentId
+          ? await models.students.findOne({ _id: item.studentId })
+          : null;
+        if (student?.automationPaused && item.action !== 'otp') {
+          await models.notifications.updateOne(
+            { _id: item._id },
+            {
+              $set: {
+                status: 'paused',
+                holdReason: 'Student automation paused',
+                updatedAt: now(),
+              },
+              $unset: { lockedAt: '' },
+            },
+          );
+          continue;
+        }
         if (await actionAlreadyComplete(models, item)) {
           await models.notifications.updateOne(
             {
@@ -790,6 +826,7 @@ export async function processQueue(models, { onFailed } = {}) {
         const title = item.subject || item.variables?.title || item.template;
         const message = {
           _id: randomUUID(),
+          notificationId: item._id,
           accountId: account._id,
           channel,
           from: 'Alcovia Launchpad',
@@ -864,6 +901,31 @@ export async function processQueue(models, { onFailed } = {}) {
       }
     }
   }
+}
+
+export async function recoverInterruptedNotifications(
+  models,
+  recoveryTime = now(),
+  staleAfterMs = 120000,
+) {
+  const staleBefore = new Date(recoveryTime.getTime() - staleAfterMs);
+  return models.notifications.updateMany(
+    {
+      status: 'processing',
+      $or: [{ lockedAt: { $lte: staleBefore } }, { lockedAt: { $exists: false } }],
+    },
+    {
+      $set: {
+        status: 'queued',
+        scheduledAt: recoveryTime,
+        updatedAt: recoveryTime,
+        lastRecoveryAt: recoveryTime,
+        lastRecoveryReason: 'Recovered after interrupted delivery',
+      },
+      $inc: { recoveryCount: 1 },
+      $unset: { lockedAt: '' },
+    },
+  );
 }
 export async function enqueueOtp(
   models,

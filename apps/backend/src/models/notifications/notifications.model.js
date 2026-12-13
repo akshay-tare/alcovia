@@ -21,6 +21,7 @@ export function createNotificationsModels() {
           { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
         ],
         [{ status: 1, scheduledAt: 1, channel: 1 }],
+        [{ status: 1, lockedAt: 1 }],
         [{ studentId: 1, createdAt: -1 }],
         [{ studentId: 1, sentAt: -1 }],
       ],

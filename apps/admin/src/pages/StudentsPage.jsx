@@ -33,6 +33,14 @@ export function StudentsPage({ onSelect, isCro = false }) {
   const active = students.filter((s) => s.stage === 'Active').length,
     onboarding = students.length - active;
   const dateValue = (s) => s.lastActivityAt || s.updatedAt || s.createdAt;
+  const stageDuration = (s) => {
+    const start = s.stageEnteredAt || dateValue(s);
+    if (!start) return '—';
+    const minutes = Math.max(0, Math.floor((Date.now() - new Date(start).getTime()) / 60000));
+    if (minutes < 60) return `${minutes}m`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    return `${Math.floor(minutes / 1440)}d ${Math.floor((minutes % 1440) / 60)}h`;
+  };
   return (
     <>
       <div className="detail-metrics">
@@ -87,6 +95,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
                 <th>Stage</th>
                 <th>Assigned CRO</th>
                 <th>Last activity</th>
+                <th>Time in stage</th>
                 <th>Next action</th>
                 <th />
               </tr>
@@ -134,6 +143,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
                         })
                       : '—'}
                   </td>
+                  <td>{stageDuration(student)}</td>
                   <td>
                     {student.stage === 'Parent onboarding'
                       ? 'Complete parent setup'

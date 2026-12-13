@@ -93,11 +93,7 @@ export function createAdminWorkspaceController(dependencies) {
       models.payments.countDocuments({
         status: 'captured',
       }),
-      models.notifications.countDocuments({
-        status: {
-          $in: ['queued', 'failed'],
-        },
-      }),
+      getAttentionRows(models).then((rows) => rows.length),
       getSettings(models),
       models.students
         .aggregate([
@@ -306,21 +302,57 @@ export function createAdminWorkspaceController(dependencies) {
   );
   const getAdminNotifications = asyncRoute(async (req, res) => {
     const studentId = req.query.studentId ? String(req.query.studentId) : null;
+    const items = await models.notifications
+      .find(
+        studentId
+          ? {
+              studentId,
+            }
+          : {},
+      )
+      .sort({
+        createdAt: -1,
+      })
+      .limit(1000)
+      .exec();
+    const fallbackKeys = items
+      .filter((item) => item.fallback && item.dedupeKey)
+      .map((item) => `${item.dedupeKey}:fallback`);
+    const fallbacks = fallbackKeys.length
+      ? await models.notifications
+          .find({ dedupeKey: { $in: fallbackKeys } })
+          .select({ dedupeKey: 1, status: 1, channel: 1, updatedAt: 1 })
+          .exec()
+      : [];
+    const fallbackByKey = new Map(fallbacks.map((item) => [item.dedupeKey, item]));
     res.json(
-      await models.notifications
-        .find(
-          studentId
-            ? {
-                studentId,
-              }
-            : {},
-        )
-        .sort({
-          createdAt: -1,
-        })
-        .limit(1000)
-        .exec(),
+      items.map((item) => ({
+        ...item,
+        fallbackDelivery:
+          item.fallback && item.dedupeKey
+            ? fallbackByKey.get(`${item.dedupeKey}:fallback`) || null
+            : null,
+      })),
     );
+  });
+  const getAdminAttention = asyncRoute(async (_req, res) =>
+    res.json(await getAttentionRows(models)),
+  );
+  const patchContactIssueResolved = asyncRoute(async (req, res) => {
+    const updatedAt = new Date();
+    const result = await models.contactIssues.updateOne(
+      { _id: req.params.issueId, status: 'open' },
+      { $set: { status: 'resolved', resolvedAt: updatedAt, updatedAt } },
+    );
+    res.json({ ok: result.matchedCount > 0 });
+  });
+  const patchStudentContactReviewed = asyncRoute(async (req, res) => {
+    const reviewedAt = new Date();
+    const result = await models.students.updateOne(
+      { _id: req.params.studentId },
+      { $set: { contactReviewAt: reviewedAt } },
+    );
+    res.json({ ok: result.matchedCount > 0 });
   });
   return {
     getMockPayments,
@@ -330,5 +362,107 @@ export function createAdminWorkspaceController(dependencies) {
     getAdminParents,
     getAdminPayments,
     getAdminNotifications,
+    getAdminAttention,
+    patchContactIssueResolved,
+    patchStudentContactReviewed,
   };
+}
+
+async function getAttentionRows(models) {
+  const now = new Date();
+  const [students, failures, contacts] = await Promise.all([
+    models.students
+      .find({ automationPaused: { $ne: true } })
+      .sort({ updatedAt: -1 })
+      .limit(1000)
+      .exec(),
+    models.notifications.find({ status: 'failed' }).sort({ updatedAt: -1 }).limit(300).exec(),
+    models.contactIssues.find({ status: 'open' }).sort({ createdAt: -1 }).limit(300).exec(),
+  ]);
+  const byId = new Map(students.map((student) => [String(student._id), student]));
+  const rows = contacts.map((issue) => ({
+    _id: `contact:${issue._id}`,
+    kind: 'contact',
+    issueId: issue._id,
+    title: `Invalid ${Array.isArray(issue.invalidFields) ? issue.invalidFields.join(', ') : 'contact'}`,
+    parentName: issue.parentName,
+    parentEmail: issue.parentEmail,
+    parentPhone: issue.parentPhone,
+    detail: issue.reason,
+    createdAt: issue.createdAt,
+    severity: 'High',
+    status: issue.status,
+  }));
+  for (const notification of failures) {
+    const student = byId.get(String(notification.studentId));
+    rows.push({
+      _id: `notification:${notification._id}`,
+      kind: 'notification',
+      notificationId: notification._id,
+      title: `${notification.channel || 'Notification'} delivery failed`,
+      studentName: student?.name,
+      parentName: student?.parentName || notification.recipient?.name,
+      parentEmail: student?.parentEmail,
+      parentPhone: student?.parentPhone || notification.recipient?.address,
+      detail: notification.error || 'Delivery failed after retry attempts.',
+      createdAt: notification.updatedAt || notification.createdAt,
+      severity: 'High',
+      status: notification.status,
+      studentId: notification.studentId,
+    });
+  }
+  for (const student of students) {
+    const invalidFields = [];
+    if (!String(student.parentEmail || '').match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/))
+      invalidFields.push('email');
+    if (!/^\+?91[6-9]\d{9}$/.test(String(student.parentPhone || '').replace(/[\s()-]/g, '')))
+      invalidFields.push('mobile');
+    if (
+      invalidFields.length &&
+      !student.contactReviewAt &&
+      ['payment', 'trial'].includes(student.source)
+    ) {
+      rows.push({
+        _id: `student-contact:${student._id}`,
+        kind: 'student-contact',
+        studentId: student._id,
+        studentName: student.name,
+        parentName: student.parentName,
+        parentEmail: student.parentEmail,
+        parentPhone: student.parentPhone,
+        title: `Review parent ${invalidFields.join(' and ')}`,
+        detail: `Saved parent contact needs review: ${invalidFields.join(', ')}.`,
+        createdAt: student.updatedAt || student.createdAt,
+        severity: 'High',
+        status: 'open',
+      });
+    }
+    const stageTime = student.stageEnteredAt || student.updatedAt || student.createdAt;
+    const elapsed = now - new Date(stageTime || now);
+    const threshold =
+      student.stage === 'Parent onboarding'
+        ? 8 * 3600000
+        : student.stage === 'App install'
+          ? 24 * 3600000
+          : 0;
+    if (threshold && elapsed >= threshold)
+      rows.push({
+        _id: `stage:${student._id}`,
+        kind: 'stage',
+        studentId: student._id,
+        studentName: student.name,
+        parentName: student.parentName,
+        parentEmail: student.parentEmail,
+        parentPhone: student.parentPhone,
+        title:
+          student.stage === 'Parent onboarding'
+            ? 'Parent setup overdue'
+            : 'First app login overdue',
+        detail: `${student.stage} has been in progress for ${Math.floor(elapsed / 3600000)} hours.`,
+        createdAt: stageTime,
+        severity: 'Medium',
+        status: 'open',
+      });
+  }
+  return rows.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 }

@@ -26,6 +26,7 @@ export function createReminderScheduler(dependencies) {
           $in: ['payment', 'trial'],
         },
         stage: 'Parent onboarding',
+        automationPaused: { $ne: true },
         parentSubmittedAt: null,
         reminderEscalatedAt: {
           $exists: false,
@@ -76,6 +77,7 @@ export function createReminderScheduler(dependencies) {
                 $in: ['payment', 'trial'],
               },
               stage: 'Parent onboarding',
+              automationPaused: { $ne: true },
               parentSubmittedAt: null,
               reminderCount: count,
               reminderEscalatedAt: {
@@ -201,6 +203,7 @@ export function createReminderScheduler(dependencies) {
             {
               _id: student._id,
               stage: 'Parent onboarding',
+              automationPaused: { $ne: true },
               parentSubmittedAt: null,
               reminderCount: count,
               reminderEscalatedAt: {
@@ -297,6 +300,7 @@ export function createReminderScheduler(dependencies) {
           $in: ['payment', 'trial'],
         },
         stage: 'App install',
+        automationPaused: { $ne: true },
         firstLoginAt: null,
         appReminderEscalatedAt: {
           $exists: false,
@@ -346,6 +350,7 @@ export function createReminderScheduler(dependencies) {
                 $in: ['payment', 'trial'],
               },
               stage: 'App install',
+              automationPaused: { $ne: true },
               firstLoginAt: null,
               appReminderCount: count,
               appReminderEscalatedAt: {
@@ -655,6 +660,7 @@ export function createReminderScheduler(dependencies) {
         engagementAutomationPaused: {
           $ne: true,
         },
+        automationPaused: { $ne: true },
       })
       .sort({
         updatedAt: -1,
@@ -1034,7 +1040,7 @@ export function createReminderScheduler(dependencies) {
       const student = await models.students.findOne({
         _id: item.studentId,
       });
-      if (!student || student.engagementAutomationPaused) continue;
+      if (!student || student.engagementAutomationPaused || student.automationPaused) continue;
       if (new Date(item.startsAt) <= currentTime) {
         const tx = client.startSession();
         let emitted = [];

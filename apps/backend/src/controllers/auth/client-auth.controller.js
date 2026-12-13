@@ -161,6 +161,7 @@ export function createClientAuthController(dependencies) {
       return res.status(404).json({
         error: 'Student account not found.',
       });
+    const loginAt = now();
     await models.students.updateOne(
       {
         _id: student._id,
@@ -168,10 +169,11 @@ export function createClientAuthController(dependencies) {
       {
         $set: {
           studentPhone: student.studentPhone || challenge.phone,
-          firstLoginAt: student.firstLoginAt || now(),
-          appInstalledAt: student.appInstalledAt || now(),
+          firstLoginAt: student.firstLoginAt || loginAt,
+          appInstalledAt: student.appInstalledAt || loginAt,
           stage: 'Active',
-          updatedAt: now(),
+          stageEnteredAt: loginAt,
+          updatedAt: loginAt,
         },
       },
     );

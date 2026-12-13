@@ -2,6 +2,7 @@ import { createAdminOnboardingController } from '../../controllers/admin/admin-o
 export function registerAdminOnboardingRoutes(app, dependencies) {
   const controller = createAdminOnboardingController(dependencies);
   app.post('/api/admin/students/trial', controller.postAdminStudentsTrial);
+  app.patch('/api/admin/students/:studentId/automation', controller.patchAdminStudentAutomation);
   app.get('/api/admin/link-requests', controller.getAdminLinkRequests);
   app.post(
     '/api/admin/link-requests/:requestId/send',

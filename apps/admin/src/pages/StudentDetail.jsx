@@ -4,7 +4,12 @@ import { Mail, Smartphone } from 'lucide-react';
 export function StudentDetail({ student, onBack, isCro = false }) {
   const [notifications, setNotifications] = React.useState([]),
     [busy, setBusy] = React.useState(false),
-    [notice, setNotice] = React.useState('');
+    [notice, setNotice] = React.useState(''),
+    [automationPaused, setAutomationPaused] = React.useState(!!student?.automationPaused);
+  React.useEffect(
+    () => setAutomationPaused(!!student?.automationPaused),
+    [student?._id, student?.automationPaused],
+  );
   const notificationUrl = isCro
     ? '/api/cro/students/' + encodeURIComponent(student?._id || '') + '/notifications'
     : '/api/admin/notifications?studentId=' + encodeURIComponent(student?._id || '');
@@ -28,6 +33,35 @@ export function StudentDetail({ student, onBack, isCro = false }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not resend the onboarding link.');
       setNotice('A fresh onboarding link has been queued for the parent.');
+      const rows = await staffFetch(notificationUrl);
+      if (rows.ok) setNotifications(await rows.json());
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggleAutomation = async () => {
+    setBusy(true);
+    setNotice('');
+    try {
+      const paused = !automationPaused;
+      const response = await staffFetch(
+        `/api/admin/students/${encodeURIComponent(student._id)}/automation`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paused }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not update automation.');
+      setAutomationPaused(paused);
+      setNotice(
+        paused
+          ? 'All automated notifications are paused.'
+          : 'Automated notifications have resumed.',
+      );
       const rows = await staffFetch(notificationUrl);
       if (rows.ok) setNotifications(await rows.json());
     } catch (error) {
@@ -74,6 +108,11 @@ export function StudentDetail({ student, onBack, isCro = false }) {
             {busy ? 'Sending…' : 'Resend parent link'}
           </button>
         )}
+        {!isCro && (
+          <button className="filter" onClick={toggleAutomation} disabled={busy}>
+            {automationPaused ? 'Resume automation' : 'Pause automation'}
+          </button>
+        )}
       </div>
       {notice && <p className="muted">{notice}</p>}
       <div className="workspace-grid">
@@ -98,7 +137,40 @@ export function StudentDetail({ student, onBack, isCro = false }) {
                       })
                     : ''}
                   {item.holdReason ? ' · ' + item.holdReason : ''}
+                  {item.deliveredAt
+                    ? ' · Delivered ' +
+                      new Date(item.deliveredAt).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                      })
+                    : ''}
+                  {item.attempts || item.lastAttemptCount
+                    ? ` · ${item.attempts || item.lastAttemptCount} attempts`
+                    : ''}
                 </small>
+                <div className="muted">
+                  <small>
+                    <b>To:</b> {item.recipient?.address || '—'}
+                    {item.subject ? ` · ${item.subject}` : ''}
+                  </small>
+                  {item.body && <p>{item.body}</p>}
+                  {item.error && (
+                    <p>
+                      <b>Failure:</b> {item.error}
+                    </p>
+                  )}
+                  {item.lastError && (
+                    <p>
+                      <b>Previous failure:</b> {item.lastError}
+                    </p>
+                  )}
+                  {item.fallbackDelivery && (
+                    <p>
+                      <b>Fallback:</b> {item.fallbackDelivery.channel} ·{' '}
+                      {item.fallbackDelivery.status}
+                    </p>
+                  )}
+                  {item.manualRetryCount ? <p>Manual retries: {item.manualRetryCount}</p> : null}
+                </div>
               </div>
             ))
           ) : (

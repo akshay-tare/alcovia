@@ -8,4 +8,7 @@ export function registerAdminWorkspaceRoutes(app, dependencies) {
   app.get('/api/admin/parents', controller.getAdminParents);
   app.get('/api/admin/payments', controller.getAdminPayments);
   app.get('/api/admin/notifications', controller.getAdminNotifications);
+  app.get('/api/admin/attention', controller.getAdminAttention);
+  app.patch('/api/admin/contact-issues/:issueId/resolve', controller.patchContactIssueResolved);
+  app.patch('/api/admin/students/:studentId/contact-review', controller.patchStudentContactReviewed);
 }

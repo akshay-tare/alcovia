@@ -1,0 +1,24 @@
+import { defineCollectionModel } from '../../database/model.factory.js';
+
+export function createContactsModels() {
+  return {
+    contactIssues: defineCollectionModel(
+      'ContactIssue',
+      'contactIssues',
+      {
+        idempotencyKey: String,
+        source: String,
+        parentName: String,
+        parentEmail: String,
+        parentPhone: String,
+        invalidFields: [String],
+        reason: String,
+        status: String,
+        createdAt: Date,
+        updatedAt: Date,
+        resolvedAt: Date,
+      },
+      [[{ idempotencyKey: 1 }, { unique: true }], [{ status: 1, createdAt: -1 }]],
+    ),
+  };
+}

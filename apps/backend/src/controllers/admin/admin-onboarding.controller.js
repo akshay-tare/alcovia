@@ -1,3 +1,8 @@
+import {
+  recordContactIssue,
+  resolveContactIssue,
+} from '../../services/contacts/contact-issues.service.js';
+
 export function createAdminOnboardingController(dependencies) {
   const {
     asyncRoute,
@@ -7,10 +12,10 @@ export function createAdminOnboardingController(dependencies) {
     isIndianPhone,
     models,
     notifyQueueFailure,
-    now,
     processQueue,
     randomUUID,
     sendParentOnboardingLink,
+    now,
   } = dependencies;
   const postAdminStudentsTrial = asyncRoute(async (req, res) => {
     const { parent, studentName = '', cro = 'Unassigned', idempotencyKey } = req.body || {};
@@ -19,10 +24,23 @@ export function createAdminOnboardingController(dependencies) {
         error:
           'A valid idempotencyKey is required so a repeated trial request cannot create a duplicate.',
       });
-    if (!parent?.name?.trim() || !isEmail(parent.email) || !isIndianPhone(parent.phone))
+    const invalidFields = [];
+    if (!parent?.name?.trim()) invalidFields.push('name');
+    if (!isEmail(parent?.email)) invalidFields.push('email');
+    if (!isIndianPhone(parent?.phone)) invalidFields.push('phone');
+    if (invalidFields.length) {
+      await recordContactIssue(models, {
+        source: 'trial',
+        idempotencyKey,
+        parent,
+        invalidFields,
+        reason: 'Trial setup contains invalid or missing parent contact details.',
+        now,
+      });
       return res.status(400).json({
         error: 'Enter the parent name, valid email, and Indian mobile number.',
       });
+    }
     const result = await createPaymentPipeline({
       idempotencyKey: `trial:${idempotencyKey}`,
       status: 'trial',
@@ -33,6 +51,7 @@ export function createAdminOnboardingController(dependencies) {
       source: 'trial',
       clientUrl: clientBaseUrl(req),
     });
+    await resolveContactIssue(models, 'trial', idempotencyKey, now);
     await processQueue(models, {
       onFailed: notifyQueueFailure,
     });
@@ -41,6 +60,47 @@ export function createAdminOnboardingController(dependencies) {
       studentId: result.studentId,
       duplicate: result.duplicate,
     });
+  });
+  const patchAdminStudentAutomation = asyncRoute(async (req, res) => {
+    if (typeof req.body?.paused !== 'boolean')
+      return res.status(400).json({ error: 'Set paused to true or false.' });
+    const studentId = req.params.studentId;
+    const updatedAt = now();
+    const studentResult = await models.students.updateOne(
+      { _id: studentId },
+      {
+        $set: {
+          automationPaused: req.body.paused,
+          automationPausedAt: req.body.paused ? updatedAt : null,
+          updatedAt,
+        },
+      },
+    );
+    if (!studentResult.matchedCount) return res.status(404).json({ error: 'Student not found.' });
+    const automationActions = [
+      'parent-onboarding',
+      'parent-onboarding-reminder',
+      'app-download',
+      'app-install-reminder',
+      'study-log-student',
+      'study-log-parent',
+      'mentor-session-upcoming',
+      'mentor-session-missed',
+    ];
+    await models.notifications.updateMany(
+      {
+        studentId,
+        action: { $in: automationActions },
+        status: req.body.paused ? 'queued' : 'paused',
+      },
+      req.body.paused
+        ? { $set: { status: 'paused', holdReason: 'Student automation paused', updatedAt } }
+        : {
+            $set: { status: 'queued', scheduledAt: updatedAt, updatedAt },
+            $unset: { holdReason: '' },
+          },
+    );
+    res.json({ ok: true, paused: req.body.paused });
   });
   const getAdminLinkRequests = asyncRoute(async (_req, res) =>
     res.json(
@@ -133,6 +193,7 @@ export function createAdminOnboardingController(dependencies) {
   });
   return {
     postAdminStudentsTrial,
+    patchAdminStudentAutomation,
     getAdminLinkRequests,
     postAdminLinkRequestsByrequestIdSend,
     postAdminStudentsBystudentIdResend,
