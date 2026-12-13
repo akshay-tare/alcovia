@@ -81,6 +81,8 @@ services:
         APP_WORKSPACE: "@alcovia/client"
         APP_DIRECTORY: client
     restart: unless-stopped
+    environment:
+      SERVICE_URL_CLIENT_80: /
     depends_on:
       backend:
         condition: service_healthy
@@ -95,6 +97,8 @@ services:
         APP_WORKSPACE: "@alcovia/admin"
         APP_DIRECTORY: admin
     restart: unless-stopped
+    environment:
+      SERVICE_URL_ADMIN_80: /
     depends_on:
       backend:
         condition: service_healthy
@@ -109,6 +113,8 @@ services:
         APP_WORKSPACE: "@alcovia/mocks"
         APP_DIRECTORY: mocks
     restart: unless-stopped
+    environment:
+      SERVICE_URL_MOCKS_80: /
     depends_on:
       backend:
         condition: service_healthy
