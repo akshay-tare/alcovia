@@ -1,8 +1,10 @@
 export function createStudentController(dependencies) {
   const {
     asyncRoute,
+    automationNow,
     currentQuestion,
     defaultQuestionFlow,
+    getSettings,
     istDayKey,
     models,
     now,
@@ -185,13 +187,14 @@ export function createStudentController(dependencies) {
       return res.status(400).json({
         error: 'Enter a subject, activity, and valid time spent.',
       });
+    const eventTime = automationNow(await getSettings(models));
     const log = {
       _id: randomUUID(),
       studentId: req.studentId,
       subject,
       activity,
       minutes,
-      createdAt: now(),
+      createdAt: eventTime,
     };
     await models.studyLogs.insertOne(log);
     await models.students.updateOne(
@@ -201,7 +204,7 @@ export function createStudentController(dependencies) {
       {
         $set: {
           lastActivityAt: log.createdAt,
-          updatedAt: now(),
+          updatedAt: eventTime,
         },
       },
     );
@@ -220,7 +223,7 @@ export function createStudentController(dependencies) {
         },
         $set: {
           completedAt: log.createdAt,
-          updatedAt: now(),
+          updatedAt: eventTime,
         },
       },
       {

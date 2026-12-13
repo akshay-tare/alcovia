@@ -60,36 +60,40 @@ export default function InboxPage({
         </div>
         {inboxes[channel].length ? (
           channel === 'Email' ? (
-            <div className="email-view">
+            <div className="email-view email-list">
               <div className="email-toolbar">
                 <ArrowLeft />
                 <Check size={17} />
                 <MoreVertical />
               </div>
-              <h2>{inboxes.Email[0].subject}</h2>
-              <div className="email-from">
-                <div className="sender-avatar">A</div>
-                <div>
-                  <b>{inboxes.Email[0].from}</b>
-                  <small>to {account}</small>
-                </div>
-                <span>
-                  {new Date(inboxes.Email[0].createdAt).toLocaleTimeString([], {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </div>
-              <div className="email-body">
-                <p>{inboxes.Email[0].body}</p>
-                {inboxes.Email[0].actionUrl && (
-                  <p>
-                    <a href={inboxes.Email[0].actionUrl}>
-                      Continue secure onboarding <ArrowRight size={14} />
-                    </a>
-                  </p>
-                )}
-              </div>
+              {inboxes.Email.map((message) => (
+                <article className="email-message" key={message._id}>
+                  <h2>{message.subject}</h2>
+                  <div className="email-from">
+                    <div className="sender-avatar">A</div>
+                    <div>
+                      <b>{message.from}</b>
+                      <small>to {account}</small>
+                    </div>
+                    <span>
+                      {new Date(message.createdAt).toLocaleTimeString([], {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <div className="email-body">
+                    <p>{message.body}</p>
+                    {message.actionUrl && (
+                      <p>
+                        <a href={message.actionUrl}>
+                          Continue secure onboarding <ArrowRight size={14} />
+                        </a>
+                      </p>
+                    )}
+                  </div>
+                </article>
+              ))}
             </div>
           ) : (
             <div className="chat-view">
@@ -107,21 +111,23 @@ export default function InboxPage({
               </div>
               <div className="chat-wall">
                 <div className="day-pill">TODAY</div>
-                <div className="bubble">
-                  {inboxes[channel][0].body}
-                  {inboxes[channel][0].actionUrl && (
-                    <a className="message-link" href={inboxes[channel][0].actionUrl}>
-                      Open Alcovia link
-                    </a>
-                  )}
-                  <small>
-                    {new Date(inboxes[channel][0].createdAt).toLocaleTimeString([], {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}{' '}
-                    <CheckCheck size={14} />
-                  </small>
-                </div>
+                {[...inboxes[channel]].reverse().map((message) => (
+                  <div className="bubble" key={message._id}>
+                    {message.body}
+                    {message.actionUrl && (
+                      <a className="message-link" href={message.actionUrl}>
+                        Open Alcovia link
+                      </a>
+                    )}
+                    <small>
+                      {new Date(message.createdAt).toLocaleTimeString([], {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}{' '}
+                      <CheckCheck size={14} />
+                    </small>
+                  </div>
+                ))}
               </div>
               <div className="chat-compose">
                 <Smile />

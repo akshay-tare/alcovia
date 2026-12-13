@@ -500,6 +500,15 @@ body {
   margin: auto;
   padding: 23px 35px;
 }
+.email-list {
+  max-height: 580px;
+  overflow-y: auto;
+}
+.email-message + .email-message {
+  border-top: 1px solid #edf0f2;
+  margin-top: 20px;
+  padding-top: 20px;
+}
 .email-toolbar {
   display: flex;
   gap: 20px;

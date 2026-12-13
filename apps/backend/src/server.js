@@ -688,6 +688,7 @@ registerAdminRoutes(app, {
 });
 registerPublicRoutes(app, {
   asyncRoute,
+  automationNow,
   authenticateParent,
   authenticateStudent,
   client,
@@ -696,6 +697,7 @@ registerPublicRoutes(app, {
   currentQuestion,
   defaultQuestionFlow,
   enqueueOtp,
+  getSettings,
   hash,
   isEmail,
   isIndianPhone,

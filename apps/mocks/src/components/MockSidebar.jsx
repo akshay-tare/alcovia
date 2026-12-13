@@ -28,7 +28,7 @@ export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {
             <MessageCircle size={18} />
           )}
           {name}
-          {inboxes[name].length > 0 && <i>1</i>}
+          {inboxes[name].length > 0 && <i>{inboxes[name].length}</i>}
         </button>
       ))}
       <div className="mock-note">
