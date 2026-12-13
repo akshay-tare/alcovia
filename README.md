@@ -16,6 +16,14 @@ The backend has separate commands for required app data and optional demo record
 
 Sample records carry a `seedType: sample` marker. The removal command deletes only those marked records plus the fixed IDs from the original demo seed. It leaves templates, questions, app configuration, and ordinary untagged records intact. Re-run `seed:sample` to restore the demo data after removal.
 
+### Deployed apps
+
+- Client: [alcovia-app.passifle.com](https://alcovia-app.passifle.com/)
+- Admin: [alcovia-admin.passifle.com](https://alcovia-admin.passifle.com/)
+- Mocks: [alcovia-mock.passifle.com](https://alcovia-mock.passifle.com/)
+
+### Local Docker URLs
+
 - Client: http://localhost:5173
 - Admin: http://localhost:5174
 - Mocks: http://localhost:5175
