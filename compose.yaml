@@ -30,9 +30,13 @@ services:
       MONGODB_DB: alcovia_takehome_demo
       PORT: 3000
       CLIENT_URL: http://localhost:5173
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-alcovia-admin-local}
     depends_on:
       mongo:
         condition: service_healthy
+      seed:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -47,7 +51,6 @@ services:
       - "3000:3000"
 
   seed:
-    profiles: [seed]
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
@@ -58,6 +61,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
       MONGODB_DB: alcovia_takehome_demo
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
+    restart: "no"
     command: ["npm", "run", "seed"]
     depends_on:
       mongo:

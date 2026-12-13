@@ -6,6 +6,11 @@ loadEnvironment();
 const { client } = await connectDatabase();
 const models = createModels();
 await ensureMessageTemplates(models);
+if (!/^(true|1|yes)$/i.test(process.env.SEED_SAMPLE_DATA || 'true')) {
+  console.log('Sample data seeding is disabled by SEED_SAMPLE_DATA.');
+  await client.close();
+  process.exit(0);
+}
 const now = new Date();
 const students = [
   {

@@ -17,8 +17,7 @@
     "build:mocks": "npm --workspace @alcovia/mocks run build",
     "build": "npm run build:client && npm run build:admin && npm run build:mocks",
     "format": "prettier --write \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\"",
-    "format:check": "prettier --check \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\"",
-    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1"
+    "format:check": "prettier --check \"apps/**/*.{js,jsx,css,json,html}\" \"*.{json,md}\""
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
