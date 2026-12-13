@@ -25,8 +25,10 @@ import { istDayKey } from '../../../shared/services/api.js';
 
 export default function OnboardingPages(props) {
   const {
+    appAccessLoading,
     busy,
     card,
+    continueOnWeb,
     dashboard,
     error,
     heading,
@@ -127,7 +129,7 @@ export default function OnboardingPages(props) {
         <a className="primary wide" href="/api/app/download" target="_blank" rel="noreferrer">
           Download Android app <ArrowRight />
         </a>
-        <button className="outline wide parent-web-continue" onClick={() => pick('Parent home')}>
+        <button className="outline wide parent-web-continue" onClick={continueOnWeb}>
           Continue on web <ArrowRight />
         </button>
         <section className="first-login">
@@ -161,6 +163,29 @@ export default function OnboardingPages(props) {
           The Alcovia team will review your request and send a new secure onboarding link to your
           payment contact details.
         </p>
+      </main>
+    );
+  if (view === 'App access')
+    return (
+      <main className="onboarding-page outcome-page app-access-page">
+        <header className="onboard-header"><Brand /></header>
+        <div className="state-icon complete"><Smartphone /></div>
+        <h1>Your Alcovia app is ready</h1>
+        <p>
+          This link is for your {loginRole} account. Download the app or continue securely on the
+          web.
+        </p>
+        <a className="primary wide" href="/api/app/download" target="_blank" rel="noreferrer">
+          Download Android app <ArrowRight />
+        </a>
+        <button
+          className="outline wide parent-web-continue"
+          onClick={() => pick('Student sign in')}
+          disabled={appAccessLoading}
+        >
+          {appAccessLoading ? 'Checking your session…' : 'Continue on web'} <ArrowRight />
+        </button>
+        {error && <p className="form-error">{error}</p>}
       </main>
     );
   if (view === 'Student sign in')

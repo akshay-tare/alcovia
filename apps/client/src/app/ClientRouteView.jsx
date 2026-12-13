@@ -19,6 +19,7 @@ export default function ClientScreens(props) {
     props.view === 'Download app' ||
     props.view === 'Link expired' ||
     props.view === 'Link requested' ||
+    props.view === 'App access' ||
     props.view === 'Student sign in' ||
     props.view === 'OTP verification' ||
     props.view === 'Question flow' ||

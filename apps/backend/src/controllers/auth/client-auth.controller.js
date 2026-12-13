@@ -15,14 +15,59 @@ export function createClientAuthController(dependencies) {
     publicStudent,
     randomUUID,
   } = dependencies;
+  const getAuthAccessContext = asyncRoute(async (req, res) => {
+    const accessToken = String(req.params?.token || '');
+    const access = await models.appAccessTokens.findOne({
+      tokenHash: hash(accessToken),
+      expiresAt: { $gt: now() },
+    });
+    if (!access || !['parent', 'student'].includes(access.role))
+      return res.status(410).json({ error: 'This app access link is invalid or expired.' });
+    const student = await models.students.findOne({ _id: access.studentId });
+    const phone = normalizePhone(
+      access.role === 'parent' ? student?.parentPhone : student?.studentPhone,
+    );
+    if (!student || !isIndianPhone(phone) || phone !== access.phone)
+      return res.status(410).json({ error: 'This app access link is no longer valid.' });
+    const rawSession = req.get('authorization')?.replace(/^Bearer\s+/i, '');
+    const session = rawSession
+      ? await models.sessions.findOne({
+          tokenHash: hash(rawSession),
+          role: access.role,
+          ...(access.role === 'student' ? { studentId: access.studentId } : {}),
+          expiresAt: { $gt: now() },
+        })
+      : null;
+    const sessionStudent = session
+      ? await models.students.findOne({ _id: session.studentId })
+      : null;
+    const authenticated =
+      access.role === 'parent'
+        ? normalizePhone(sessionStudent?.parentPhone) === phone
+        : Boolean(session && String(session.studentId) === String(access.studentId));
+    res.json({ role: access.role, phone, authenticated });
+  });
   const postAuthOtpRequest = asyncRoute(async (req, res) => {
     const phone = normalizePhone(req.body?.phone);
     const role = req.body?.role === 'parent' ? 'parent' : 'student';
+    const accessToken = String(req.body?.accessToken || '');
     if (!isIndianPhone(phone))
       return res.status(400).json({
         error: 'Enter a valid Indian mobile number.',
       });
-    const student = await models.students.findOne({
+    const access = accessToken
+      ? await models.appAccessTokens.findOne({
+          tokenHash: hash(accessToken),
+          role,
+          phone,
+          expiresAt: { $gt: now() },
+        })
+      : null;
+    if (accessToken && !access)
+      return res.status(410).json({ error: 'This app access link is invalid or expired.' });
+    const student = await models.students.findOne(
+      {
+        ...(access ? { _id: access.studentId } : {}),
         source: {
           $in: ['payment', 'trial'],
         },
@@ -30,10 +75,9 @@ export function createClientAuthController(dependencies) {
           $in: ['App install', 'Active'],
         },
         [role === 'parent' ? 'parentPhone' : 'studentPhone']: phone,
-      }, {
-        sort: {
-          updatedAt: -1,
-        },
+      },
+      {
+        sort: { updatedAt: -1 },
       },
     );
     if (!student)
@@ -71,6 +115,7 @@ export function createClientAuthController(dependencies) {
       _id: challengeId,
       studentId: student._id,
       role,
+      ...(access ? { accessTokenHash: hash(accessToken) } : {}),
       phone,
       codeHash: hash(code),
       attempts: 0,
@@ -94,7 +139,8 @@ export function createClientAuthController(dependencies) {
   const postAuthOtpVerify = asyncRoute(async (req, res) => {
     const phone = normalizePhone(req.body?.phone),
       code = String(req.body?.code || ''),
-      role = req.body?.role === 'parent' ? 'parent' : 'student';
+      role = req.body?.role === 'parent' ? 'parent' : 'student',
+      accessToken = String(req.body?.accessToken || '');
     if (!isIndianPhone(phone) || !/^\d{6}$/.test(code))
       return res.status(400).json({
         error: 'Enter the valid mobile number and six-digit code.',
@@ -103,6 +149,9 @@ export function createClientAuthController(dependencies) {
       {
         phone,
         role,
+        ...(accessToken
+          ? { accessTokenHash: hash(accessToken) }
+          : { accessTokenHash: { $exists: false } }),
         consumedAt: null,
         expiresAt: {
           $gt: now(),
@@ -221,6 +270,7 @@ export function createClientAuthController(dependencies) {
     });
   });
   return {
+    getAuthAccessContext,
     postAuthOtpRequest,
     postAuthOtpVerify,
   };

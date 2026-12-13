@@ -25,11 +25,28 @@ export function createOnboardingModels() {
         email: String,
         phone: String,
         codeHash: String,
+        accessTokenHash: String,
         expiresAt: Date,
         consumedAt: Date,
         createdAt: Date,
       },
       [[{ expiresAt: 1 }, { expireAfterSeconds: 0 }]],
+    ),
+    appAccessTokens: defineCollectionModel(
+      'AppAccessToken',
+      'appAccessTokens',
+      {
+        tokenHash: String,
+        studentId: String,
+        role: String,
+        phone: String,
+        expiresAt: Date,
+        createdAt: Date,
+      },
+      [
+        [{ tokenHash: 1 }, { unique: true }],
+        [{ expiresAt: 1 }, { expireAfterSeconds: 0 }],
+      ],
     ),
   };
 }

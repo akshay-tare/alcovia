@@ -1,6 +1,7 @@
 export const CLIENT_ROUTES = {
   auth: {
     login: '/login/',
+    appAccess: '/app-access/',
   },
   onboarding: {
     parent: '/parent-onboarding/',
@@ -30,6 +31,7 @@ export const routeByView = {
   'Link requested': CLIENT_ROUTES.onboarding.parent,
   'Student sign in': CLIENT_ROUTES.auth.login,
   'OTP verification': CLIENT_ROUTES.auth.login,
+  'App access': CLIENT_ROUTES.auth.appAccess,
   'Exam selection': CLIENT_ROUTES.onboarding.student,
   'Exam question': CLIENT_ROUTES.onboarding.student,
   Interests: CLIENT_ROUTES.onboarding.student,
@@ -47,6 +49,7 @@ export const viewByRoute = {
   [CLIENT_ROUTES.student.studyLog]: 'Study log',
   [CLIENT_ROUTES.onboarding.parent]: 'Parent info',
   [CLIENT_ROUTES.auth.login]: 'Student sign in',
+  [CLIENT_ROUTES.auth.appAccess]: 'App access',
   [CLIENT_ROUTES.onboarding.student]: 'Question flow',
   [CLIENT_ROUTES.parent.home]: 'Parent home',
 };

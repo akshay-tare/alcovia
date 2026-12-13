@@ -7,5 +7,4 @@ export function registerOnboardingRoutes(app, dependencies) {
   app.post('/api/onboarding/link-request', controller.postOnboardingLinkRequest);
   app.post('/api/onboarding/:token/parent', controller.postOnboardingBytokenParent);
   app.post('/api/onboarding/:token/student', controller.postOnboardingBytokenStudent);
-  app.post('/api/onboarding/:token/parent-session', controller.postOnboardingBytokenParentSession);
 }
