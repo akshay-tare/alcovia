@@ -7,7 +7,9 @@
 import React, { useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { staffFetch } from '../services/staffSession.js';
+import { ToastContext } from './ToastContext.jsx';
 export function NotificationBell({ role }) {
+  const showToast = React.useContext(ToastContext);
   const [open, setOpen] = useState(false),
     [items, setItems] = useState([]),
     [unread, setUnread] = useState(0),
@@ -78,32 +80,26 @@ export function NotificationBell({ role }) {
     };
   }, [role, refresh]);
   const mark = async (id) => {
-    await staffFetch(`${base}/${encodeURIComponent(id)}/read`, {
-      method: 'PATCH',
-    });
-    setItems((rows) =>
-      rows.map((row) =>
-        row._id === id
-          ? {
-              ...row,
-              read: true,
-            }
-          : row,
-      ),
-    );
-    setUnread((count) => Math.max(0, count - 1));
+    try {
+      const response = await staffFetch(`${base}/${encodeURIComponent(id)}/read`, { method: 'PATCH' });
+      if (!response.ok) throw new Error('The notification could not be marked as read.');
+      setItems((rows) => rows.map((row) => row._id === id ? { ...row, read: true } : row));
+      setUnread((count) => Math.max(0, count - 1));
+      showToast('Notification marked as read', 'The notification has been updated.');
+    } catch (error) {
+      showToast('Could not update notification', error.message, 'error');
+    }
   };
   const markAll = async () => {
-    await staffFetch(`${base}/read-all`, {
-      method: 'PATCH',
-    });
-    setItems((rows) =>
-      rows.map((row) => ({
-        ...row,
-        read: true,
-      })),
-    );
-    setUnread(0);
+    try {
+      const response = await staffFetch(`${base}/read-all`, { method: 'PATCH' });
+      if (!response.ok) throw new Error('Notifications could not be marked as read.');
+      setItems((rows) => rows.map((row) => ({ ...row, read: true })));
+      setUnread(0);
+      showToast('Notifications marked as read', 'All notifications are now marked as read.');
+    } catch (error) {
+      showToast('Could not update notifications', error.message, 'error');
+    }
   };
   return (
     <div className="staff-notification-wrap">

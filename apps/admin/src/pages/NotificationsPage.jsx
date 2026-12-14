@@ -9,6 +9,7 @@ import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 import {
   House,
   UsersRound,
@@ -39,6 +40,7 @@ import {
 } from 'lucide-react';
 
 export default function NotificationsPage(props) {
+  const showToast = React.useContext(ToastContext);
   const {
     staff,
     onLogout,
@@ -132,8 +134,10 @@ export default function NotificationsPage(props) {
         `${accepted} failed notification${accepted === 1 ? '' : 's'} queued for retry.`,
       );
       await refreshNotifications();
+      showToast('Retry queued', `${accepted} failed notification${accepted === 1 ? '' : 's'} queued for retry.`);
     } catch (error) {
       setRetryNotice(error.message);
+      showToast('Could not retry notifications', error.message, 'error');
     } finally {
       setRetrying('');
     }

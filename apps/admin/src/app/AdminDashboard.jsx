@@ -12,6 +12,7 @@ import SimulatorPage from '../pages/SimulatorPage.jsx';
 import UserGuidePage from '../pages/UserGuidePage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { NotificationBell, staffFetch } from '../auth.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 import {
   House,
   UsersRound,
@@ -40,6 +41,8 @@ import {
   ClipboardList,
   PanelLeftClose,
   PanelLeftOpen,
+  CircleCheck,
+  CircleAlert,
 } from 'lucide-react';
 import {
   StudentsPage,
@@ -229,6 +232,14 @@ function AdminDashboard({ staff, onLogout }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const trialRequestRef = useRef(null),
     trialSubmittingRef = useRef(false);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const showToast = (title, description, type = 'success') => {
+    window.clearTimeout(toastTimerRef.current);
+    setToast({ title, description, type });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4200);
+  };
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
   useEffect(() => {
     if (!modal) return;
     // The trial form offers only enabled CROs, and ignores a request finishing after it closes.
@@ -375,8 +386,9 @@ function AdminDashboard({ staff, onLogout }) {
       setSimulator(data);
       const latest = await staffFetch('/api/admin/simulator');
       if (latest.ok) setSimulator(await latest.json());
+      showToast('Simulator updated', 'The simulation clock has been updated.');
     } catch (error) {
-      window.alert(error.message);
+      showToast('Could not update simulator', error.message, 'error');
     } finally {
       setSimulatorBusy(false);
     }
@@ -406,9 +418,11 @@ function AdminDashboard({ staff, onLogout }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not save automation settings.');
       setAutomation(data);
-      setSettingsMessage('Settings saved to MongoDB.');
+      setSettingsMessage('');
+      showToast('Settings saved', 'Automation preferences are up to date.');
     } catch (error) {
       setSettingsMessage(error.message);
+      showToast('Could not save settings', error.message, 'error');
     } finally {
       setSettingsSaving(false);
     }
@@ -433,7 +447,11 @@ function AdminDashboard({ staff, onLogout }) {
           SMS: d.services.sms.enabled,
           WhatsApp: d.services.whatsapp.enabled,
         });
-    } catch {}
+      if (!r.ok) throw new Error(d.error || `Could not update ${x}.`);
+      showToast(`${x} ${d.services[channel].enabled ? 'resumed' : 'paused'}`, `The ${x} notification service is ${d.services[channel].enabled ? 'running' : 'paused'}.`);
+    } catch (error) {
+      showToast(`Could not update ${x}`, error.message, 'error');
+    }
   };
   const createTrial = async (e) => {
     e.preventDefault();
@@ -490,8 +508,9 @@ function AdminDashboard({ staff, onLogout }) {
       staffFetch('/api/admin/overview')
         .then((x) => (x.ok ? x.json() : null))
         .then((data) => data && setOverview(data));
+      showToast('Trial created', 'The parent and student records are ready.');
     } catch (error) {
-      window.alert(error.message);
+      showToast('Could not create trial', error.message, 'error');
     } finally {
       trialSubmittingRef.current = false;
       setTrialSubmitting(false);
@@ -516,8 +535,10 @@ function AdminDashboard({ staff, onLogout }) {
       setCroModal(false);
       setCroRevision((revision) => revision + 1);
       setPage('CROs');
+      showToast('CRO added', 'The CRO can sign in with their work email.');
     } catch (error) {
       setCroError(error.message);
+      showToast('Could not add CRO', error.message, 'error');
     } finally {
       setCroSaving(false);
     }
@@ -553,6 +574,7 @@ function AdminDashboard({ staff, onLogout }) {
     setSettingsSaving,
     settingsMessage,
     setSettingsMessage,
+    showToast,
     simulator,
     setSimulator,
     simulatorBusy,
@@ -580,7 +602,22 @@ function AdminDashboard({ staff, onLogout }) {
         ? 'CROs'
         : page;
   return (
+    <ToastContext.Provider value={showToast}>
     <div className={`admin-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <div className="admin-toast-viewport" aria-live="polite" aria-atomic="true">
+        {toast && (
+          <div className={`admin-toast ${toast.type}`} role="status">
+            {toast.type === 'error' ? <CircleAlert size={19} /> : <CircleCheck size={19} />}
+            <div>
+              <b>{toast.title}</b>
+              <span>{toast.description}</span>
+            </div>
+            <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+      </div>
       <aside className="sidebar" aria-label="Admin navigation">
         <Brand />
         <div className="workspace-row">
@@ -927,6 +964,7 @@ function AdminDashboard({ staff, onLogout }) {
         </div>
       )}
     </div>
+    </ToastContext.Provider>
   );
 }
 export default AdminDashboard;

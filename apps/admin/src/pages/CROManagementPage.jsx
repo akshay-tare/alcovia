@@ -9,6 +9,7 @@ import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 import {
   CheckCircle2,
   TriangleAlert,
@@ -19,6 +20,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 export function CROManagementPage({ onSelect, onInvite, revision }) {
+  const showToast = React.useContext(ToastContext);
   // CRO roster and workload counts are refreshed from the staff API, not local sample data.
   const [rows, setRows] = React.useState([]),
     [stats, setStats] = React.useState({ total: 0, active: 0, assigned: 0, escalations: 0 }),
@@ -47,17 +49,25 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
   }, [refresh]);
   const updateCro = async (cro, update) => {
     // Save status and assignment settings through the API before refreshing the visible roster.
-    const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(cro._id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(update),
-    });
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      setError(result.error || 'Unable to update CRO.');
-      return;
+    try {
+      const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(cro._id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(update),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'Unable to update CRO.');
+      }
+      await refresh();
+      const changedStatus = Object.hasOwn(update, 'status');
+      showToast(changedStatus ? 'CRO status updated' : 'Auto-assignment updated', changedStatus
+        ? `${cro.name} is now ${update.status.toLowerCase()}.`
+        : `Auto-assignment is ${update.autoAssignment ? 'on' : 'off'} for ${cro.name}.`);
+    } catch (error) {
+      setError(error.message);
+      showToast('Could not update CRO', error.message, 'error');
     }
-    await refresh();
   };
   return (
     <div className="cro-management">
