@@ -79,7 +79,7 @@ export function StudentDetail({ student, onBack, isCro = false }) {
   };
   const stage = student?.stage || 'Unknown';
   return (
-    <>
+    <div className="student-detail-page">
       <button className="text-link" onClick={onBack}>
         ← Back to students
       </button>
@@ -123,7 +123,7 @@ export function StudentDetail({ student, onBack, isCro = false }) {
       </div>
       {notice && <p className="muted">{notice}</p>}
       <div className="workspace-grid">
-        <section className="card">
+        <section className="card student-detail-card">
           <h2>Onboarding timeline</h2>
           {notifications.length ? (
             notifications.map((item) => (
@@ -184,7 +184,7 @@ export function StudentDetail({ student, onBack, isCro = false }) {
             <p className="muted">No notification history for this student yet.</p>
           )}
         </section>
-        <section className="card">
+        <section className="card student-detail-card">
           <h2>Parent contact</h2>
           <div className="attention-line">
             <Mail />
@@ -200,13 +200,15 @@ export function StudentDetail({ student, onBack, isCro = false }) {
               <small>{student?.relationship || 'Parent / guardian'}</small>
             </div>
           </div>
-          <h2>Student profile</h2>
-          <p className="muted">
-            Grade: {student?.grade || 'Not provided'} · Parent + student CRO:{' '}
-            {student?.cro || 'Unassigned'}
-          </p>
+          <div className="student-profile-summary">
+            <h2>Student profile</h2>
+            <p className="muted">
+              Grade: {student?.grade || 'Not provided'} · Parent + student CRO:{' '}
+              {student?.cro || 'Unassigned'}
+            </p>
+          </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

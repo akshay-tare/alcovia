@@ -211,7 +211,10 @@ export default function NotificationsPage(props) {
               </td>
               <td>
                 <details>
-                  <summary>View</summary>
+                  <summary className="notification-details-toggle">
+                    <span className="notification-details-view">View</span>
+                    <span className="notification-details-hide">Hide</span>
+                  </summary>
                   <div className="muted">
                     <b>To:</b> {n.recipient?.address || '—'}
                     <br />
