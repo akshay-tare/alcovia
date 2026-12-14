@@ -1,312 +1,227 @@
 /**
- * Automation Page — Admin workspace page.
- *
- * This module presents one operational workflow; the backend remains the source of truth for persisted records and role-scoped access.
+ * Automation settings for reminder timing, escalation, and delivery channels.
+ * Values are loaded from and saved to the backend's MongoDB configuration.
  */
 
 import React from 'react';
-import {
-  House,
-  UsersRound,
-  UserRound,
-  ChartNoAxesColumnIncreasing,
-  TriangleAlert,
-  Bell,
-  Settings,
-  HelpCircle,
-  Layers,
-  PlaySquare,
-  Plus,
-  Search,
-  MoreHorizontal,
-  ArrowUpRight,
-  Mail,
-  MessageCircle,
-  Smartphone,
-  Pause,
-  Play,
-  SlidersHorizontal,
-  CalendarClock,
-  RefreshCw,
-  X,
-} from 'lucide-react';
+import { Mail, MessageCircle, Smartphone } from 'lucide-react';
 
-export default function AutomationPage(props) {
-  const {
-    staff,
-    onLogout,
-    page,
-    setPage,
-    services,
-    setServices,
-    modal,
-    setModal,
-    croModal,
-    setCroModal,
-    croSelected,
-    setCroSelected,
-    q,
-    setQ,
-    selected,
-    setSelected,
-    records,
-    setRecords,
-    notifications,
-    setNotifications,
-    parents,
-    setParents,
-    croOverview,
-    setCroOverview,
-    automation,
-    setAutomation,
-    settingsSaving,
-    setSettingsSaving,
-    settingsMessage,
-    setSettingsMessage,
-    simulator,
-    setSimulator,
-    simulatorBusy,
-    setSimulatorBusy,
-    trialSubmitting,
-    setTrialSubmitting,
-    trialRequestRef,
-    trialSubmittingRef,
-    visible,
-    visibleMenu,
-    openTrial,
-    closeTrial,
-    simulatorAction,
-    saveAutomation,
-    toggle,
-    createTrial,
-  } = props;
+const serviceIcons = {
+  Email: Mail,
+  SMS: Smartphone,
+  WhatsApp: MessageCircle,
+};
+
+export default function AutomationPage({
+  services,
+  automation,
+  setAutomation,
+  settingsSaving,
+  settingsMessage,
+  saveAutomation,
+  toggle,
+}) {
+  const update = (key, value) =>
+    setAutomation((current) => ({ ...current, [key]: value }));
+  const updateQuietHours = (key, value) =>
+    setAutomation((current) => ({
+      ...current,
+      quietHours: { ...current.quietHours, [key]: value },
+    }));
+
   return (
-    <div className="card settings-card">
-      <div className="card-head">
+    <div className="card settings-card automation-card">
+      <div className="card-head automation-card-head">
         <div>
           <h2>Automation settings</h2>
-          <p>
-            Configure parent and app setup follow-ups, quiet hours, escalation and service
-            availability.
-          </p>
+          <p>Set reminder schedules, escalation rules, and delivery availability.</p>
         </div>
         <span className={settingsMessage.startsWith('Could') ? 'staff-error' : 'saved'}>
           {settingsSaving ? 'Saving…' : settingsMessage || 'Settings stored in MongoDB'}
         </span>
       </div>
-      <div className="setting-row">
-        <div>
-          <b>Allowed notification window</b>
-          <small>
-            Initial onboarding and app links plus OTPs send immediately. Follow-up reminders wait
-            until this IST window opens.
-          </small>
-        </div>
-        <div className="time-input">
-          <input
-            type="time"
-            value={automation.quietHours?.end || '08:00'}
-            onChange={(e) =>
-              setAutomation((current) => ({
-                ...current,
-                quietHours: {
-                  ...current.quietHours,
-                  end: e.target.value,
-                },
-              }))
-            }
-          />{' '}
-          to{' '}
-          <input
-            type="time"
-            value={automation.quietHours?.start || '20:00'}
-            onChange={(e) =>
-              setAutomation((current) => ({
-                ...current,
-                quietHours: {
-                  ...current.quietHours,
-                  start: e.target.value,
-                },
-              }))
-            }
-          />{' '}
-          <span>IST · Asia/Kolkata</span>
-        </div>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Reminder interval</b>
-          <small>Time between parent onboarding reminders.</small>
-        </div>
-        <select
-          value={automation.reminderIntervalHours || 4}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              reminderIntervalHours: Number(e.target.value),
-            }))
-          }
-        >
-          <option value="2">Every 2 hours</option>
-          <option value="4">Every 4 hours</option>
-          <option value="8">Every 8 hours</option>
-          <option value="24">Every day</option>
-        </select>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Maximum reminders</b>
-          <small>
-            After the final reminder, automated follow-ups stop for that onboarding stage.
-          </small>
-        </div>
-        <select
-          value={automation.maxReminders || 3}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              maxReminders: Number(e.target.value),
-            }))
-          }
-        >
-          <option value="2">2 reminders</option>
-          <option value="3">3 reminders</option>
-          <option value="4">4 reminders</option>
-          <option value="5">5 reminders</option>
-        </select>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Daily study nudge time</b>
-          <small>First reminder to the student when today's log is missing (IST).</small>
-        </div>
-        <input
-          type="time"
-          value={automation.dailyStudyNudgeTime || '18:00'}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              dailyStudyNudgeTime: e.target.value,
-            }))
-          }
-        />
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Parent follow-up delay</b>
-          <small>Wait this long after the student reminder before notifying the parent.</small>
-        </div>
-        <select
-          value={automation.parentStudyFollowUpHours || 4}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              parentStudyFollowUpHours: Number(e.target.value),
-            }))
-          }
-        >
-          <option value="1">After 1 hour</option>
-          <option value="2">After 2 hours</option>
-          <option value="4">After 4 hours</option>
-          <option value="8">After 8 hours</option>
-          <option value="24">After 24 hours</option>
-        </select>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Escalate repeated inactivity</b>
-          <small>Consecutive missed study days before an in-app CRO alert.</small>
-        </div>
-        <select
-          value={automation.inactivityEscalationDays || 3}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              inactivityEscalationDays: Number(e.target.value),
-            }))
-          }
-        >
-          <option value="2">2 days</option>
-          <option value="3">3 days</option>
-          <option value="5">5 days</option>
-          <option value="7">7 days</option>
-          <option value="14">14 days</option>
-        </select>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Mentor session reminder</b>
-          <small>
-            Notify the student, parent and CRO before a scheduled class or mentor session.
-          </small>
-        </div>
-        <select
-          value={automation.sessionReminderHours ?? 24}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              sessionReminderHours: Number(e.target.value),
-            }))
-          }
-        >
-          <option value="0">At session time</option>
-          <option value="1">1 hour before</option>
-          <option value="4">4 hours before</option>
-          <option value="24">24 hours before</option>
-          <option value="48">48 hours before</option>
-        </select>
-      </div>
-      <div className="setting-row">
-        <div>
-          <b>Escalation rule</b>
-          <small>
-            The assigned CRO is notified in the app after the final parent or app setup reminder.
-          </small>
-        </div>
-        <input
-          className="automation-escalation"
-          maxLength={500}
-          value={automation.escalation || ''}
-          onChange={(e) =>
-            setAutomation((current) => ({
-              ...current,
-              escalation: e.target.value,
-            }))
-          }
-        />
-      </div>
-      <h3 className="section-title">Notification services</h3>
-      <p className="muted">
-        Pause a service to hold its queue. Pending messages resume when the service is enabled.
-      </p>
-      {Object.entries(services).map(([n, on]) => (
-        <div className="service-row" key={n}>
-          <div className="channel-icon">
-            {n === 'Email' ? <Mail /> : n === 'SMS' ? <Smartphone /> : <MessageCircle />}
+
+      <div className="automation-grid">
+        <section className="automation-group">
+          <div className="automation-group-heading">
+            <h3>Parent onboarding reminders</h3>
+            <p>First links and OTPs send immediately. Follow-ups respect this IST window.</p>
           </div>
-          <div className="service-copy">
-            <b>{n}</b>
-            <small>
-              {on ? 'Sending enabled · queue active' : 'Paused · messages held in queue'}
-            </small>
+          <div className="automation-window-fields">
+            <label>
+              <span>Quiet hours start</span>
+              <input
+                type="time"
+                value={automation.quietHours?.start || '20:00'}
+                onChange={(event) => updateQuietHours('start', event.target.value)}
+              />
+            </label>
+            <label>
+              <span>Quiet hours end</span>
+              <input
+                type="time"
+                value={automation.quietHours?.end || '08:00'}
+                onChange={(event) => updateQuietHours('end', event.target.value)}
+              />
+            </label>
+            <span className="automation-timezone">IST · Asia/Kolkata</span>
           </div>
-          <span className={'service-status ' + (on ? 'on' : 'off')}>
-            {on ? 'Running' : 'Paused'}
-          </span>
-          <button
-            className={'toggle ' + (on ? 'on' : '')}
-            onClick={() => toggle(n)}
-            aria-label={'Toggle ' + n}
-          >
-            <i />
-          </button>
-        </div>
-      ))}
-      <div className="setting-footer">
+          <div className="automation-inline-fields">
+            <label>
+              <span>Reminder interval</span>
+              <select
+                value={automation.reminderIntervalHours || 4}
+                onChange={(event) => update('reminderIntervalHours', Number(event.target.value))}
+              >
+                <option value="1">Every hour</option>
+                <option value="2">Every 2 hours</option>
+                <option value="4">Every 4 hours</option>
+                <option value="8">Every 8 hours</option>
+                <option value="24">Every day</option>
+              </select>
+            </label>
+            <label>
+              <span>Maximum reminders</span>
+              <select
+                value={automation.maxReminders || 3}
+                onChange={(event) => update('maxReminders', Number(event.target.value))}
+              >
+                <option value="2">2 reminders</option>
+                <option value="3">3 reminders</option>
+                <option value="4">4 reminders</option>
+                <option value="5">5 reminders</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section className="automation-group">
+          <div className="automation-group-heading">
+            <h3>Study activity follow-ups</h3>
+            <p>Choose when to nudge students and follow up with parents.</p>
+          </div>
+          <div className="automation-control-list">
+            <label className="automation-control">
+              <span>
+                <b>Daily study nudge</b>
+                <small>First reminder when today’s study log is missing.</small>
+              </span>
+              <input
+                type="time"
+                value={automation.dailyStudyNudgeTime || '18:00'}
+                onChange={(event) => update('dailyStudyNudgeTime', event.target.value)}
+              />
+            </label>
+            <label className="automation-control">
+              <span>
+                <b>Parent follow-up delay</b>
+                <small>Wait after the student reminder before notifying the parent.</small>
+              </span>
+              <select
+                value={automation.parentStudyFollowUpHours || 4}
+                onChange={(event) => update('parentStudyFollowUpHours', Number(event.target.value))}
+              >
+                <option value="1">After 1 hour</option>
+                <option value="2">After 2 hours</option>
+                <option value="4">After 4 hours</option>
+                <option value="8">After 8 hours</option>
+                <option value="24">After 24 hours</option>
+              </select>
+            </label>
+            <label className="automation-control">
+              <span>
+                <b>Inactivity escalation</b>
+                <small>Missed study days before an in-app CRO alert.</small>
+              </span>
+              <select
+                value={automation.inactivityEscalationDays || 3}
+                onChange={(event) => update('inactivityEscalationDays', Number(event.target.value))}
+              >
+                <option value="2">2 days</option>
+                <option value="3">3 days</option>
+                <option value="5">5 days</option>
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section className="automation-group">
+          <div className="automation-group-heading">
+            <h3>Sessions and escalation</h3>
+            <p>Set session reminders and the instruction sent to the assigned CRO.</p>
+          </div>
+          <div className="automation-control-list">
+            <label className="automation-control">
+              <span>
+                <b>Mentor session reminder</b>
+                <small>Notify the student, parent, and CRO before a scheduled session.</small>
+              </span>
+              <select
+                value={automation.sessionReminderHours ?? 24}
+                onChange={(event) => update('sessionReminderHours', Number(event.target.value))}
+              >
+                <option value="0">At session time</option>
+                <option value="1">1 hour before</option>
+                <option value="4">4 hours before</option>
+                <option value="24">24 hours before</option>
+                <option value="48">48 hours before</option>
+              </select>
+            </label>
+            <label className="automation-escalation-control">
+              <span>
+                <b>Escalation rule</b>
+                <small>Shown to the assigned CRO after the final setup reminder.</small>
+              </span>
+              <input
+                maxLength={500}
+                value={automation.escalation || ''}
+                onChange={(event) => update('escalation', event.target.value)}
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="automation-group automation-services-group">
+          <div className="automation-group-heading">
+            <h3>Notification services</h3>
+            <p>Paused services hold their queues. Pending messages resume when enabled.</p>
+          </div>
+          <div className="automation-services">
+            {Object.entries(services).map(([name, enabled]) => {
+              const Icon = serviceIcons[name] || Mail;
+              return (
+                <div className="automation-service" key={name}>
+                  <div className="channel-icon">
+                    <Icon />
+                  </div>
+                  <div className="service-copy">
+                    <b>{name}</b>
+                    <small>{enabled ? 'Queue active' : 'Messages held in queue'}</small>
+                  </div>
+                  <span className={'service-status ' + (enabled ? 'on' : 'off')}>
+                    {enabled ? 'Running' : 'Paused'}
+                  </span>
+                  <button
+                    className={'toggle ' + (enabled ? 'on' : '')}
+                    onClick={() => toggle(name)}
+                    aria-label={`Toggle ${name}`}
+                    aria-pressed={enabled}
+                  >
+                    <i />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <div className="setting-footer automation-footer">
         <span>
-          Quiet hours: {automation.quietHours?.start || '20:00'}–
-          {automation.quietHours?.end || '08:00'} IST · interval:{' '}
-          {automation.reminderIntervalHours || 4}h · maximum: {automation.maxReminders || 3}
+          Follow-ups: {automation.reminderIntervalHours || 4}h interval ·{' '}
+          {automation.maxReminders || 3} maximum
         </span>
         <button className="save" onClick={saveAutomation} disabled={settingsSaving}>
           {settingsSaving ? 'Saving…' : 'Save changes'}

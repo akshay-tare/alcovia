@@ -2411,16 +2411,43 @@ body {
   transform: translateY(-1px);
   border-color: #a4c0c9;
   background: #fff;
+  box-shadow: 0 5px 16px #17394c12;
+}
+.staff-app-link:focus-visible {
+  outline: 3px solid #5b9ce8;
+  outline-offset: 2px;
 }
 .staff-app-link-icon {
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #e8f1f3;
   color: #07506a;
+  transition:
+    transform 140ms ease,
+    background 140ms ease;
+}
+.staff-app-link:hover .staff-app-link-icon {
+  transform: scale(1.04);
+}
+.staff-app-link--sales .staff-app-link-icon {
+  color: #3158b7;
+  background: #e9efff;
+}
+.staff-app-link--client .staff-app-link-icon {
+  color: #0d7780;
+  background: #e3f5f2;
+}
+.staff-app-link--mocks .staff-app-link-icon {
+  color: #16805d;
+  background: #e7f5ec;
+}
+.staff-app-link--guide .staff-app-link-icon {
+  color: #9b6b12;
+  background: #fff2d6;
 }
 .staff-app-link-copy {
   flex: 1;
@@ -4225,6 +4252,208 @@ body {
 .template-preview-link:hover { color: #174ea6 !important; }
 .email-preview .phone-chat-head {
   border-bottom: 1px solid #e4e7eb;
+}
+
+/* Compact, grouped layout for the Admin automation controls. */
+.automation-card {
+  max-width: none;
+  padding: 20px;
+}
+.automation-card-head {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.automation-card-head p {
+  margin-bottom: 0;
+}
+.automation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.automation-group {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e1e8ed;
+  border-radius: 12px;
+  background: #fbfcfd;
+}
+.automation-group-heading {
+  margin-bottom: 12px;
+}
+.automation-group-heading h3 {
+  margin: 0;
+  color: #133247;
+  font: 700 14px Manrope, sans-serif;
+}
+.automation-group-heading p {
+  margin: 4px 0 0;
+  color: #71808a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.automation-window-fields,
+.automation-inline-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.automation-window-fields {
+  align-items: end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e8edf1;
+}
+.automation-window-fields label,
+.automation-inline-fields label {
+  display: grid;
+  gap: 5px;
+  color: #687782;
+  font-size: 10px;
+  font-weight: 600;
+}
+.automation-window-fields input,
+.automation-inline-fields select,
+.automation-control input,
+.automation-control select,
+.automation-escalation-control input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid #d5dfe5;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #fff;
+  color: #1d3647;
+  font: 12px 'DM Sans', sans-serif;
+}
+.automation-timezone {
+  grid-column: 1 / -1;
+  margin-top: -3px;
+  color: #77858f;
+  font-size: 10px;
+}
+.automation-inline-fields {
+  padding-top: 12px;
+}
+.automation-control-list {
+  display: grid;
+  gap: 10px;
+}
+.automation-control,
+.automation-escalation-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 42%);
+  align-items: center;
+  gap: 12px;
+}
+.automation-control b,
+.automation-escalation-control b {
+  display: block;
+  color: #203b4d;
+  font-size: 11px;
+}
+.automation-control small,
+.automation-escalation-control small {
+  display: block;
+  margin-top: 3px;
+  color: #78858e;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.automation-escalation-control {
+  grid-template-columns: 1fr;
+  gap: 7px;
+  padding-top: 11px;
+  border-top: 1px solid #e8edf1;
+}
+.automation-services-group {
+  grid-column: 1 / -1;
+}
+.automation-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.automation-service {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #e4eaee;
+  border-radius: 10px;
+  background: #fff;
+}
+.automation-service .channel-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+.automation-service .channel-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.automation-service .service-copy {
+  min-width: 0;
+}
+.automation-service .service-copy b {
+  font-size: 11px;
+}
+.automation-service .service-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.automation-service .service-status {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.automation-service .toggle {
+  flex: 0 0 42px;
+}
+.automation-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e8edf1;
+}
+
+@media (max-width: 760px) {
+  .automation-card {
+    padding: 14px;
+  }
+  .automation-card-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .automation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .automation-services-group {
+    grid-column: auto;
+  }
+  .automation-services {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 460px) {
+  .automation-window-fields,
+  .automation-inline-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .automation-timezone {
+    grid-column: auto;
+  }
+  .automation-control {
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 42%);
+  }
+  .automation-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
 }
 .phone-email-subject {
   background: #fff;
