@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   House,
   UsersRound,
@@ -97,6 +98,7 @@ export default function OverviewPage(props) {
         .join(', ')})`
     : '#e6edf1';
   const activity = overview?.activity || [];
+  const overviewPagination = useTablePagination(visible, 10, q);
   const chartMaximum = Math.max(
     1,
     ...activity.flatMap((week) => [Number(week.logins || 0), Number(week.completions || 0)]),
@@ -303,7 +305,7 @@ export default function OverviewPage(props) {
             </tr>
           </thead>
           <tbody>
-            {visible.map((s, i) => (
+            {overviewPagination.rows.map((s, i) => (
               <tr key={s[0]}>
                 <td>
                   <div className="student">
@@ -351,6 +353,7 @@ export default function OverviewPage(props) {
             )}
           </tbody>
         </table>
+        <TablePagination pagination={overviewPagination} itemLabel="students" />
       </section>
     </>
   );

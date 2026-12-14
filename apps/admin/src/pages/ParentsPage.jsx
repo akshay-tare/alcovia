@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { EmptyState } from '../components/EmptyState.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   House,
   UsersRound,
@@ -81,6 +82,12 @@ export default function ParentsPage(props) {
     toggle,
     createTrial,
   } = props;
+  const filteredParents = parents.filter((parent) =>
+    [parent.name, parent.email, parent.phone].some((value) =>
+      String(value || '').toLowerCase().includes(q.toLowerCase()),
+    ),
+  );
+  const pagination = useTablePagination(filteredParents, 10, q);
   return (
     <section className="card recent">
       <div className="card-head">
@@ -112,15 +119,7 @@ export default function ParentsPage(props) {
             </tr>
           </thead>
           <tbody>
-            {parents
-              .filter((p) =>
-                [p.name, p.email, p.phone].some((value) =>
-                  String(value || '')
-                    .toLowerCase()
-                    .includes(q.toLowerCase()),
-                ),
-              )
-              .map((parent) => (
+            {pagination.rows.map((parent) => (
                 <tr key={parent._id}>
                   <td>
                     <b>{parent.name || 'Unnamed parent'}</b>
@@ -154,7 +153,14 @@ export default function ParentsPage(props) {
                     )}
                   </td>
                 </tr>
-              ))}
+            ))}
+            {!filteredParents.length && parents.length > 0 && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  No families match this search.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {!parents.length && (
@@ -163,6 +169,7 @@ export default function ParentsPage(props) {
           </EmptyState>
         )}
       </div>
+      <TablePagination pagination={pagination} itemLabel="families" />
     </section>
   );
 }

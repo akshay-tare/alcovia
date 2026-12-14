@@ -259,7 +259,10 @@ test('admin user guide is searchable and jumps to the selected workflow', async 
   await search.fill('no guide section has this phrase');
   await expect(page.getByText('No matching guide sections')).toBeVisible();
   await search.clear();
-  await page.locator('.guide-quick-links').getByRole('button', { name: 'Templates' }).click();
+  await page
+    .locator('.guide-navigation')
+    .getByRole('button', { name: /Message templates/ })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Message templates', exact: true }),
   ).toBeInViewport();

@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   CheckCircle2,
   TriangleAlert,
@@ -29,6 +30,7 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
       (availability === 'All availability' ||
         (availability === 'Available' ? x.assigned < x.capacity : x.assigned >= x.capacity)),
   );
+  const pagination = useTablePagination(filtered, 10, `${query}|${status}|${availability}`);
   const refresh = React.useCallback(async () => {
     const response = await staffFetch('/api/admin/cros');
     if (!response.ok) throw new Error('Unable to load CRO directory.');
@@ -120,11 +122,17 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((x, index) => (
+              {pagination.rows.map((x, index) => (
                 <tr key={x._id}>
                   <td>
                     <button className="cro-person" onClick={() => onSelect(x)}>
-                      <i className={['rose', 'blue', 'gold', 'lilac', 'mint'][index % 5]}>
+                      <i
+                        className={
+                          ['rose', 'blue', 'gold', 'lilac', 'mint'][
+                            (pagination.page * pagination.pageSize + index) % 5
+                          ]
+                        }
+                      >
                         {x.name
                           .split(' ')
                           .map((part) => part[0])
@@ -180,9 +188,17 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
                   </td>
                 </tr>
               ))}
+              {!filtered.length && (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    No CROs match these filters.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
+        <TablePagination pagination={pagination} itemLabel="CROs" />
       </section>
     </div>
   );

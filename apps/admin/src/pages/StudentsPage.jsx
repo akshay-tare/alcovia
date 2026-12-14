@@ -7,6 +7,7 @@
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
 import { Search, ChevronDown } from 'lucide-react';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 export function StudentsPage({ onSelect, isCro = false }) {
   const [students, setStudents] = React.useState([]),
     [query, setQuery] = React.useState(''),
@@ -38,6 +39,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
   );
   const active = students.filter((s) => s.stage === 'Active').length,
     onboarding = students.length - active;
+  const pagination = useTablePagination(filtered, 10, `${query}|${stage}`);
   const dateValue = (s) => s.lastActivityAt || s.updatedAt || s.createdAt;
   const stageDuration = (s) => {
     const start = s.stageEnteredAt || dateValue(s);
@@ -107,7 +109,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((student, i) => (
+              {pagination.rows.map((student, i) => (
                 <tr key={student._id} onClick={() => onSelect(student)}>
                   <td>
                     <div className="student">
@@ -172,6 +174,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
             </p>
           )}
         </div>
+        <TablePagination pagination={pagination} itemLabel="students" />
       </section>
     </>
   );
