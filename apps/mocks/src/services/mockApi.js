@@ -33,3 +33,17 @@ export async function readMockInbox(channel, address) {
   );
   return response.json();
 }
+export async function markMockInboxRead(channel, address, messageIds = []) {
+  const response = await fetch(
+    '/api/mock/inbox/' +
+      encodeURIComponent(channel) +
+      '/read?address=' +
+      encodeURIComponent(address),
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageIds }),
+    },
+  );
+  return readJson(response);
+}

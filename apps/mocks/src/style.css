@@ -972,3 +972,22 @@ body {
 .gmail-inbox-row.is-read { background: #f4f6f8; color: #5f6368; }
 .gmail-inbox-row.is-read .gmail-row-sender,
 .gmail-inbox-row.is-read .gmail-row-copy strong { color: #5f6368; font-weight: 400; }
+
+/* Fill the receiver workspace to the bottom of the viewport on every channel. */
+.mock-main { min-height: 100vh; display: flex; flex-direction: column; }
+.mock-top { flex: 0 0 60px; }
+.inbox-layout { width: min(1260px, 100%); max-width: none; height: calc(100vh - 60px); min-height: 0; flex: 1; display: flex; flex-direction: column; margin: 0 auto; padding: 16px 24px 10px; }
+.inbox-head { flex: 0 0 auto; }
+.inbox-card.provider-card { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.account-bar { flex: 0 0 auto; }
+.account-bar select { min-width: 0; max-width: min(72%, 760px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-card .empty-inbox { min-height: 0; flex: 1; }
+.gmail-app, .whatsapp-app, .imessage-app { min-height: 0; height: 100%; flex: 1; }
+.gmail-workspace { min-height: 0; display: flex; flex: 1; flex-direction: column; }
+.whatsapp-app, .imessage-app { grid-template-columns: minmax(0, 1fr); }
+.wa-thread, .imessage-thread { min-height: 0; height: 100%; }
+.wa-wall, .imessage-wall { min-height: 0; }
+.inbox-foot { flex: 0 0 auto; }
+@media (max-width: 620px) {
+  .inbox-layout { height: calc(100vh - 60px); padding: 12px 8px 6px; }
+}

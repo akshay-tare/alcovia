@@ -21,11 +21,12 @@ export async function withDatabaseSeed(run) {
 export async function upsertSeedRecords(model, records) {
   let inserted = 0;
   for (const record of records) {
+    const { _id, ...sampleFields } = record;
     const { upsertedCount = 0 } = await model.updateOne(
-      { _id: record._id },
+      { _id },
       {
-        $set: { seedType: 'sample' },
-        $setOnInsert: record,
+        $set: { ...sampleFields, seedType: 'sample' },
+        $setOnInsert: { _id },
       },
       { upsert: true },
     );

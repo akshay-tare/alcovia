@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
-    "test": "node --test test/notifications/workflow.service.test.js test/notifications/templates.controller.test.js test/questions/question-flow.service.test.js test/questions/questions.controller.test.js test/payments/payment-pipeline.service.test.js test/onboarding/client-onboarding.controller.test.js test/onboarding/admin-onboarding.controller.test.js test/auth/client-auth.controller.test.js test/automation/automation.controller.test.js test/engagement/reminder-scheduler.test.js",
+    "test": "node --test test/notifications/workflow.service.test.js test/notifications/templates.controller.test.js test/questions/question-flow.service.test.js test/questions/questions.controller.test.js test/payments/payment-pipeline.service.test.js test/onboarding/client-onboarding.controller.test.js test/onboarding/admin-onboarding.controller.test.js test/auth/client-auth.controller.test.js test/automation/automation.controller.test.js test/engagement/reminder-scheduler.test.js test/mocks/mock.controller.test.js",
     "test:integration": "node --test test/integration/mongo.integration.test.js",
     "seed": "npm run seed:system",
     "seed:system": "node scripts/seed-system.js",

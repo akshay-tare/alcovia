@@ -33,6 +33,7 @@ import {
   createMockPayment,
   listMockPayments,
   listMockAccounts,
+  markMockInboxRead,
   readMockInbox,
 } from '../services/mockApi.js';
 import MockSidebar from '../components/MockSidebar.jsx';
@@ -71,6 +72,18 @@ function App() {
     setChannel(name);
     setTab(name);
   };
+  const markMessagesRead = React.useCallback(
+    async (messageIds) => {
+      if (!account || !messageIds.length) return;
+      try {
+        await markMockInboxRead(channel.toLowerCase(), account, messageIds);
+        setInboxRefresh((value) => value + 1);
+      } catch {
+        // Reading is best-effort in the demo receiver; the next inbox refresh retries state sync.
+      }
+    },
+    [account, channel],
+  );
   const startPayment = () => {
     if (!customerName.trim()) {
       setResult('Enter your name.');
@@ -134,6 +147,23 @@ function App() {
     };
   }, [tab]);
   useEffect(() => {
+    if (tab === 'Sales page') return;
+    let active = true;
+    const refreshAccounts = async () => {
+      const nextAccounts = await Promise.all(
+        channels.map(async (name) => [name, await listMockAccounts(name.toLowerCase())]),
+      ).catch(() => []);
+      if (active && nextAccounts.length)
+        setAccounts((previous) => ({ ...previous, ...Object.fromEntries(nextAccounts) }));
+    };
+    refreshAccounts();
+    const timer = setInterval(refreshAccounts, 2500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [tab]);
+  useEffect(() => {
     if (tab === 'Sales page' || tab === 'Payments') return;
     let active = true;
     const refresh = async () => {
@@ -181,7 +211,7 @@ function App() {
   const nav = (
     <MockSidebar
       {...{
-        inboxes,
+        accounts,
         openChannel,
         setTab,
         tab,
@@ -229,6 +259,7 @@ function App() {
         accounts,
         channel,
         inboxes,
+        markMessagesRead,
         setAccount,
         setInboxRefresh,
         setTab,
