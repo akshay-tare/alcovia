@@ -3984,6 +3984,36 @@ body {
   overflow: auto;
   padding: 0 1px;
 }
+.template-list-channels {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding-left: 5px;
+}
+.template-list-channels .template-list-icon {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  margin-left: -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #f2f6f8;
+  box-shadow: 0 1px 2px #0c31441c;
+}
+.template-list-channels .template-list-icon svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
+}
+.template-list-channels .template-list-icon .whatsapp-brand-mark {
+  width: 16px;
+  height: 16px;
+  stroke-width: 0;
+}
+.template-list-channels .template-list-icon.whatsapp { color: #229d49; }
+.template-list-channels .template-list-icon.sms { color: #c98a00; }
+.template-list-channels .template-list-icon.email { color: #92233f; }
 .template-list-item {
   min-height: 72px;
   width: 100%;
@@ -4003,27 +4033,6 @@ body {
   border-color: #a62947;
   background: linear-gradient(105deg, #fff, #faf4f5);
   box-shadow: 0 0 0 1px #a6294710;
-}
-.template-list-icon {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  display: grid;
-  place-items: center;
-}
-.template-list-icon svg {
-  width: 27px;
-  height: 27px;
-  stroke-width: 2;
-}
-.template-list-icon.whatsapp {
-  color: #229d49;
-}
-.template-list-icon.sms {
-  color: #c98a00;
-}
-.template-list-icon.email {
-  color: #92233f;
 }
 .template-list-copy {
   display: grid;
@@ -4102,13 +4111,21 @@ body {
 .template-channel-tabs button:nth-child(3) svg {
   color: #92233f;
 }
-.template-channel-check {
-  position: absolute;
-  right: 5px;
-  top: 3px;
-  color: #238c56;
-  font-size: 10px;
+.template-channel-config-note,
+.template-preview-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 110px;
+  padding: 16px;
+  color: #617583;
+  background: #f8fafb;
+  border: 1px dashed #cbd9df;
+  border-radius: 10px;
+  font-size: 12px;
+  text-align: center;
 }
+.template-preview-empty { flex: 1 1 auto; }
 .template-field {
   display: grid;
   gap: 7px;
@@ -5061,8 +5078,10 @@ body {
   font-size: 16px;
 }
 .template-phone {
+  width: 320px;
   height: 520px;
-  max-width: 320px;
+  max-width: 100%;
+  flex-shrink: 0;
   padding: 13px 10px 10px;
   border-width: 6px;
   border-radius: 34px;

@@ -75,10 +75,32 @@ function GmailMark() {
   );
 }
 
+// Use the familiar green WhatsApp badge in the template list so the channel
+// can be recognized at a glance among the stacked channel marks.
+function WhatsAppMark() {
+  return (
+    <svg className="whatsapp-brand-mark" viewBox="0 0 24 24" role="img" aria-label="WhatsApp">
+      <circle cx="12" cy="12" r="11" fill="#25D366" />
+      <path
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M18.2 11.8a6.2 6.2 0 0 1-9.15 5.43L6 18l.8-2.96A6.2 6.2 0 1 1 18.2 11.8Z"
+      />
+      <path
+        fill="#fff"
+        d="M9.3 8.45c-.18 0-.47.07-.71.34-.24.26-.92.9-.92 2.2s.94 2.56 1.07 2.73c.13.18 1.85 2.82 4.48 3.95.63.27 1.11.43 1.49.55.63.2 1.2.18 1.65.11.5-.07 1.55-.64 1.77-1.25.22-.62.22-1.15.15-1.26-.07-.11-.24-.18-.51-.31-.26-.14-1.55-.76-1.79-.85-.24-.09-.42-.13-.59.13-.18.27-.68.85-.83 1.03-.16.18-.31.2-.58.07-.27-.14-1.13-.42-2.15-1.33-.8-.71-1.34-1.58-1.5-1.84-.16-.27-.02-.41.12-.54.12-.12.27-.31.4-.47.13-.15.18-.27.27-.45.09-.18.04-.34-.03-.47-.07-.13-.6-1.44-.82-1.98-.22-.52-.43-.48-.59-.48z"
+      />
+    </svg>
+  );
+}
+
 const channelInfo = {
   whatsapp: {
     label: 'WhatsApp',
-    Icon: MessageCircle,
+    Icon: WhatsAppMark,
   },
   sms: {
     label: 'SMS',
@@ -89,6 +111,9 @@ const channelInfo = {
     Icon: Mail,
   },
 };
+const channelOrder = ['whatsapp', 'sms', 'email'];
+const orderedChannels = (channels = []) =>
+  [...channels].sort((a, b) => channelOrder.indexOf(a) - channelOrder.indexOf(b));
 export function TemplatesPage() {
   // Keep the selected template and working draft separate so edits are not mistaken for saved data.
   const [templates, setTemplates] = React.useState([]),
@@ -117,7 +142,8 @@ export function TemplatesPage() {
     if (!current) return;
     const next = structuredClone(current);
     setDraft(next);
-    setChannel(next.channels?.includes(channel) ? channel : next.channels?.[0] || 'whatsapp');
+    const availableChannels = orderedChannels(next.channels || []);
+    setChannel(availableChannels.includes(channel) ? channel : availableChannels[0] || 'whatsapp');
     setDirty(false);
   }, [selected]);
   React.useEffect(() => {
@@ -141,38 +167,14 @@ export function TemplatesPage() {
         },
       },
     });
-  const toggleChannel = (key) => {
-    const has = draft.channels.includes(key);
-    const next = has ? draft.channels.filter((x) => x !== key) : [...draft.channels, key];
-    if (!next.length) return;
-    patchDraft({
-      channels: next,
-      content: {
-        ...draft.content,
-        ...(!has
-          ? {
-              [key]: {
-                subject: '',
-                body: '',
-              },
-            }
-          : {}),
-      },
-    });
-    if (!has) setChannel(key);
-  };
   const createNew = () => {
+    // Channel availability is defined in the template configuration; the editor only edits each message draft.
     const blank = {
       _id: '',
       name: '',
       description: '',
-      channels: ['whatsapp'],
-      content: {
-        whatsapp: {
-          subject: '',
-          body: '',
-        },
-      },
+      channels: [...channelOrder],
+      content: Object.fromEntries(channelOrder.map((key) => [key, { subject: '', body: '' }])),
       active: true,
     };
     setTemplates((rows) => [blank, ...rows]);
@@ -185,6 +187,10 @@ export function TemplatesPage() {
   const save = async (asNew) => {
     if (!draft?.name.trim()) {
       setMessage('Enter a template name.');
+      return;
+    }
+    if (!draft.channels?.length) {
+      setMessage('No channels are configured for this template.');
       return;
     }
     if (!draft.channels.some((key) => draft.content?.[key]?.body?.trim())) {
@@ -258,14 +264,16 @@ export function TemplatesPage() {
                 setMessage('');
               }}
             >
-              <span className={'template-list-icon ' + (item.channels?.[0] || 'whatsapp')}>
-                {item.channels?.[0] === 'email' ? (
-                  <Mail />
-                ) : item.channels?.[0] === 'sms' ? (
-                  <MessageSquare />
-                ) : (
-                  <MessageCircle />
-                )}
+              <span className="template-list-channels" aria-label={`Channels: ${orderedChannels(item.channels || []).map((key) => channelInfo[key]?.label).filter(Boolean).join(', ') || 'none configured'}`}>
+                {orderedChannels(item.channels || []).map((key) => {
+                  const ChannelIcon = channelInfo[key]?.Icon;
+                  if (!ChannelIcon) return null;
+                  return (
+                    <span className={'template-list-icon ' + key} key={key} title={channelInfo[key].label}>
+                      <ChannelIcon />
+                    </span>
+                  );
+                })}
               </span>
               <span className="template-list-copy">
                 <b>{item.name || 'New template'}</b>
@@ -281,26 +289,6 @@ export function TemplatesPage() {
         </div>
       </section>
       <section className="template-composer">
-        <div className="template-channel-tabs">
-          {Object.entries(channelInfo).map(([key, { label, Icon: ChannelIcon }]) => (
-            <button
-              key={key}
-              className={channel === key ? 'active' : ''}
-              onClick={() => {
-                if (!draft.channels.includes(key)) toggleChannel(key);
-                else setChannel(key);
-              }}
-            >
-              <ChannelIcon size={20} />
-              {label}
-              <span
-                className={'template-channel-check ' + (draft?.channels?.includes(key) ? 'on' : '')}
-              >
-                {draft?.channels?.includes(key) ? '✓' : ''}
-              </span>
-            </button>
-          ))}
-        </div>
         <label className="template-field">
           Template Name *
           <input
@@ -325,6 +313,20 @@ export function TemplatesPage() {
             placeholder="What this message is for"
           />
         </label>
+        {draft?.channels?.length ? (
+          <div className="template-channel-tabs" role="tablist" aria-label="Edit channel message" style={{ gridTemplateColumns: `repeat(${draft.channels.length}, minmax(0, 1fr))` }}>
+            {orderedChannels(draft.channels).map((key) => {
+              const { label, Icon: ChannelIcon } = channelInfo[key];
+              return (
+                <button key={key} type="button" role="tab" aria-selected={channel === key} className={channel === key ? 'active' : ''} onClick={() => setChannel(key)}>
+                  <ChannelIcon size={17} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        ) : <div className="template-channel-config-note">No channels are configured for this template. Set available channels in the template configuration.</div>}
+        {draft?.channels?.includes(channel) && <>
         {channel === 'email' && (
           <label className="template-field">
             Email Subject *
@@ -366,6 +368,7 @@ export function TemplatesPage() {
             </button>
           ))}
         </div>
+        </>}
         <div className="template-actions">
           <div className="template-action-status">
             {message && (
@@ -411,6 +414,7 @@ export function TemplatesPage() {
           <h2>Message Preview</h2>
           <span title="Preview uses sample parent and student details">ⓘ</span>
         </div>
+        {draft?.channels?.includes(channel) ? <>
         <div className={'template-phone preview-' + channel}>
           <div className="phone-status">
             <span>9:41</span>
@@ -447,6 +451,10 @@ export function TemplatesPage() {
           <Icon size={15} />
           {channelInfo[channel]?.label} preview · sample recipient
         </div>
+        </> : <div className="template-preview-empty">
+          <strong>No channel preview yet</strong>
+          <span>Enable a channel in the editor to preview its message here.</span>
+        </div>}
       </section>
     </div>
   );
