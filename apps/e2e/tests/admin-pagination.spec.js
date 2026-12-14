@@ -189,9 +189,10 @@ test('all Admin tables paginate and respond to page-size changes', async ({ page
 
   await page.getByRole('button', { name: 'Students', exact: true }).click();
   await exercisePager(page); // Student pipeline
-  await page.locator('.table-tools input').fill('Student 26');
-  await expect(page.locator('.table-pagination').first()).toContainText('Showing 1–1 of 1');
-  await page.locator('.table-tools input').clear();
+  await page.getByPlaceholder('Search students or parent contacts…').fill('Student 26');
+  await expect(page.locator('.table-wrap tbody tr')).toHaveCount(1);
+  await expect(page.locator('.table-pagination')).toHaveCount(0);
+  await page.getByPlaceholder('Search students or parent contacts…').clear();
   await expect(page.locator('.table-pagination').first()).toContainText('Showing 1–25 of 26');
 
   await page.getByRole('button', { name: 'Parents', exact: true }).click();
@@ -204,6 +205,7 @@ test('all Admin tables paginate and respond to page-size changes', async ({ page
   await exercisePager(page); // Assigned students in the CRO profile
 
   await page.getByRole('button', { name: 'Needs attention', exact: false }).click();
+  await page.getByRole('tab', { name: /Parent link requests/ }).click();
   await exercisePager(page); // Parent link requests
 
   await page.getByRole('button', { name: 'Engagement', exact: true }).click();
@@ -227,12 +229,11 @@ test('empty and changing table results keep pagination valid', async ({ page }) 
   await installAdminFixtures(page);
   await signIn(page);
   await page.getByRole('button', { name: 'CROs', exact: true }).click();
-  await page.locator('.cro-tools select').first().selectOption('Inactive');
-  const pager = page.locator('.table-pagination').first();
-  await expect(pager).toContainText('Showing 0–0 of 0 CROs');
+  await page.locator('.table-section-filters select').first().selectOption('Inactive');
+  await expect(page.locator('.table-pagination')).toHaveCount(0);
   await expect(page.getByText('No CROs match these filters.')).toBeVisible();
-  await page.locator('.cro-tools select').first().selectOption('All statuses');
-  await expect(pager).toContainText('Showing 1–10 of 26 CROs');
+  await page.locator('.table-section-filters select').first().selectOption('All statuses');
+  await expect(page.locator('.table-pagination').first()).toContainText('Showing 1–10 of 26 CROs');
 });
 
 test('CRO assigned-family follow-up table paginates within the CRO view', async ({ page }) => {

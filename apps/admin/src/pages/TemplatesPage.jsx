@@ -191,8 +191,11 @@ export function TemplatesPage() {
       setMessage('No channels are configured for this template.');
       return;
     }
-    if (!draft.channels.some((key) => draft.content?.[key]?.body?.trim())) {
-      setMessage('Add message text for a selected channel.');
+    const missingChannel = draft.channels.find((key) => !draft.content?.[key]?.body?.trim());
+    if (missingChannel) {
+      // Each enabled channel has its own copy, so direct the editor to the first incomplete tab.
+      setChannel(missingChannel);
+      setMessage(`Add ${channelInfo[missingChannel]?.label || 'channel'} message text before saving.`);
       return;
     }
     setBusy(true);

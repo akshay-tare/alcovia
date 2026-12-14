@@ -48,9 +48,13 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await page.getByLabel('Template Name *').fill(templateName);
   await page
     .locator('.template-message-input')
-    .fill('Hello {{parentName}}, browser workflow test.');
+    .fill('WhatsApp: Hello {{parentName}}, browser workflow test.');
+  for (const channel of ['SMS', 'Email']) {
+    await page.getByRole('tab', { name: channel, exact: true }).click();
+    await page.locator('.template-message-input').fill(`${channel}: Hello {{parentName}}, browser workflow test.`);
+  }
   await page.getByRole('button', { name: 'Save as New' }).click();
-  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Template created');
   await expect(page.locator('.template-list')).toContainText(templateName);
 
   await page.getByRole('button', { name: 'Automation', exact: true }).click();
@@ -62,10 +66,10 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   );
   await page.getByRole('button', { name: 'Save changes' }).click();
   expect((await settingsSave).ok()).toBeTruthy();
-  await expect(page.getByText('Settings saved to MongoDB.')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Settings saved');
   await reminderSelect.selectOption('4');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Settings saved to MongoDB.')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Settings saved');
   const emailToggle = page.getByRole('button', { name: 'Toggle Email' });
   await emailToggle.click();
   await expect(page.getByText('Messages held in queue')).toBeVisible();
@@ -84,7 +88,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(page.getByText('All changes saved')).toBeVisible();
 
   await page.getByRole('button', { name: 'Simulator', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Workflow simulator' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Simulator', exact: true })).toBeVisible();
   for (const action of ['Set 7:45 PM', 'Advance 4 hours', 'Reset clock']) {
     const actionResponse = page.waitForResponse(
       (response) =>
@@ -95,7 +99,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   }
 
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('button', { name: /Grant trial/ }).click();
+  await page.getByRole('button', { name: 'Onboard Student' }).click();
   const trialForm = page.locator('.modal');
   await trialForm.getByPlaceholder('e.g. Aarav Sharma').fill('UI Trial Student');
   await trialForm.getByPlaceholder('e.g. Meera Sharma').fill('UI Trial Parent');
@@ -108,7 +112,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
       response.url().endsWith('/api/admin/students/trial') &&
       response.request().method() === 'POST',
   );
-  await trialForm.getByRole('button', { name: /Create trial & start onboarding/ }).click();
+  await trialForm.getByRole('button', { name: 'Create trial' }).click();
   expect((await uiTrialResponse).status()).toBe(201);
   const uiTrial = await uiTrialResponse;
   const uiTrialResult = await uiTrial.json();
@@ -140,10 +144,12 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await page.getByRole('button', { name: /Needs attention/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Needs attention' })).toBeVisible();
   await expect(page.getByText(activeStudent.name)).toBeVisible();
+  await page.getByRole('tab', { name: /Parent link requests/ }).click();
   const requestedLinkRow = page.getByRole('row').filter({ hasText: 'UI Trial Parent' });
   await expect(requestedLinkRow).toContainText('pending');
   await requestedLinkRow.getByRole('button', { name: 'Send link' }).click();
   await expect(requestedLinkRow).toContainText('sent');
+  await page.getByRole('tab', { name: /Open issues/ }).click();
   const contactReview = page
     .locator('.attention-item')
     .filter({ hasText: 'Admin UI Contact Review' });
@@ -213,7 +219,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   const croForm = page.locator('.cro-invite-modal');
   await croForm.getByPlaceholder('e.g. Kavita Desai').fill(newCroName);
   await croForm.getByPlaceholder('name@example.com').fill(`admin-${randomUUID()}@example.test`);
-  await croForm.getByPlaceholder('10-digit mobile number').fill('9876543211');
+  await croForm.getByPlaceholder('10-digit number').fill('9876543211');
   await croForm.locator('input[type="number"]').fill('24');
   await croForm.getByRole('button', { name: 'Add CRO', exact: true }).click();
   const newCroRow = page.getByRole('row').filter({ hasText: newCroName });
@@ -247,7 +253,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await editCroForm.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText(/\d+ of 42 students/)).toBeVisible();
   await page.getByRole('button', { name: 'Simulator', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Workflow simulator' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Simulator', exact: true })).toBeVisible();
 
   const idempotencyKey = `restart:${randomUUID()}`;
   const trialPayload = {

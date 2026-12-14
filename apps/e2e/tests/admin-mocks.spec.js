@@ -110,9 +110,10 @@ test('mock receiver inboxes fill the viewport and show persisted unread counts a
       await expect(
         page.getByRole('heading', { name: `${account.channel} inbox`, exact: true }),
       ).toBeVisible();
-      await expect(page.locator('.account-bar select option').first()).toHaveText(
-        `${account.name} · ${account.address}`,
-      );
+      // "All accounts" is the intentional default; still ensure the named account is selectable.
+      await expect(
+        page.locator('.account-bar select option').filter({ hasText: `${account.name} · ${account.address}` }),
+      ).toHaveCount(1);
 
       const viewportHeight = await page.evaluate(() => document.documentElement.clientHeight);
       const foot = await page.locator('.inbox-foot').boundingBox();
