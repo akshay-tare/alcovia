@@ -88,6 +88,8 @@ Student nudges, parent follow-up, inactivity escalation, and upcoming/missed ses
 
 Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, the parent directory, link-request sending, contact review, notification retry, and engagement scheduling/completion. Persistent CRO create/edit/status/auto-assignment/student-reassignment workflows are covered. CRO profile tabs use real escalation and notification activity data; API checks verify idempotency and state after backend restart.
 
+All 14 Admin tables have browser coverage for initial row counts, next/previous navigation, page-size changes, filter resets, and empty results. Pagination is applied to the rows returned by the current list APIs; server-side pagination is not part of this UI change.
+
 **Remaining coverage:** No remaining browser coverage gap for the current Admin workflows.
 
 ### Delivery, restart, timezone, and security

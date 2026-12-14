@@ -8,11 +8,13 @@ import { staffFetch } from '../auth.jsx';
 import React from 'react';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 function AdminAttentionPage() {
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
     [error, setError] = React.useState(''),
     [attention, setAttention] = React.useState([]);
+  const requestPagination = useTablePagination(requests);
   const refresh = React.useCallback(async () => {
     try {
       const [r, a] = await Promise.all([
@@ -76,8 +78,9 @@ function AdminAttentionPage() {
         </div>
         {error && <p className="form-error">{error}</p>}
         {requests.length ? (
-          <div className="table-wrap">
-            <table>
+          <>
+            <div className="table-wrap">
+              <table>
               <thead>
                 <tr>
                   <th>Parent</th>
@@ -89,7 +92,7 @@ function AdminAttentionPage() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((x) => (
+                {requestPagination.rows.map((x) => (
                   <tr key={x._id}>
                     <td>
                       <b>{x.parentName}</b>
@@ -122,8 +125,10 @@ function AdminAttentionPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+            <TablePagination pagination={requestPagination} itemLabel="requests" />
+          </>
         ) : (
           <EmptyState title="No link requests right now">
             Expired onboarding links will appear here when a parent requests a new one.
@@ -190,6 +195,7 @@ function AdminAttentionPage() {
 }
 function CroAttentionPage() {
   const [rows, setRows] = React.useState([]);
+  const pagination = useTablePagination(rows);
   React.useEffect(() => {
     let alive = true;
     const refresh = () =>
@@ -227,7 +233,7 @@ function CroAttentionPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((student, i) => (
+            {pagination.rows.map((student, i) => (
               <tr key={student._id}>
                 <td>
                   <div className="student">
@@ -259,6 +265,7 @@ function CroAttentionPage() {
         </table>
         {!rows.length && <p className="muted">No assigned families need attention right now.</p>}
       </div>
+      <TablePagination pagination={pagination} itemLabel="follow-ups" />
     </section>
   );
 }

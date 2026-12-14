@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   House,
   UsersRound,
@@ -80,6 +81,10 @@ export default function SimulatorPage(props) {
     toggle,
     createTrial,
   } = props;
+  const pendingParentPagination = useTablePagination(simulator?.pendingParents || []);
+  const pendingInstallPagination = useTablePagination(simulator?.pendingInstalls || []);
+  const parentOutboxPagination = useTablePagination(simulator?.recentReminders || []);
+  const installOutboxPagination = useTablePagination(simulator?.recentInstallReminders || []);
   return (
     <div className="card settings-card">
       <div className="card-head">
@@ -155,7 +160,7 @@ export default function SimulatorPage(props) {
               </tr>
             </thead>
             <tbody>
-              {(simulator?.pendingParents || []).map((student) => (
+              {pendingParentPagination.rows.map((student) => (
                 <tr key={student._id}>
                   <td>{student.name || 'Student'}</td>
                   <td>{student.parentName || 'Parent'}</td>
@@ -177,6 +182,7 @@ export default function SimulatorPage(props) {
             <p className="muted">No parent onboarding is currently waiting for a response.</p>
           )}
         </div>
+        <TablePagination pagination={pendingParentPagination} itemLabel="families" />
       </section>
       <section className="card recent">
         <div className="card-head">
@@ -198,7 +204,7 @@ export default function SimulatorPage(props) {
               </tr>
             </thead>
             <tbody>
-              {(simulator?.pendingInstalls || []).map((student) => (
+              {pendingInstallPagination.rows.map((student) => (
                 <tr key={student._id}>
                   <td>{student.name || 'Student'}</td>
                   <td>{student.parentName || 'Parent'}</td>
@@ -221,6 +227,7 @@ export default function SimulatorPage(props) {
             <p className="muted">No students are waiting for their first login.</p>
           )}
         </div>
+        <TablePagination pagination={pendingInstallPagination} itemLabel="students" />
       </section>
       <section className="card recent">
         <div className="card-head">
@@ -242,7 +249,7 @@ export default function SimulatorPage(props) {
               </tr>
             </thead>
             <tbody>
-              {(simulator?.recentReminders || []).map((item) => (
+              {parentOutboxPagination.rows.map((item) => (
                 <tr key={item._id}>
                   <td>{item.recipient?.name || 'Parent'}</td>
                   <td>{item.channel}</td>
@@ -267,6 +274,7 @@ export default function SimulatorPage(props) {
             <p className="muted">No reminders have been scheduled yet.</p>
           )}
         </div>
+        <TablePagination pagination={parentOutboxPagination} itemLabel="reminders" />
       </section>
       <section className="card recent">
         <div className="card-head">
@@ -288,7 +296,7 @@ export default function SimulatorPage(props) {
               </tr>
             </thead>
             <tbody>
-              {(simulator?.recentInstallReminders || []).map((item) => (
+              {installOutboxPagination.rows.map((item) => (
                 <tr key={item._id}>
                   <td>{item.recipient?.name || 'Family'}</td>
                   <td>{item.channel}</td>
@@ -313,6 +321,7 @@ export default function SimulatorPage(props) {
             <p className="muted">No app setup reminders have been scheduled yet.</p>
           )}
         </div>
+        <TablePagination pagination={installOutboxPagination} itemLabel="reminders" />
       </section>
     </div>
   );

@@ -871,8 +871,8 @@ export async function processQueue(models, { onFailed } = {}) {
           );
           break;
         }
-        const deliveryTime = automationNow(currentSettings);
-        if (respectsQuietHours(item) && (await isQuietTime(currentSettings, deliveryTime))) {
+        const automationTime = automationNow(currentSettings);
+        if (respectsQuietHours(item) && (await isQuietTime(currentSettings, automationTime))) {
           await models.notifications.updateOne(
             {
               _id: item._id,
@@ -880,7 +880,7 @@ export async function processQueue(models, { onFailed } = {}) {
             {
               $set: {
                 status: 'queued',
-                scheduledAt: await nextAllowedTime(currentSettings, deliveryTime),
+                scheduledAt: await nextAllowedTime(currentSettings, automationTime),
                 holdReason: 'Outside allowed notification window',
                 updatedAt: now(),
               },
@@ -925,7 +925,9 @@ export async function processQueue(models, { onFailed } = {}) {
           actionUrl: item.actionUrl || '',
           studentId: item.studentId,
           status: 'delivered',
-          createdAt: deliveryTime,
+          // The simulator clock controls automation decisions only. Inbox
+          // timestamps must reflect when this process actually delivered it.
+          createdAt: now(),
           readAt: null,
         };
         await models.mockMessages.insertOne(message);

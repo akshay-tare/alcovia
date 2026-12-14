@@ -248,26 +248,6 @@ function App() {
           <span className="mode">SANDBOX</span>
         </header>
         {tab === 'Payments' ? paymentsView : inboxView}
-        {tab !== 'Payments' && (
-          <div className="channel-shortcuts">
-            {channels.map((name) => (
-              <button
-                key={name}
-                onClick={() => openChannel(name)}
-                className={tab === name ? 'on' : ''}
-              >
-                {name === 'Email' ? (
-                  <Mail size={15} />
-                ) : name === 'SMS' ? (
-                  <Smartphone size={15} />
-                ) : (
-                  <MessageCircle size={15} />
-                )}
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
       </main>
     </div>
   );

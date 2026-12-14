@@ -5,6 +5,7 @@
  */
 
 import { staffFetch } from '../auth.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import React from 'react';
 import { CalendarClock, Plus } from 'lucide-react';
 function AdminEngagementPage() {
@@ -18,6 +19,8 @@ function AdminEngagementPage() {
     }),
     [busy, setBusy] = React.useState(false),
     [note, setNote] = React.useState('');
+  const atRiskPagination = useTablePagination(data?.atRisk || []);
+  const logPagination = useTablePagination(data?.recentLogs || []);
   const refresh = React.useCallback(async () => {
     try {
       const [engagement, rosterResponse] = await Promise.all([
@@ -166,7 +169,7 @@ function AdminEngagementPage() {
               </tr>
             </thead>
             <tbody>
-              {data.atRisk.map((student, index) => (
+              {atRiskPagination.rows.map((student, index) => (
                 <tr key={student._id}>
                   <td>
                     <div className="student">
@@ -228,6 +231,7 @@ function AdminEngagementPage() {
             <p className="muted">No active students are currently at risk.</p>
           )}
         </div>
+        <TablePagination pagination={atRiskPagination} itemLabel="students" />
       </section>
       <div className="workspace-grid stage6-lower">
         <section className="card">
@@ -381,7 +385,7 @@ function AdminEngagementPage() {
               </tr>
             </thead>
             <tbody>
-              {data.recentLogs.map((log) => (
+              {logPagination.rows.map((log) => (
                 <tr key={log._id}>
                   <td>
                     {students.find((student) => student._id === log.studentId)?.name ||
@@ -403,6 +407,7 @@ function AdminEngagementPage() {
             <p className="muted">New study logs appear here as students submit them.</p>
           )}
         </div>
+        <TablePagination pagination={logPagination} itemLabel="study logs" />
       </section>
     </div>
   );

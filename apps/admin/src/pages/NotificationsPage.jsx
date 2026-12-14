@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   House,
   UsersRound,
@@ -83,6 +84,7 @@ export default function NotificationsPage(props) {
   } = props;
   const [retrying, setRetrying] = React.useState('');
   const [retryNotice, setRetryNotice] = React.useState('');
+  const pagination = useTablePagination(notifications);
   const refreshNotifications = async () => {
     const response = await staffFetch('/api/admin/notifications');
     if (response.ok) setNotifications(await response.json());
@@ -135,7 +137,7 @@ export default function NotificationsPage(props) {
           </tr>
         </thead>
         <tbody>
-          {notifications.map((n) => (
+          {pagination.rows.map((n) => (
             <tr key={n._id}>
               <td>{n.recipient?.name || n.studentId || '—'}</td>
               <td>{n.channel}</td>
@@ -220,8 +222,16 @@ export default function NotificationsPage(props) {
               </td>
             </tr>
           ))}
+          {!notifications.length && (
+            <tr>
+              <td colSpan={8} className="muted">
+                No notifications have been recorded yet.
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
+      <TablePagination pagination={pagination} itemLabel="notifications" />
     </div>
   );
 }

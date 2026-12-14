@@ -6,15 +6,15 @@
 
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
   TriangleAlert,
   Search,
   ChevronDown,
+  ChevronLeft,
   Activity,
   RefreshCw,
   Pencil,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   const [tab, setTab] = React.useState('Assigned students');
@@ -28,7 +28,6 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   const [error, setError] = React.useState('');
   const [studentQuery, setStudentQuery] = React.useState('');
   const [stageFilter, setStageFilter] = React.useState('All stages');
-  const [studentPage, setStudentPage] = React.useState(0);
   const name = profile?.name || '';
   const allStudents = profile?.students || [];
   const stages = [...new Set(allStudents.map((student) => student.stage).filter(Boolean))].sort();
@@ -39,8 +38,8 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
         .includes(studentQuery.toLowerCase()) &&
       (stageFilter === 'All stages' || student.stage === stageFilter),
   );
-  const pageCount = Math.max(1, Math.ceil(filteredStudents.length / 5));
-  const visibleStudents = filteredStudents.slice(studentPage * 5, studentPage * 5 + 5);
+  const pagination = useTablePagination(filteredStudents, 10, `${studentQuery}|${stageFilter}`);
+  const visibleStudents = pagination.rows;
   const refresh = React.useCallback(async () => {
     if (!initialCro?._id) return;
     const [profileResponse, directoryResponse] = await Promise.all([
@@ -221,20 +220,14 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
                 <input
                   placeholder="Search students..."
                   value={studentQuery}
-                  onChange={(event) => {
-                    setStudentQuery(event.target.value);
-                    setStudentPage(0);
-                  }}
+                  onChange={(event) => setStudentQuery(event.target.value)}
                 />
               </label>
               <span>Stage</span>
               <label className="cro-select">
                 <select
                   value={stageFilter}
-                  onChange={(event) => {
-                    setStageFilter(event.target.value);
-                    setStudentPage(0);
-                  }}
+                  onChange={(event) => setStageFilter(event.target.value)}
                 >
                   <option>All stages</option>
                   {stages.map((stage) => (
@@ -332,36 +325,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
                 </tbody>
               </table>
             </div>
-            <div className="cro-pagination">
-              <span>
-                Showing {filteredStudents.length ? studentPage * 5 + 1 : 0}–
-                {Math.min((studentPage + 1) * 5, filteredStudents.length)} of{' '}
-                {filteredStudents.length} students
-              </span>
-              <div>
-                <button
-                  disabled={studentPage === 0}
-                  onClick={() => setStudentPage((page) => Math.max(0, page - 1))}
-                >
-                  <ChevronLeft /> Previous
-                </button>
-                {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
-                  <button
-                    className={n === studentPage + 1 ? 'active' : ''}
-                    key={n}
-                    onClick={() => setStudentPage(n - 1)}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <button
-                  disabled={studentPage >= pageCount - 1}
-                  onClick={() => setStudentPage((page) => Math.min(pageCount - 1, page + 1))}
-                >
-                  Next <ChevronRight />
-                </button>
-              </div>
-            </div>
+            <TablePagination pagination={pagination} itemLabel="students" />
           </>
         ) : tab === 'Escalations' ? (
           <div className="cro-tab-content">

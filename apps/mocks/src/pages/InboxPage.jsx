@@ -1,176 +1,183 @@
 /**
- * Inbox Page — Mocks workspace page.
- *
- * This screen lets operators inspect or trigger simulated provider activity while all delivered messages and payment records come from the backend.
+ * Provider-style inbox previews for the local notification receivers.
+ * Message content and account choices still come from the backend; only the
+ * presentation changes to resemble the app that would normally receive it.
  */
-
 import {
-  Mail,
-  Smartphone,
-  MessageCircle,
-  ChevronDown,
-  Plus,
-  ArrowLeft,
-  Check,
-  MoreVertical,
-  ArrowRight,
-  CheckCheck,
-  Smile,
-  Paperclip,
-  Send,
-  CheckCircle2,
+  Archive, ArrowLeft, ArrowRight, CheckCheck, ChevronDown, CircleHelp,
+  Mail, MessageCircle, MoreVertical, Paperclip, Plus, Search, Settings,
+  Smartphone, Smile, Star, Trash2, Video,
 } from 'lucide-react';
-export default function InboxPage({
-  account,
-  accounts,
-  channel,
-  inboxes,
-  setAccount,
-  setInboxRefresh,
-  setTab,
-}) {
+import { useState } from 'react';
+
+const formatterOptions = {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+};
+
+const formatDateTime = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString('en-IN', formatterOptions);
+};
+
+const formatDateHeading = (value) => {
+  if (!value) return 'No messages yet';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const messageDay = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return today === messageDay
+    ? 'TODAY'
+    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+};
+
+function AccountBar({ account, accounts, channel, setAccount, setTab }) {
   return (
-    <div className="inbox-layout">
-      <div className="inbox-head">
-        <div className={'channel-logo ' + channel.toLowerCase()}>
-          {channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}
+    <div className="account-bar">
+      <div className="account-label">RECEIVER ACCOUNT</div>
+      {accounts[channel].length ? (
+        <select value={account} onChange={(event) => setAccount(event.target.value)}>
+          {accounts[channel].map((item) => <option key={item._id} value={item.address}>{item.address}</option>)}
+        </select>
+      ) : (
+        <div className="empty-account">No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'} accounts yet <ChevronDown size={15} /></div>
+      )}
+      <button title="Open sales page to create a receiver account" onClick={() => setTab('Sales page')}><Plus size={16} /> Add account</button>
+    </div>
+  );
+}
+
+function MessageLink({ message }) {
+  if (!message.actionUrl) return null;
+  return <a className="provider-link" href={message.actionUrl} target="_blank" rel="noreferrer">Continue securely <ArrowRight size={14} /></a>;
+}
+
+function GmailLogo() {
+  return (
+    <svg className="gmail-mark-icon" viewBox="0 0 24 18" role="img" aria-label="Gmail">
+      <rect x="2.5" y="2.5" width="19" height="13" rx="1.8" fill="#fff" stroke="#dadce0" />
+      <path d="M3.2 4 12 10.2 20.8 4" fill="none" stroke="#EA4335" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M3.2 4v10.2" fill="none" stroke="#4285F4" strokeWidth="2.5" />
+      <path d="M20.8 4v10.2" fill="none" stroke="#34A853" strokeWidth="2.5" />
+      <path d="M3.2 14.2h3" fill="none" stroke="#FBBC04" strokeWidth="2.5" />
+      <path d="M17.8 14.2h3" fill="none" stroke="#EA4335" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+function LinkedMessageText({ text }) {
+  const parts = String(text || '').split(/(https?:\/\/[^\s<>()]+)/gi);
+  return parts.map((part, index) => /^https?:\/\//i.test(part)
+    ? <a className="message-url" href={part} key={`${index}-${part}`} target="_blank" rel="noreferrer">{part}</a>
+    : part);
+}
+
+function GmailView({ messages, account }) {
+  const [selectedId, setSelectedId] = useState('');
+  const readStorageKey = `alcovia:mocks:gmail:read:${encodeURIComponent(account || 'unknown')}`;
+  const [readIds, setReadIds] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(readStorageKey) || '[]'));
+    } catch {
+      return new Set();
+    }
+  });
+  const ordered = [...messages].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const selected = ordered.find((message) => message._id === selectedId);
+  const markRead = (messageId) => {
+    setReadIds((current) => {
+      const next = new Set(current);
+      next.add(messageId);
+      localStorage.setItem(readStorageKey, JSON.stringify([...next]));
+      return next;
+    });
+  };
+  return (
+    <section className="gmail-app" aria-label="Gmail inbox preview">
+      <header className="gmail-topbar">
+        <div className="gmail-wordmark"><GmailLogo /><span>Gmail</span></div>
+        <div className="gmail-search"><Search size={19} /><span>Search mail</span><ChevronDown size={16} /></div>
+        <div className="gmail-tools"><CircleHelp /><Settings /><span className="gmail-user">{account?.[0]?.toUpperCase() || 'A'}</span></div>
+      </header>
+      <div className="gmail-workspace">
+        <div className="gmail-toolbar">
+          {selected && <button aria-label="Back to inbox" onClick={() => setSelectedId('')}><ArrowLeft /></button>}
+          {selected && <><button aria-label="Archive" disabled><Archive /></button><button aria-label="Delete" disabled><Trash2 /></button></>}
+          <strong>{selected ? selected.subject || 'Alcovia notification' : 'Inbox'}</strong>
+          <span />
+          <small>{ordered.length ? `${ordered.length} message${ordered.length === 1 ? '' : 's'}` : 'No messages'}</small>
+          <button aria-label="More" disabled><MoreVertical /></button>
         </div>
-        <div>
-          <h1>{channel} inbox</h1>
-          <p>Select an account to preview received notifications.</p>
-        </div>
-        <button className="inbox-refresh" onClick={() => setInboxRefresh((value) => value + 1)}>
-          Refresh
-        </button>
-      </div>
-      <div className="inbox-card">
-        <div className="account-bar">
-          <div className="account-label">SIGNED IN AS</div>
-          {accounts[channel].length ? (
-            <select value={account} onChange={(e) => setAccount(e.target.value)}>
-              {accounts[channel].map((item) => (
-                <option key={item._id} value={item.address}>
-                  {item.address}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="empty-account">
-              No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'}{' '}
-              accounts yet <ChevronDown size={15} />
-            </div>
-          )}
-          <button title="Add account" onClick={() => setTab('Sales page')}>
-            <Plus size={17} /> Add account
-          </button>
-        </div>
-        {inboxes[channel].length ? (
-          channel === 'Email' ? (
-            <div className="email-view email-list">
-              <div className="email-toolbar">
-                <ArrowLeft />
-                <Check size={17} />
-                <MoreVertical />
-              </div>
-              {inboxes.Email.map((message) => (
-                <article className="email-message" key={message._id}>
-                  <h2>{message.subject}</h2>
-                  <div className="email-from">
-                    <div className="sender-avatar">A</div>
-                    <div>
-                      <b>{message.from}</b>
-                      <small>to {account}</small>
-                    </div>
-                    <span>
-                      {new Date(message.createdAt).toLocaleTimeString([], {
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                  <div className="email-body">
-                    <p>{message.body}</p>
-                    {message.actionUrl && (
-                      <p>
-                        <a href={message.actionUrl}>
-                          Continue secure onboarding <ArrowRight size={14} />
-                        </a>
-                      </p>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="chat-view">
-              <div className="chat-top">
-                <div className="sender-avatar">A</div>
-                <div>
-                  <b>{inboxes[channel][0].from}</b>
-                  <small>
-                    {channel === 'WhatsApp'
-                      ? 'Business account · verified'
-                      : 'Alcovia notifications'}
-                  </small>
-                </div>
-                <MoreVertical />
-              </div>
-              <div className="chat-wall">
-                <div className="day-pill">TODAY</div>
-                {[...inboxes[channel]].reverse().map((message) => (
-                  <div className="bubble" key={message._id}>
-                    {message.body}
-                    {message.actionUrl && (
-                      <a className="message-link" href={message.actionUrl}>
-                        Open Alcovia link
-                      </a>
-                    )}
-                    <small>
-                      {new Date(message.createdAt).toLocaleTimeString([], {
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}{' '}
-                      <CheckCheck size={14} />
-                    </small>
-                  </div>
-                ))}
-              </div>
-              <div className="chat-compose">
-                <Smile />
-                <span>This is a read-only demo inbox</span>
-                <Paperclip />
-                <Send />
-              </div>
-            </div>
-          )
+        {selected ? (
+          <article className="gmail-message">
+            <h2>{selected.subject || 'Alcovia notification'}</h2>
+            <div className="gmail-sender"><div className="gmail-avatar">{(selected.from || 'A')[0].toUpperCase()}</div><div className="gmail-sender-meta"><b>{selected.from || 'Alcovia'}</b><small>to {account} <ChevronDown size={13} /></small></div><time>{formatDateTime(selected.createdAt)}</time><Star size={17} /><MoreVertical size={17} /></div>
+            <div className="gmail-body"><p><LinkedMessageText text={selected.body} /></p><MessageLink message={selected} /></div>
+            <div className="gmail-reply"><button disabled>Reply</button><button disabled>Forward</button></div>
+          </article>
         ) : (
-          <div className="empty-inbox">
-            <div className="empty-illustration">
-              {channel === 'Email' ? (
-                <Mail />
-              ) : channel === 'SMS' ? (
-                <Smartphone />
-              ) : (
-                <MessageCircle />
-              )}
-            </div>
-            <h2>Your {channel} inbox is empty</h2>
-            <p>
-              Complete a successful checkout to create a demo account and receive the onboarding
-              message here.
-            </p>
-            <button onClick={() => setTab('Sales page')}>
-              Open Razorpay sales page <ArrowRight size={16} />
-            </button>
+          <div className="gmail-inbox-table" role="list" aria-label="Inbox messages">
+            {ordered.map((message) => (
+              <button className={`gmail-inbox-row ${readIds.has(message._id) || message.isRead || message.readAt ? 'is-read' : 'is-unread'}`} key={message._id} role="listitem" onClick={() => { markRead(message._id); setSelectedId(message._id); }}>
+                <Star size={15} aria-hidden="true" />
+                <b className="gmail-row-sender">{message.from || 'Alcovia'}</b>
+                <span className="gmail-row-copy"><strong>{message.subject || 'Alcovia notification'}</strong><small>{message.body}</small></span>
+                <time>{formatDateTime(message.createdAt)}</time>
+              </button>
+            ))}
+            {!ordered.length && <p className="gmail-empty-row">No messages in this inbox.</p>}
           </div>
         )}
       </div>
-      <div className="inbox-foot">
-        <span>
-          <CheckCircle2 size={15} /> Mock receiver · messages appear after notification dispatch
-        </span>
-        <span>Preview only</span>
+    </section>
+  );
+}
+
+function WhatsAppView({ messages }) {
+  const ordered = [...messages].reverse();
+  const sender = ordered[0]?.from || 'Alcovia';
+  return (
+    <section className="whatsapp-app" aria-label="WhatsApp inbox preview">
+      <div className="wa-thread">
+        <header className="wa-header"><div className="wa-avatar">A</div><div><b>{sender}</b><small>business account</small></div><div className="wa-actions"><Video /><Search /><MoreVertical /></div></header>
+        <div className="wa-wall">
+          <div className="provider-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
+          {ordered.map((message) => <article className="wa-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><small>{formatDateTime(message.createdAt)} <CheckCheck size={14} /></small></article>)}
+          {!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}
+        </div>
+        <div className="wa-compose"><Smile /><span>This is a read-only demo inbox</span><Paperclip /><span className="wa-mic">●</span></div>
       </div>
+    </section>
+  );
+}
+
+function MessagesView({ messages, account }) {
+  const ordered = [...messages].reverse();
+  const sender = ordered[0]?.from || 'Alcovia';
+  return (
+    <section className="imessage-app" aria-label="Messages inbox preview">
+      <div className="imessage-thread"><header className="imessage-header"><div className="imessage-avatar">A</div><b>{sender}</b><small>{account}</small></header><div className="imessage-wall"><div className="imessage-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>{ordered.map((message) => <article className="imessage-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><time>{formatDateTime(message.createdAt)}</time></article>)}{!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}</div><div className="imessage-compose"><button disabled>＋</button><span>Text Message • SMS</span><button className="imessage-send" aria-label="Send" disabled>↑</button></div></div>
+    </section>
+  );
+}
+
+function EmptyInbox({ channel, setTab }) {
+  const Icon = channel === 'Email' ? Mail : channel === 'SMS' ? Smartphone : MessageCircle;
+  return <div className="empty-inbox"><div className="empty-illustration"><Icon /></div><h2>Your {channel} inbox is empty</h2><p>Complete a successful checkout to create a demo account and receive the onboarding message here.</p><button onClick={() => setTab('Sales page')}>Open Razorpay sales page <ArrowRight size={16} /></button></div>;
+}
+
+export default function InboxPage({ account, accounts, channel, inboxes, setAccount, setInboxRefresh, setTab }) {
+  const messages = inboxes[channel] || [];
+  return (
+    <div className="inbox-layout">
+      <div className="inbox-head"><div className={'channel-logo ' + channel.toLowerCase()}>{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><div><h1>{channel} inbox</h1><p>View notifications received by your demo accounts.</p></div><button className="inbox-refresh" onClick={() => setInboxRefresh((value) => value + 1)}>Refresh</button></div>
+      <div className={'inbox-card provider-card provider-' + channel.toLowerCase()}><AccountBar {...{ account, accounts, channel, setAccount, setTab }} />{messages.length ? channel === 'Email' ? <GmailView key={account} messages={messages} account={account} /> : channel === 'WhatsApp' ? <WhatsAppView messages={messages} /> : <MessagesView messages={messages} account={account} /> : <EmptyInbox channel={channel} setTab={setTab} />}</div>
+      <div className="inbox-foot"><span><CheckCheck size={15} /> Mock receiver · messages appear after notification dispatch</span><span>Preview only</span></div>
     </div>
   );
 }
