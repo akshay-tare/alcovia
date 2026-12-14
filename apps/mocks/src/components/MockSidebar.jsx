@@ -1,3 +1,9 @@
+/**
+ * Mock Sidebar — reusable Mocks component.
+ *
+ * Shared controls keep the provider simulation and receiver experience consistent across inboxes.
+ */
+
 import { CreditCard, Mail, Smartphone, MessageCircle, ShieldCheck } from 'lucide-react';
 import { channels } from '../constants/channels.js';
 export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {

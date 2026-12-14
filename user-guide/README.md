@@ -2,6 +2,21 @@
 
 This guide explains how to run the local app, use each workspace, complete parent/student flows, operate notifications, and troubleshoot common issues. It describes the current mock-provider build. For component boundaries and API details, see [System design](../system-design/README.md).
 
+> [!IMPORTANT]
+> Parent onboarding and app-access URLs contain private, expiring tokens. Share them only with the intended recipient.
+
+## Contents
+
+1. [Start the apps](#1-start-the-apps)
+2. [Choose the right entry point](#2-choose-the-right-entry-point)
+3. [Admin workspace](#3-admin-workspace)
+4. [Parent journey](#4-parent-journey)
+5. [Student journey](#5-student-journey)
+6. [Mock sales and message inboxes](#6-mock-sales-and-message-inboxes)
+7. [Seed data and local persistence](#7-seed-data-and-local-persistence)
+8. [Common troubleshooting](#8-common-troubleshooting)
+9. [What this build does not do](#9-what-this-build-does-not-do)
+
 ## 1. Start the apps
 
 Install and start Docker Desktop, open a terminal in the repository root, then run:

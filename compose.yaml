@@ -1,3 +1,6 @@
+# Compose — Docker Compose topology.
+# Service dependencies and health checks encode the startup order needed for Mongo, the API, and the independently served frontends.
+
 name: alcovia-takehome
 
 services:

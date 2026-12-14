@@ -1,3 +1,9 @@
+/**
+ * Client Onboarding Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createOnboardingController } from '../../controllers/onboarding/client-onboarding.controller.js';
 export function registerOnboardingRoutes(app, dependencies) {
   const controller = createOnboardingController(dependencies);

@@ -1,3 +1,9 @@
+/*
+ * Extras — Mocks visual system.
+ *
+ * These shared styles keep payment simulation and message inbox screens recognizable as one operator tool.
+ */
+
 .sales-shell {
   min-height: 100vh;
   background: #f3f5f7;

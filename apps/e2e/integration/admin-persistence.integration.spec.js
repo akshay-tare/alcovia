@@ -1,3 +1,9 @@
+/**
+ * Admin Persistence Journey — integration tests
+ *
+ * Exercise Admin edits across API and database boundaries to catch data that appears saved but is lost on reload or restart.
+ */
+
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { runCompose } from './docker.js';

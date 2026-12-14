@@ -1,3 +1,9 @@
+/**
+ * Database — backend configuration module.
+ *
+ * Centralizing environment and connection setup keeps runtime assumptions consistent across startup, jobs, and tests.
+ */
+
 import mongoose from 'mongoose';
 
 export async function connectDatabase(

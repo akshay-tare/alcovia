@@ -1,3 +1,9 @@
+/**
+ * Model Factory — database setup module.
+ *
+ * Database construction and indexes are centralized so every domain uses the same Mongo connection and persistence guarantees.
+ */
+
 import mongoose from 'mongoose';
 
 const { Schema } = mongoose;
@@ -10,6 +16,9 @@ export function defineCollectionModel(modelName, collectionName, fields = {}, in
     },
     {
       collection: collectionName,
+      // Workflow payloads evolve faster than a fixed schema during onboarding
+      // development. Domain code therefore owns shape validation, while indexes
+      // remain critical for uniqueness and other database-level invariants.
       strict: false,
       minimize: false,
       versionKey: false,

@@ -1,3 +1,9 @@
+/**
+ * Client Onboarding Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createOnboardingController(dependencies) {
   const {
     asyncRoute,
@@ -21,6 +27,8 @@ export function createOnboardingController(dependencies) {
     validToken,
   } = dependencies;
   const getOnboardingBytoken = asyncRoute(async (req, res) => {
+    // Opaque links are looked up by digest and expiry, then all later actions
+    // derive the recipient from this record rather than trusting browser fields.
     const token = await models.onboardingTokens.findOne({
       tokenHash: hash(req.params.token),
       status: {
@@ -71,6 +79,8 @@ export function createOnboardingController(dependencies) {
       return res.status(409).json({
         error: 'This parent onboarding has already been completed.',
       });
+    // An onboarding URL alone is not proof of eligibility: parent verification
+    // is allowed only for a successful payment or an Admin-authorized trial.
     const payment = await models.payments.findOne({
       _id: student.paymentId,
       status: {
@@ -86,6 +96,8 @@ export function createOnboardingController(dependencies) {
         error: 'No valid parent mobile number is associated with this payment.',
       });
     const challenges = models.otpChallenges;
+    // Bound OTP sends per secure link to prevent repeated requests from
+    // spamming the mock inbox or being used as an unbounded code generator.
     const recent = await challenges.countDocuments({
       tokenId: token._id,
       createdAt: {

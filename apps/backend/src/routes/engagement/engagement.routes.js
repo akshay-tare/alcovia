@@ -1,3 +1,9 @@
+/**
+ * Engagement Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminEngagementController } from '../../controllers/engagement/engagement.controller.js';
 export function registerAdminEngagementRoutes(app, dependencies) {
   const controller = createAdminEngagementController(dependencies);

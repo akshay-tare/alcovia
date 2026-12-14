@@ -1,3 +1,9 @@
+/**
+ * Admin Workflows — browser tests
+ *
+ * Exercise operator flows through the visible interface so labels, controls, and API effects stay connected.
+ */
+
 import { test, expect } from '@playwright/test';
 
 const staffSession = (role, name = role === 'cro' ? 'Neha Iyer' : 'Alcovia Admin') => ({

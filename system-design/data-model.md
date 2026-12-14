@@ -2,6 +2,19 @@
 
 MongoDB stores durable business and workflow records. Collection models are registered in `apps/backend/src/models/index.js`; collection definitions and indexes are grouped by domain. The current schemas use `strict: false` with declared common fields, so fields added by workflow code may be stored even before they are added to the model's explicit field map.
 
+## On this page
+
+- [Relationships](#relationships)
+- [Collections](#collections)
+- [Selected record shapes](#selected-record-shapes)
+  - [Student aggregate](#student-aggregate)
+  - [Notification record](#notification-record)
+- [Consistency rules](#consistency-rules)
+- [Transaction and migration notes](#transaction-and-migration-notes)
+
+> [!WARNING]
+> `strict: false` keeps workflow documents flexible, so service/controller validation and database indexes are important parts of the data contract.
+
 ## Relationships
 
 ```mermaid

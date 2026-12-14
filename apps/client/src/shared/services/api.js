@@ -1,3 +1,9 @@
+/**
+ * Api — client API service.
+ *
+ * A shared request boundary keeps authentication, error handling, and API paths consistent across student, parent, and onboarding flows.
+ */
+
 export const istDayKey = (value) => {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';

@@ -1,3 +1,9 @@
+/**
+ * Server — backend composition root.
+ *
+ * Startup ordering matters: data, indexes, recovery, routes, and workers must be ready in sequence before the API accepts traffic.
+ */
+
 import { loadEnvironment } from './config/env.js';
 import { connectDatabase } from './config/database.js';
 import { ensureDatabaseIndexes } from './database/indexes.js';

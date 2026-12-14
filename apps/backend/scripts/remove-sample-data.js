@@ -1,3 +1,9 @@
+/**
+ * Remove Sample Data — data-management script.
+ *
+ * Keeping setup and demo-data operations explicit lets operators distinguish required system configuration from removable sample records.
+ */
+
 import { withDatabaseSeed } from './seed-utils.js';
 
 const legacySampleIds = {

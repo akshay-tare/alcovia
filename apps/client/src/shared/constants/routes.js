@@ -1,3 +1,9 @@
+/**
+ * Routes — client route definitions.
+ *
+ * Centralizing paths prevents navigation links and access checks from drifting apart.
+ */
+
 export const CLIENT_ROUTES = {
   auth: {
     login: '/login/',

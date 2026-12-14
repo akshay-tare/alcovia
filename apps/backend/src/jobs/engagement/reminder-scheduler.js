@@ -1,3 +1,9 @@
+/**
+ * Reminder Scheduler — background job.
+ *
+ * Scheduled work is kept outside request handlers so due work can be retried and recovered independently of browser traffic.
+ */
+
 export function createReminderScheduler(dependencies) {
   const {
     automationNow,
@@ -37,6 +43,9 @@ export function createReminderScheduler(dependencies) {
       })
       .limit(500)
       .exec();
+    // This initial query limits work to plausible candidates. The transaction
+    // below checks each record again because parent submission, pause, or another
+    // scheduler tick can change eligibility after this snapshot was read.
     for (const candidate of candidates) {
       const count = Number(candidate.reminderCount || 0);
       const origin =
@@ -70,6 +79,8 @@ export function createReminderScheduler(dependencies) {
       try {
         await session.withTransaction(async () => {
           emitted = [];
+          // Revalidate the stage and reminder count inside the transaction so
+          // concurrent scheduler instances cannot send the same reminder twice.
           const student = await models.students.findOne(
             {
               _id: candidate._id,
@@ -100,6 +111,8 @@ export function createReminderScheduler(dependencies) {
               : studentIntervalDue;
           if (currentTime < studentDueAt || (await isQuietTime(settings, currentTime))) return;
           if (count >= maxReminders) {
+            // Claim escalation with a conditional update; only the transaction
+            // that still sees the expected count creates the CRO notification.
             const claimed = await models.students.updateOne(
               {
                 _id: student._id,

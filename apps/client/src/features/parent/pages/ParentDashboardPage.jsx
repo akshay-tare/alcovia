@@ -1,3 +1,9 @@
+/**
+ * Parent Dashboard Page — parent application page.
+ *
+ * This view presents family information from the authenticated API session so parent data stays aligned with persisted records.
+ */
+
 import React from 'react';
 import {
   ArrowRight,

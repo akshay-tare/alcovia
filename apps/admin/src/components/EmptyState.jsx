@@ -1,3 +1,9 @@
+/**
+ * Empty State — reusable Admin component.
+ *
+ * Shared interaction and presentation stay consistent across workspaces when this behavior is implemented once.
+ */
+
 import React from 'react';
 import { Inbox } from 'lucide-react';
 

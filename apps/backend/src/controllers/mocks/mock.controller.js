@@ -1,3 +1,9 @@
+/**
+ * Mock Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createMockController(dependencies) {
   const { asyncRoute, channelAddress, channels, getSettings, models } = dependencies;
   const getMockServices = asyncRoute(async (_req, res) => {

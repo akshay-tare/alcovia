@@ -1,3 +1,9 @@
+/**
+ * Global Setup — integration test fixture
+ *
+ * Prepare shared service state once before the suite to avoid repeating expensive setup in every browser scenario.
+ */
+
 import { setTimeout as delay } from 'node:timers/promises';
 import { runCompose } from './docker.js';
 import { apiUrl } from './urls.js';

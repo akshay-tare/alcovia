@@ -1,3 +1,9 @@
+/**
+ * Question Flow Service — backend domain service.
+ *
+ * This module owns reusable workflow rules so callers can share the same state transitions and safeguards.
+ */
+
 export const defaultQuestionFlow = {
   id: 'exam-guidance',
   name: 'Exam Guidance Flow',
@@ -127,6 +133,8 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
     throw new Error('A question flow must contain between 2 and 60 nodes.');
   if (!String(flow.name || '').trim() || String(flow.name).length > 100)
     throw new Error('Enter a flow name up to 100 characters.');
+  // Build one lookup while validating IDs so later edge checks can reject
+  // duplicate nodes and dangling branches without repeated scans.
   const byId = new Map(),
     questionIds = new Set();
   for (const node of flow.nodes) {
@@ -162,6 +170,8 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
         optionIds.add(option.id);
         values.add(String(option.value));
       }
+      // A single multi-select answer can contain several values, but it cannot
+      // sensibly continue down multiple different branches at once.
       if (
         node.answerType === 'multi' &&
         new Set(node.options.map((option) => option.nextNodeId).filter(Boolean)).size > 1
@@ -190,6 +200,8 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
   for (const node of flow.nodes)
     for (const nextId of nextIds(node))
       if (!byId.has(nextId)) throw new Error(`Node ${node.id} routes to missing node ${nextId}.`);
+  // Drafts may remain incomplete while being edited. Publishing opts into
+  // stricter checks so every answer and optional skip has a valid destination.
   if (requireReachable) {
     for (const node of flow.nodes) {
       if (node.type === 'question' && node.options.some((option) => !option.nextNodeId))
@@ -200,6 +212,8 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
         throw new Error(`Connect message ${node.id} to the next node before publishing.`);
     }
   }
+  // DFS uses a recursion stack (visiting) to detect loops and a completed set
+  // (visited) to avoid re-traversing shared branch targets.
   const visiting = new Set(),
     visited = new Set();
   function visit(id) {

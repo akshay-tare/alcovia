@@ -1,3 +1,9 @@
+/**
+ * Auth Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAuthController } from '../../controllers/auth/auth.controller.js';
 export function registerAuthRoutes(app, dependencies) {
   const controller = createAuthController(dependencies);

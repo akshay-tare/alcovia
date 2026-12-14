@@ -1,3 +1,9 @@
+/**
+ * Payments Page — Mocks workspace page.
+ *
+ * This screen lets operators inspect or trigger simulated provider activity while all delivered messages and payment records come from the backend.
+ */
+
 import { Plus, ArrowRight, Search, ChevronDown, MoreVertical } from 'lucide-react';
 export default function PaymentsPage({ paymentRows }) {
   return (

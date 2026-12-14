@@ -1,3 +1,9 @@
+/**
+ * Index — Mongoose model definitions.
+ *
+ * Collection shape and indexes are declared together so persistence assumptions stay visible beside the data they govern.
+ */
+
 import { createStudentsModels } from './students/students.model.js';
 import { createParentsModels } from './parents/parents.model.js';
 import { createPaymentsModels } from './payments/payments.model.js';

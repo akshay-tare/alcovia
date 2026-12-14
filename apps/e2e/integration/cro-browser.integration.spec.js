@@ -1,3 +1,9 @@
+/**
+ * CRO Browser Journey — integration tests
+ *
+ * Verify that a CRO can complete allowed browser workflows while records outside its assignment remain inaccessible.
+ */
+
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { seedCroFixture } from './cro-fixture.js';

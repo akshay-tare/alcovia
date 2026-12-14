@@ -1,3 +1,9 @@
+/**
+ * Student Detail — Admin workspace page.
+ *
+ * This module presents one operational workflow; the backend remains the source of truth for persisted records and role-scoped access.
+ */
+
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
 import { Mail, Smartphone } from 'lucide-react';

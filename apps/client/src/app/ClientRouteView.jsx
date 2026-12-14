@@ -1,3 +1,9 @@
+/**
+ * Client Route View — client application shell.
+ *
+ * This module resolves public, secure-link, and signed-in experiences while preserving their different access requirements.
+ */
+
 import React from 'react';
 import ParentDashboardPage from '../features/parent/pages/ParentDashboardPage.jsx';
 import StudentAppPages from '../features/student/pages/StudentAppPages.jsx';

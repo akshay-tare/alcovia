@@ -1,3 +1,9 @@
+/**
+ * Sales Page — Mocks workspace page.
+ *
+ * This screen lets operators inspect or trigger simulated provider activity while all delivered messages and payment records come from the backend.
+ */
+
 import ContactFields from '../components/ContactFields.jsx';
 import {
   Mail as MailIcon,

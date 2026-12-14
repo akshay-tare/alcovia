@@ -1,3 +1,9 @@
+/**
+ * Playwright Config — Playwright test configuration.
+ *
+ * Keeping browser targets and lifecycle settings centralized makes local and CI journeys run against the intended services.
+ */
+
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({

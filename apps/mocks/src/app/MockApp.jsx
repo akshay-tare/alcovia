@@ -1,3 +1,9 @@
+/**
+ * Mock App — Mocks application shell.
+ *
+ * This shell separates the standalone sales flow from the operator payment and receiver tools.
+ */
+
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,

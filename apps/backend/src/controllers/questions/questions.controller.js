@@ -1,3 +1,9 @@
+/**
+ * Questions Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createAdminQuestionsController(dependencies) {
   const { asyncRoute, defaultQuestionFlow, models, now, validateQuestionFlow } = dependencies;
   const getAdminQuestions = asyncRoute(async (_req, res) => {

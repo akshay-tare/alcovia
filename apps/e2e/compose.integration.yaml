@@ -1,3 +1,6 @@
+# Compose Integration — browser and integration test module.
+# These scenarios exercise complete user journeys across independently running apps and protect boundaries that unit tests cannot cover.
+
 services:
   mongo:
     image: mongo:8.0

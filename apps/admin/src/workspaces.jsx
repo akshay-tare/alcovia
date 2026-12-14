@@ -1,3 +1,9 @@
+/**
+ * Workspaces — Admin application module.
+ *
+ * This module supports the Admin workspace while keeping application-wide behavior reusable across pages.
+ */
+
 export { StudentsPage } from './pages/StudentsPage.jsx';
 export { EngagementPage } from './pages/EngagementPage.jsx';
 export { AttentionPage } from './pages/AttentionPage.jsx';

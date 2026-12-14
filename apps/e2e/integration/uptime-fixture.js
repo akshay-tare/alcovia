@@ -1,3 +1,9 @@
+/**
+ * Uptime Fixture — integration test fixture
+ *
+ * Long-lived service checks share lifecycle state so the test can detect process restarts and persistent-data loss.
+ */
+
 import { execFileSync } from 'node:child_process';
 import { composeArgs } from './docker.js';
 

@@ -1,3 +1,9 @@
+/**
+ * CRO Fixture — integration test fixture
+ *
+ * Reusable CRO setup creates an authenticated, assigned staff context for testing role-scoped browser journeys.
+ */
+
 import { execFileSync } from 'node:child_process';
 import { composeArgs } from './docker.js';
 

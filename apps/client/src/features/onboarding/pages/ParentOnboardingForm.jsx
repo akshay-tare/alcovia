@@ -1,3 +1,9 @@
+/**
+ * Parent Onboarding Form — client onboarding flow.
+ *
+ * Onboarding steps share one route and retain progress locally while secure tokens and persisted completion remain API-controlled.
+ */
+
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import Brand from '../../../shared/components/Brand.jsx';

@@ -1,5 +1,19 @@
 # Operations and security
 
+## On this page
+
+- [Local runtime](#local-runtime)
+- [Configuration](#configuration)
+- [Startup and health](#startup-and-health)
+- [Data and backup](#data-and-backup)
+- [Diagnostics and testing](#diagnostics-and-testing)
+- [Security controls present today](#security-controls-present-today)
+- [Security boundaries and gaps](#security-boundaries-and-gaps)
+- [Operational invariants](#operational-invariants)
+
+> [!CAUTION]
+> `docker compose down -v` deletes the local MongoDB volume. Use `docker compose down` for normal shutdown.
+
 ## Local runtime
 
 Docker Compose is the supported local runtime. From the repository root:

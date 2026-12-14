@@ -1,3 +1,9 @@
+/**
+ * Mongo Integration Test — backend behavior tests.
+ *
+ * These scenarios protect the API and workflow contract, including the edge cases that are easy to regress during refactoring.
+ */
+
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';

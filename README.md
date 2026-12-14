@@ -1,36 +1,66 @@
-# Alcovia onboarding engine
+<div align="center">
+  <img src="apps/admin/public/alcovia-horizontal.svg" alt="Alcovia" width="250" />
 
-For step-by-step Admin, CRO, parent, student, and mock-app instructions, see the [comprehensive user guide](user-guide/README.md). For architecture, workflows, data model, API routes, and operating/security notes, see [system design](system-design/README.md).
+  <h1>Alcovia onboarding engine</h1>
+  <p>One workspace for onboarding, family engagement, and operational follow-up.</p>
 
-## Run
+  <p>
+    <a href="user-guide/README.md">User guide</a> ·
+    <a href="system-design/README.md">System design</a> ·
+    <a href="docs/requirements-test-matrix.md">Requirements and test coverage</a>
+  </p>
+</div>
 
-Install and start Docker Desktop, then run `docker compose up -d --build` from the repository root. Compose starts MongoDB, seeds the required app data, optionally seeds demo records, then starts the backend and all three React apps. Required app data (message templates, the default question flow, and automation settings) is independent from removable sample data. Sample seeding is controlled by `SEED_SAMPLE_DATA` in `compose.yaml` and defaults to `false`; set it to `true` in a root `.env` file when you want demo records locally. Docker is the only runtime dependency; no Node.js installation or launcher script is needed. Open Admin and Mocks at the URLs below. Stop the apps with `docker compose down`.
+---
 
-Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in a root `.env` file to override the local Admin login defaults (`admin` / `alcovia-admin-local`).
+## Run locally
 
-### Seed data
+Docker is the only runtime dependency. Start Docker Desktop, then run this from the repository root:
 
-The backend has separate commands for required app data and optional demo records. From the repository root, use Docker Compose. To include demo records during startup, set `SEED_SAMPLE_DATA=true` in the root `.env` file.
+```sh
+docker compose up -d --build
+```
 
-- Seed required templates, questions, and configuration: `docker compose run --rm seed npm run seed:system`
-- Add demo parents, students, CROs, payments, notifications, engagement records, and mock inbox messages: `docker compose run --rm seed npm run seed:sample`
-- Remove only tagged demo records: `docker compose run --rm seed npm run seed:sample:remove`
+Compose starts MongoDB, seeds required application configuration, optionally seeds demo records, and runs the backend and three React apps. Stop the stack with `docker compose down`.
 
-Sample records carry a `seedType: sample` marker. The removal command deletes only those marked records plus the fixed IDs from the original demo seed. It leaves templates, questions, app configuration, and ordinary untagged records intact. Re-run `seed:sample` to restore the demo data after removal.
+> [!TIP]
+> Sample data is off by default. Set `SEED_SAMPLE_DATA=true` in a root `.env` file when you want demo records. The required templates, question flow, and automation settings are seeded separately and remain when sample data is removed.
 
-### Deployed apps
+## Open an app
 
-- Client: [alcovia-app.passifle.com](https://alcovia-app.passifle.com/)
-- Admin: [alcovia-admin.passifle.com](https://alcovia-admin.passifle.com/)
-- Mocks: [alcovia-mock.passifle.com](https://alcovia-mock.passifle.com/)
+| App        | Local URL                                             | Deployed URL                                                      |
+| ---------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| Client     | [localhost:5173](http://localhost:5173)               | [alcovia-app.passifle.com](https://alcovia-app.passifle.com/)     |
+| Admin      | [localhost:5174](http://localhost:5174)               | [alcovia-admin.passifle.com](https://alcovia-admin.passifle.com/) |
+| Mocks      | [localhost:5175](http://localhost:5175)               | [alcovia-mock.passifle.com](https://alcovia-mock.passifle.com/)   |
+| API health | [localhost:3000/health](http://localhost:3000/health) | —                                                                 |
 
-### Local Docker URLs
+Local Admin credentials default to `admin` / `alcovia-admin-local`. Override them with `ADMIN_USERNAME` and `ADMIN_PASSWORD` in the root `.env` file.
 
-- Client: http://localhost:5173
-- Admin: http://localhost:5174
-- Mocks: http://localhost:5175
-- API health: http://localhost:3000/health
+## Manage data
 
-## Assumptions
+Run the seed commands through the Compose seed service:
 
-Payment, email, SMS, and WhatsApp providers are simulated; the Mocks app shows queued deliveries, retries, and fallbacks. Parent onboarding links are opaque, single-use, and expire. Reminder intervals, quiet hours (8 AM–8 PM IST), and escalation limits are configurable; the Admin simulator fast-forwards time. The v1 app-install signal is the student’s first OTP request, and first successful login completes activation. Question branching stays deterministic and rule-based; no LLM selects onboarding questions. Engagement checks study logs daily, nudges the student then parent, and escalates repeated inactivity to the assigned CRO. Mentor-session reminders and follow-ups are also supported.
+```sh
+# Required templates, questions, and configuration
+docker compose run --rm seed npm run seed:system
+
+# Optional demo families, payments, notifications, and activity
+docker compose run --rm seed npm run seed:sample
+
+# Remove only demo/sample records
+docker compose run --rm seed npm run seed:sample:remove
+```
+
+Sample records carry a `seedType: sample` marker. Removal preserves system configuration and ordinary untagged records. Run `seed:sample` again to restore the demo data.
+
+## Project notes
+
+- Payments and email, SMS, and WhatsApp delivery are simulated in the Mocks app.
+- Parent onboarding links are opaque, private, recipient-bound, and expirable; the linked mobile must verify by OTP.
+- Initial onboarding messages send immediately. Follow-up reminders observe configurable quiet hours (default 8 AM–8 PM IST), intervals, and escalation limits.
+- The Admin Simulator can advance workflow time to exercise reminder and escalation scenarios without waiting.
+- Question branching is deterministic and rule-based; an LLM does not select onboarding questions.
+- Daily engagement checks study logs, nudges the student then parent, and escalates repeated inactivity to the assigned CRO. Mentor-session reminders and follow-ups are also persisted.
+
+For setup details, roles, workflows, and troubleshooting, start with the [Alcovia user guide](user-guide/README.md). Engineers can browse the [system design documents](system-design/README.md).
