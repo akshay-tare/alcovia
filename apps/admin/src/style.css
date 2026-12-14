@@ -2190,28 +2190,25 @@ body {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: clamp(20px, 5vw, 72px);
-  background:
-    radial-gradient(ellipse at 12% 0%, #e4eef1 0, transparent 45%),
-    linear-gradient(135deg, #f7f9fa, #edf2f6);
+  padding: clamp(18px, 5vw, 64px);
+  background: #edf2f6;
 }
 .staff-auth-layout {
-  width: min(1040px, 100%);
+  width: min(1120px, 100%);
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
-  align-items: center;
-  gap: clamp(36px, 7vw, 88px);
+  grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.95fr);
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid #dce5e9;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 22px 70px #102b3d16;
 }
 .staff-auth-overview {
-  max-width: 500px;
-}
-.staff-auth-brand {
-  display: block;
-  width: 190px;
-  height: 64px;
-  object-fit: contain;
-  object-position: left center;
-  margin-bottom: 54px;
+  min-width: 0;
+  align-self: stretch;
+  padding: clamp(30px, 5vw, 58px);
+  background: #e4eff3;
 }
 .staff-auth-eyebrow {
   color: #08728a;
@@ -2231,7 +2228,7 @@ body {
 }
 .staff-auth-intro {
   max-width: 420px;
-  margin: 0 0 30px;
+  margin: 0 0 28px;
   color: #657884;
   font-size: 15px;
   line-height: 1.7;
@@ -2239,17 +2236,18 @@ body {
 .staff-app-links {
   display: grid;
   gap: 10px;
-  max-width: 470px;
+  width: 100%;
+  max-width: 500px;
 }
 .staff-app-link {
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 13px 15px;
-  border: 1px solid #dce5e9;
-  border-radius: 12px;
-  background: #ffffffc9;
+  padding: 14px 15px;
+  border: 1px solid #d3e1e6;
+  border-radius: 13px;
+  background: #f8fbfc;
   color: #607481;
   text-decoration: none;
   transition:
@@ -2259,7 +2257,7 @@ body {
 }
 .staff-app-link:hover {
   transform: translateY(-1px);
-  border-color: #9ebbc4;
+  border-color: #a4c0c9;
   background: #fff;
 }
 .staff-app-link-icon {
@@ -2290,16 +2288,33 @@ body {
   font-size: 11px;
   line-height: 1.45;
 }
+.staff-app-link-url {
+  display: block;
+  margin-top: 6px;
+  color: #08728a;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .staff-auth-card {
   width: 100%;
+  min-width: 0;
   background: #fff;
-  border: 1px solid #e0e7eb;
-  border-radius: 20px;
-  padding: 34px;
-  box-shadow: 0 18px 60px #102b3d13;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(30px, 5vw, 58px);
   display: flex;
   flex-direction: column;
   gap: 0;
+  justify-content: center;
+}
+.staff-auth-form-brand {
+  display: block;
+  width: 178px;
+  height: 58px;
+  margin: 0 0 25px;
+  object-fit: contain;
+  object-position: left center;
 }
 .staff-auth-icon {
   width: 44px;
@@ -2422,6 +2437,12 @@ body {
   gap: 7px;
   margin: 13px auto 0;
   cursor: pointer;
+}
+@media (max-width: 760px) {
+  .staff-auth-layout {
+    grid-template-columns: 1fr;
+    max-width: 520px;
+  }
 }
 .staff-auth-credential-hint {
   display: grid;
@@ -2567,32 +2588,38 @@ body {
   color: #526572;
 }
 @media (max-width: 620px) {
-  .staff-auth-card {
-    padding: 26px 21px;
+  .staff-auth {
+    padding: 16px;
   }
   .staff-auth-layout {
     grid-template-columns: 1fr;
     max-width: 460px;
-    gap: 26px;
+    border-radius: 20px;
   }
-  .staff-auth-brand {
-    width: 156px;
-    height: 52px;
-    margin-bottom: 25px;
+  .staff-auth-overview {
+    padding: 24px 22px;
   }
   .staff-auth-overview h1 {
-    font-size: 34px;
+    font-size: 30px;
     letter-spacing: -1px;
   }
   .staff-auth-intro {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
     font-size: 14px;
   }
   .staff-app-links {
     gap: 7px;
   }
   .staff-app-link {
-    padding: 10px 12px;
+    padding: 10px 11px;
+  }
+  .staff-auth-card {
+    padding: 25px 22px 26px;
+  }
+  .staff-auth-form-brand {
+    width: 156px;
+    height: 52px;
+    margin-bottom: 20px;
   }
   .cro-workspace > main {
     padding: 24px 14px;

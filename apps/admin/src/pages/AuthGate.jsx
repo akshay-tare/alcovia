@@ -101,7 +101,6 @@ export function AuthGate({ onLogin }) {
     <main className="staff-auth">
       <div className="staff-auth-layout">
         <section className="staff-auth-overview" aria-labelledby="staff-auth-heading">
-          <img className="staff-auth-brand" src="/alcovia-horizontal.svg" alt="Alcovia" />
           <span className="staff-auth-eyebrow">Alcovia workspace</span>
           <h1 id="staff-auth-heading">One workspace. Every step forward.</h1>
           <p className="staff-auth-intro">
@@ -122,6 +121,7 @@ export function AuthGate({ onLogin }) {
                 <span className="staff-app-link-copy">
                   <strong>{title}</strong>
                   <small>{description}</small>
+                  <span className="staff-app-link-url">{href}</span>
                 </span>
                 <ExternalLink size={15} aria-hidden="true" />
               </a>
@@ -130,6 +130,7 @@ export function AuthGate({ onLogin }) {
         </section>
 
         <form className="staff-auth-card" onSubmit={submit}>
+          <img className="staff-auth-form-brand" src="/alcovia-horizontal.svg" alt="Alcovia" />
           <span className="staff-auth-icon">
             <ShieldCheck size={22} />
           </span>
