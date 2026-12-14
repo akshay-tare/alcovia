@@ -47,6 +47,16 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   );
   const pagination = useTablePagination(filteredStudents, 10, `${studentQuery}|${stageFilter}`);
   const visibleStudents = pagination.rows;
+  const escalationPagination = useTablePagination(
+    profile?.escalationRows || [],
+    10,
+    `${profile?._id || ''}|escalations`,
+  );
+  const activityPagination = useTablePagination(
+    profile?.activity || [],
+    10,
+    `${profile?._id || ''}|activity`,
+  );
   const refresh = React.useCallback(async () => {
     // The API response is already CRO-scoped; use its assignments for every profile tab.
     if (!initialCro?._id) return;
@@ -342,7 +352,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
           <div className="cro-tab-content">
             <h3>Open escalations ({profile.escalationRows?.length || 0})</h3>
             <p>Items requiring this CRO’s attention.</p>
-            {(profile.escalationRows || []).map((item) => (
+            {escalationPagination.rows.map((item) => (
               <div className="cro-activity-row" key={item.id}>
                 <TriangleAlert />
                 <div>
@@ -368,12 +378,13 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
               </div>
             ))}
             {!profile.escalationRows?.length && <p>No open escalations for this CRO.</p>}
+            <TablePagination pagination={escalationPagination} itemLabel="escalations" />
           </div>
         ) : (
           <div className="cro-tab-content">
             <h3>Recent activity</h3>
             <p>Latest updates for {name}.</p>
-            {(profile.activity || []).map((item) => (
+            {activityPagination.rows.map((item) => (
               <div className="cro-activity-row" key={item.id}>
                 <Activity />
                 <div>
@@ -390,6 +401,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
               </div>
             ))}
             {!profile.activity?.length && <p>No notification activity for this CRO yet.</p>}
+            <TablePagination pagination={activityPagination} itemLabel="activity records" />
           </div>
         )}
       </section>

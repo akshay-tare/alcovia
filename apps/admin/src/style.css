@@ -5757,6 +5757,7 @@ body {
 .cro-profile-page .cro-profile-metrics span b,
 .cro-profile-page .cro-profile-metrics > div > b {
   font-size: 14px;
+  line-height: 1.3;
 }
 .cro-profile-page .cro-profile-metrics small {
   margin-top: 2px;
@@ -5769,8 +5770,113 @@ body {
 .cro-profile-page .cro-profile-metrics strong {
   font-size: 13px;
 }
+.cro-profile-page .cro-profile-metrics .cro-toggle {
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+}
+.cro-profile-page .cro-profile-metrics .cro-toggle i {
+  width: 16px;
+  height: 16px;
+}
+.cro-profile-page .cro-profile-metrics .cro-toggle.on i {
+  transform: translateX(16px);
+}
+.cro-profile-page .cro-profile-metrics > div:last-child > b {
+  font-size: 14px;
+  line-height: 1.3;
+}
 .cro-profile-page .escalation-pill {
   padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1;
+}
+.cro-management .cro-toggle {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+}
+.cro-management .cro-toggle i {
+  width: 16px;
+  height: 16px;
+}
+.cro-management .cro-toggle.on i {
+  transform: translateX(14px);
+}
+.cro-profile-page .cro-select svg {
+  display: none;
+}
+.cro-profile-page {
+  gap: 12px;
+}
+.cro-profile-page .cro-back {
+  margin-bottom: -5px;
+  line-height: 1.25;
+}
+.cro-profile-page .cro-profile-summary {
+  padding: 14px;
+}
+.cro-profile-page .cro-profile-top {
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.cro-profile-page .cro-profile-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 25px;
+}
+.cro-profile-page .cro-profile-identity h2 {
+  font-size: 23px;
+}
+.cro-profile-page .cro-profile-top > .filter,
+.cro-profile-page .cro-profile-top > .grant {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+.cro-profile-page .cro-profile-metrics {
+  padding-top: 10px;
+}
+.cro-profile-page .cro-profile-metrics > div {
+  min-height: 38px;
+  gap: 7px;
+  padding: 0 10px;
+}
+.cro-profile-page .cro-profile-metrics svg {
+  width: 19px;
+  height: 19px;
+}
+.cro-profile-page .cro-profile-metrics .cro-meter {
+  width: 120px;
+  height: 8px;
+}
+.cro-profile-page .cro-students-card {
+  padding: 12px;
+}
+.cro-profile-page .cro-tabs {
+  margin-bottom: 12px;
+}
+.cro-profile-page .cro-tabs button {
+  min-height: 38px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+.cro-profile-page .cro-filter-row {
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.cro-profile-page .cro-assigned-table th,
+.cro-profile-page .cro-assigned-table td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.cro-profile-page .cro-assigned-table td {
+  height: 42px;
+}
+.cro-profile-page .stage-chip {
+  padding: 5px 11px;
+  font-size: 12px;
 }
 
 /* Shared compact sizing for Admin page chrome and summary cards. */
