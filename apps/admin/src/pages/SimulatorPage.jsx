@@ -106,62 +106,55 @@ export default function SimulatorPage(props) {
   const parentOutboxPagination = useTablePagination(parentOutboxRows, 10, tableQueries.parentOutbox);
   const installOutboxPagination = useTablePagination(installOutboxRows, 10, tableQueries.installOutbox);
   return (
-    <div className="card settings-card">
-      <div className="card-head">
-        <div>
-          <h2>Workflow simulator</h2>
-          <p>
-            Fast-forward parent and app setup reminders and confirm quiet-hour scheduling without
-            waiting.
-          </p>
-        </div>
-        <span className="badge active-b">IST · Asia/Kolkata</span>
+    <div className="simulator-page">
+      <div className="simulator-summary">
+        <article>
+          <span className="simulator-summary-icon parent"><UsersRound size={18} /></span>
+          <div><b>{simulator?.pendingParents?.length || 0}</b><small>Parents awaiting onboarding</small></div>
+        </article>
+        <article>
+          <span className="simulator-summary-icon install"><Smartphone size={18} /></span>
+          <div><b>{simulator?.pendingInstalls?.length || 0}</b><small>Students awaiting first login</small></div>
+        </article>
+        <article>
+          <span className="simulator-summary-icon queued"><Bell size={18} /></span>
+          <div><b>{(simulator?.queuedReminders || 0) + (simulator?.queuedInstallReminders || 0)}</b><small>Reminders queued</small></div>
+        </article>
+        <article>
+          <span className="simulator-summary-icon interval"><RefreshCw size={18} /></span>
+          <div><b>{simulator?.reminderIntervalHours || 4}h</b><small>Reminder interval · max {simulator?.maxReminders || 3}</small></div>
+        </article>
       </div>
-      <div className="sim-clock">
-        <CalendarClock size={24} />
-        <div>
-          <small>{simulator?.simulatedAt ? 'SIMULATED CURRENT TIME' : 'LIVE CURRENT TIME'}</small>
-          <b>
-            {simulator?.currentTime
-              ? new Date(simulator.currentTime).toLocaleString('en-IN', {
-                  timeZone: 'Asia/Kolkata',
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })
-              : 'Loading clock…'}
-          </b>
+      <section className="simulator-clock-card">
+        <div className="simulator-clock-reading">
+          <span className="simulator-clock-icon"><CalendarClock size={20} /></span>
+          <div>
+            <small>{simulator?.simulatedAt ? 'SIMULATED CURRENT TIME' : 'LIVE CURRENT TIME'}</small>
+            <b>
+              {simulator?.currentTime
+                ? new Date(simulator.currentTime).toLocaleString('en-IN', {
+                    timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short',
+                    hour: 'numeric', minute: '2-digit',
+                  })
+                : 'Loading clock…'}
+            </b>
+          </div>
+          <span className="badge active-b">IST · Asia/Kolkata</span>
         </div>
-        <button
-          className="filter"
-          disabled={simulatorBusy}
-          onClick={() => simulatorAction('start')}
-        >
-          <Play size={15} /> Set 7:45 PM
-        </button>
-        <button
-          className="filter"
-          disabled={simulatorBusy}
-          onClick={() => simulatorAction('advance')}
-        >
-          <Play size={15} /> Advance 4 hours
-        </button>
-        <button
-          className="filter"
-          disabled={simulatorBusy}
-          onClick={() => simulatorAction('reset')}
-        >
-          <Pause size={15} /> Reset clock
-        </button>
-      </div>
-      <p className="muted">
-        Parent reminders repeat every {simulator?.reminderIntervalHours || 4} hours, up to{' '}
-        {simulator?.maxReminders || 3} times. Outside the allowed window, the next send waits until
-        it opens.
-      </p>
-      <section className="card recent">
+        <div className="simulator-clock-actions" aria-label="Simulator clock controls">
+          <button className="filter" disabled={simulatorBusy} onClick={() => simulatorAction('start')}>
+            <Play size={14} /> Set 7:45 PM
+          </button>
+          <button className="filter" disabled={simulatorBusy} onClick={() => simulatorAction('advance')}>
+            <Play size={14} /> Advance 4 hours
+          </button>
+          <button className="filter" disabled={simulatorBusy} onClick={() => simulatorAction('reset')}>
+            <Pause size={14} /> Reset clock
+          </button>
+        </div>
+        <p>Reminders outside the allowed timing window wait until the window opens.</p>
+      </section>
+      <section className="card recent simulator-table-card">
         <TableSectionHeader title="Parents awaiting onboarding" description="Reminder count and next scheduled time."
           meta={<span className="badge onboard">{simulator?.pendingParents?.length || 0} pending</span>}
           search={searchControl('pendingParents', 'Search parent or student…')} />
@@ -200,7 +193,7 @@ export default function SimulatorPage(props) {
         </div>
         <TablePagination pagination={pendingParentPagination} itemLabel="families" />
       </section>
-      <section className="card recent">
+      <section className="card recent simulator-table-card">
         <TableSectionHeader title="Students awaiting first app login" description="Stage 4 reminders continue until the first OTP login is verified."
           meta={<span className="badge onboard">{simulator?.pendingInstalls?.length || 0} pending</span>}
           search={searchControl('pendingInstalls', 'Search parent or student…')} />
@@ -241,7 +234,7 @@ export default function SimulatorPage(props) {
         </div>
         <TablePagination pagination={pendingInstallPagination} itemLabel="students" />
       </section>
-      <section className="card recent">
+      <section className="card recent simulator-table-card">
         <TableSectionHeader title="Parent reminder outbox" description="Queued and delivered reminder attempts."
           meta={<span className="badge queued">{simulator?.queuedReminders || 0} queued</span>}
           search={searchControl('parentOutbox', 'Search recipient, channel or status…')} />
@@ -284,7 +277,7 @@ export default function SimulatorPage(props) {
         </div>
         <TablePagination pagination={parentOutboxPagination} itemLabel="reminders" />
       </section>
-      <section className="card recent">
+      <section className="card recent simulator-table-card">
         <TableSectionHeader title="App install reminder outbox" description="Stage 4 reminders sent to parents and students."
           meta={<span className="badge queued">{simulator?.queuedInstallReminders || 0} queued</span>}
           search={searchControl('installOutbox', 'Search recipient, channel or status…')} />

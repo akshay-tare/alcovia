@@ -840,6 +840,162 @@ body {
   font: 700 18px Manrope;
   margin-top: 5px;
 }
+.simulator-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.simulator-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.simulator-page-heading h2 {
+  margin: 0 0 3px;
+  color: #17384c;
+  font: 800 25px Manrope, sans-serif;
+  letter-spacing: -0.6px;
+}
+.simulator-page-heading p {
+  margin: 0;
+  color: #61717e;
+  font-size: 14px;
+}
+.simulator-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.simulator-summary article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 13px 15px;
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: 14px;
+}
+.simulator-summary-icon,
+.simulator-clock-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef5f7;
+  color: #08728a;
+}
+.simulator-summary-icon.parent { background: #fff5df; color: #a87300; }
+.simulator-summary-icon.install { background: #eaf3fb; color: #3779a8; }
+.simulator-summary-icon.queued { background: #f9edf0; color: #a12b4b; }
+.simulator-summary-icon.interval { background: #eaf5ef; color: #278458; }
+.simulator-summary article > div { min-width: 0; }
+.simulator-summary b,
+.simulator-summary small {
+  display: block;
+}
+.simulator-summary b {
+  color: #12384b;
+  font: 800 22px Manrope, sans-serif;
+  line-height: 1.1;
+}
+.simulator-summary small {
+  margin-top: 4px;
+  color: #687986;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.simulator-clock-card {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 15px 17px;
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: 14px;
+}
+.simulator-clock-reading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.simulator-clock-icon { background: #e8f4f6; }
+.simulator-clock-reading small,
+.simulator-clock-reading b { display: block; }
+.simulator-clock-reading small {
+  color: #71808a;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .8px;
+}
+.simulator-clock-reading b {
+  margin-top: 3px;
+  color: #17384c;
+  font: 750 16px Manrope, sans-serif;
+}
+.simulator-clock-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.simulator-clock-actions .filter {
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.simulator-clock-card > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #edf1f3;
+  color: #687986;
+  font-size: 11px;
+}
+.simulator-table-card {
+  margin: 0;
+  padding: 15px 16px;
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: 14px;
+}
+.simulator-table-card .table-section-header { gap: 10px; }
+.simulator-table-card .table-section-title h2 { font-size: 17px; }
+.simulator-table-card .table-section-title p { font-size: 12px; }
+.simulator-table-card .table-section-search > .search { min-height: 36px; }
+.simulator-table-card .table-wrap > .muted {
+  margin: 0;
+  padding: 17px 10px;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .simulator-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simulator-clock-card { grid-template-columns: 1fr; }
+  .simulator-clock-actions { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .simulator-page { gap: 12px; }
+  .simulator-page-heading { align-items: flex-start; }
+  .simulator-page-heading h2 { font-size: 21px; }
+  .simulator-page-heading p { font-size: 12px; }
+  .simulator-page-heading > .badge { white-space: nowrap; }
+  .simulator-summary { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .simulator-summary article { min-height: 68px; gap: 8px; padding: 10px; }
+  .simulator-summary-icon { width: 34px; height: 34px; }
+  .simulator-summary b { font-size: 19px; }
+  .simulator-summary small { font-size: 10px; }
+  .simulator-clock-card { padding: 12px; }
+  .simulator-clock-actions { display: grid; grid-template-columns: 1fr; }
+  .simulator-clock-actions .filter { justify-content: center; }
+  .simulator-table-card { padding: 12px; }
+}
 .timeline {
   padding: 7px 12px;
 }
