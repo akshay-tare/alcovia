@@ -3,6 +3,7 @@
 
   <h1>Alcovia onboarding engine</h1>
   <p>One workspace for onboarding, family engagement, and operational follow-up.</p>
+  <p>Maintained by <a href="mailto:akshaytare92@gmail.com">Akshay Tare</a>.</p>
 
   <p>
     <a href="user-guide/README.md">User guide</a> ·
