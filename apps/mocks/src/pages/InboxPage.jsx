@@ -442,7 +442,13 @@ export default function InboxPage({
     <div className="inbox-layout">
       <div className="inbox-head">
         <div className={'channel-logo ' + channel.toLowerCase()}>
-          {channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}
+          {channel === 'Email' ? (
+            <Mail />
+          ) : channel === 'SMS' ? (
+            <Smartphone />
+          ) : (
+            <span className="mock-whatsapp-icon" role="img" aria-label="WhatsApp" />
+          )}
         </div>
         <div>
           <h1>{channel} inbox</h1>

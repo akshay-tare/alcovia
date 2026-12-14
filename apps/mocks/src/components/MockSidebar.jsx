@@ -4,7 +4,7 @@
  * Shared controls keep the provider simulation and receiver experience consistent across inboxes.
  */
 
-import { CreditCard, Mail, Smartphone, MessageCircle, ShieldCheck } from 'lucide-react';
+import { CreditCard, Mail, Smartphone, ShieldCheck } from 'lucide-react';
 import { channels } from '../constants/channels.js';
 export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
   return (
@@ -20,7 +20,10 @@ export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
         />
       </div>
       <span className="nav-label">DEMO SERVICES</span>
-      <button className={tab === 'Payments' ? 'sel' : ''} onClick={() => setTab('Payments')}>
+      <button
+        className={`mock-nav-payments ${tab === 'Payments' ? 'sel' : ''}`}
+        onClick={() => setTab('Payments')}
+      >
         <CreditCard size={18} />
         Payments
       </button>
@@ -32,7 +35,7 @@ export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
         return (
           <button
             key={name}
-            className={tab === name ? 'sel' : ''}
+            className={`mock-nav-${name.toLowerCase()} ${tab === name ? 'sel' : ''}`}
             onClick={() => openChannel(name)}
           >
             {name === 'Email' ? (
@@ -40,7 +43,7 @@ export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
             ) : name === 'SMS' ? (
               <Smartphone size={18} />
             ) : (
-              <MessageCircle size={18} />
+              <span className="mock-whatsapp-icon" role="img" aria-label="WhatsApp" />
             )}
             {name}
             {unread > 0 && <i aria-label={`${unread} unread messages`}>{unread}</i>}
