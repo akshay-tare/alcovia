@@ -1627,6 +1627,59 @@ body {
   color: #71808a;
   margin: 4px 0 0;
 }
+.student-detail-page > .text-link {
+  display: inline-flex;
+  margin: 0 0 8px;
+}
+.student-detail-page .detail-header {
+  gap: 16px;
+  margin: 4px 0 18px;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid #dce4ea;
+}
+.student-detail-page .workspace-grid {
+  align-items: start;
+  gap: 20px;
+  margin-top: 0;
+}
+.student-detail-page .student-detail-card {
+  padding: 20px;
+}
+.student-detail-page .student-detail-card > h2 {
+  margin-bottom: 14px;
+}
+.student-detail-page .event {
+  padding: 0 0 22px 23px;
+  line-height: 1.5;
+}
+.student-detail-page .event:last-child {
+  padding-bottom: 0;
+}
+.student-detail-page .event > .muted {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f6f9fb;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.student-detail-page .event > .muted p {
+  margin: 7px 0 0;
+}
+.student-detail-page .attention-line {
+  gap: 12px;
+  padding: 15px 0;
+}
+.student-detail-page .student-profile-summary {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #e7edf1;
+}
+.student-detail-page .student-profile-summary p {
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
 .onboarding-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -6570,6 +6623,14 @@ body {
   left: 43px;
   font-size: 9px;
 }
+.overview-chart .x-labels span {
+  cursor: help;
+}
+.overview-chart .x-labels span:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #087c9155;
+  outline-offset: 2px;
+}
 .overview-chart-empty {
   display: flex;
   align-items: center;
@@ -6583,6 +6644,16 @@ body {
 .overview-chart-empty svg {
   flex: none;
   color: #8ca0aa;
+}
+.notification-details-toggle {
+  cursor: pointer;
+}
+.notification-details-hide,
+.recent details[open] .notification-details-view {
+  display: none;
+}
+.recent details[open] .notification-details-hide {
+  display: inline;
 }
 .overview-stage-body {
   position: relative;
@@ -6613,6 +6684,7 @@ body {
   flex: 0 0 128px;
   width: 128px;
   height: 128px;
+  cursor: help;
 }
 .overview-donut:after {
   width: 84px;

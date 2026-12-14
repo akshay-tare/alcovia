@@ -571,6 +571,14 @@ function AdminDashboard({ staff, onLogout }) {
     toggle,
     createTrial,
   };
+  // Detail screens remain anchored to their parent section in the sidebar.
+  const activeMenuPage = page === 'Student details'
+    ? 'Students'
+    : page === 'Onboarding details'
+      ? 'Onboarding'
+      : page === 'CRO profile'
+        ? 'CROs'
+        : page;
   return (
     <div className={`admin-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <aside className="sidebar" aria-label="Admin navigation">
@@ -595,7 +603,7 @@ function AdminDashboard({ staff, onLogout }) {
               key={n}
               title={n}
               aria-label={n}
-              className={page === n || (page === 'CRO profile' && n === 'CROs') ? 'active' : ''}
+              className={activeMenuPage === n ? 'active' : ''}
               onClick={() => setPage(n)}
             >
               <I size={19} />
