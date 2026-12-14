@@ -1,3 +1,9 @@
+/**
+ * Students Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createStudentController } from '../../controllers/students/students.controller.js';
 export function registerStudentRoutes(app, dependencies) {
   const { authenticateStudent } = dependencies;

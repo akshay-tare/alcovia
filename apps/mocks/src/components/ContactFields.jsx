@@ -1,3 +1,9 @@
+/**
+ * Contact Fields — reusable Mocks component.
+ *
+ * Shared controls keep the provider simulation and receiver experience consistent across inboxes.
+ */
+
 export default function ContactFields({
   city,
   customerName,

@@ -1,19 +1,23 @@
-# Alcovia system design
+# System design
 
-This directory documents the system as it is implemented in this repository. It is intended for engineers, operators, and reviewers who need to understand the boundaries, data ownership, request paths, workflow guarantees, and current operating limits.
+This is an as-built guide to Alcovia’s application boundaries, data ownership, workflows, and operating limits. It is intended for engineers, operators, and reviewers.
 
-## Documents
+> **System status:** Payments and message delivery are simulated. The backend is a single Node.js process; MongoDB is the durable store; each frontend uses its own host and proxies `/api` to the shared backend.
 
-- [Architecture](architecture.md) - application boundaries, deployment topology, backend responsibilities, and runtime event flow.
-- [Workflows](workflows.md) - payment/trial, parent and student onboarding, notification delivery, questions, and engagement lifecycles.
-- [Data model](data-model.md) - MongoDB collections, relationships, indexes, and transaction/idempotency rules.
-- [API reference](api.md) - HTTP routes grouped by audience and required authentication.
-- [Operations and security](operations-security.md) - local Docker, configuration, health checks, secrets, testing, and current limitations.
+## Browse the design
 
-For step-by-step operational instructions, see the [Alcovia user guide](../user-guide/README.md). The [assignment coverage matrix](../docs/requirements-test-matrix.md) records automated test coverage for the take-home requirements.
+| Document                                          | What it covers                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [Architecture](architecture.md)                   | Applications, service boundaries, deployment topology, and runtime event flow |
+| [Workflows](workflows.md)                         | Payment, onboarding, notification, question, and engagement lifecycles        |
+| [Data model](data-model.md)                       | MongoDB collections, relationships, indexes, and consistency rules            |
+| [HTTP API](api.md)                                | Routes grouped by caller, authentication, and response conventions            |
+| [Operations and security](operations-security.md) | Local Docker setup, configuration, secrets, health, testing, and limitations  |
 
-## Design status
+For operating instructions, use the [user guide](../user-guide/README.md). For requirement-by-requirement automated coverage, see the [test matrix](../docs/requirements-test-matrix.md).
 
-This is an as-built design, not a proposal. Payment, SMS, WhatsApp, and email delivery are simulated. The backend is a single Node.js process that serves the API and runs the notification and reminder workers. MongoDB is the durable store. The deployed frontends use same-origin `/api` proxying through their Nginx containers.
+## Reading notes
 
-Sections labelled **Current limitation** describe behavior that is present today. Sections labelled **Scale path** describe a future evolution and must not be read as shipped functionality.
+- **Current limitation** means the behavior or constraint exists in the code today.
+- **Scale path** means a possible future change; it is not shipped functionality.
+- The Mocks app simulates payment, email, SMS, and WhatsApp providers. No live provider is called.

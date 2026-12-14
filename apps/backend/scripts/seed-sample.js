@@ -1,3 +1,9 @@
+/**
+ * Seed Sample — data-management script.
+ *
+ * Keeping setup and demo-data operations explicit lets operators distinguish required system configuration from removable sample records.
+ */
+
 import { withDatabaseSeed, upsertSeedRecords } from './seed-utils.js';
 
 const DAY = 24 * 60 * 60 * 1000;

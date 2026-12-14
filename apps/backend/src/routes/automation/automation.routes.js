@@ -1,3 +1,9 @@
+/**
+ * Automation Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminAutomationController } from '../../controllers/automation/automation.controller.js';
 export function registerAdminAutomationRoutes(app, dependencies) {
   const controller = createAdminAutomationController(dependencies);

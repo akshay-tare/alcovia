@@ -1,3 +1,9 @@
+/**
+ * Admin Onboarding Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminOnboardingController } from '../../controllers/admin/admin-onboarding.controller.js';
 export function registerAdminOnboardingRoutes(app, dependencies) {
   const controller = createAdminOnboardingController(dependencies);

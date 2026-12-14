@@ -1,3 +1,9 @@
+/**
+ * Extended Uptime Journey — integration tests
+ *
+ * Keep services under load long enough to reveal timer drift, process restarts, and state that fails to recover.
+ */
+
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { makeParentReminderDue } from './uptime-fixture.js';

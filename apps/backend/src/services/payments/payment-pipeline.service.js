@@ -1,3 +1,9 @@
+/**
+ * Payment Pipeline Service — backend domain service.
+ *
+ * This module owns reusable workflow rules so callers can share the same state transitions and safeguards.
+ */
+
 export function createPaymentPipelineService(dependencies) {
   const {
     beginParentOnboarding,
@@ -30,6 +36,8 @@ export function createPaymentPipelineService(dependencies) {
         duplicate: true,
       };
 
+    // Payment, student, onboarding token, and first notifications form one
+    // business event; a transaction prevents a paid record without a pipeline.
     const session = client.startSession();
     let created;
     try {
@@ -75,6 +83,8 @@ export function createPaymentPipelineService(dependencies) {
         created = payment;
       });
     } catch (error) {
+      // Concurrent payment callbacks can both pass the initial lookup. The
+      // unique idempotency index decides the winner; return its committed result.
       if (error.code === 11000) {
         const duplicate = await payments.findOne({ idempotencyKey });
         if (duplicate)

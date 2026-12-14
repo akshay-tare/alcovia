@@ -1,3 +1,9 @@
+/**
+ * Notifications Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminNotificationsController } from '../../controllers/notifications/notifications.controller.js';
 export function registerAdminNotificationsRoutes(app, dependencies) {
   const controller = createAdminNotificationsController(dependencies);

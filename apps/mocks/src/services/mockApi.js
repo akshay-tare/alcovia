@@ -1,3 +1,9 @@
+/**
+ * Mock Api — Mocks API service.
+ *
+ * A single API boundary keeps simulated payments and receiver inboxes consistent with backend-owned records.
+ */
+
 async function readJson(response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'The request could not be completed.');

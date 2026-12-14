@@ -1,3 +1,9 @@
+/**
+ * Client App — client application shell.
+ *
+ * This module resolves public, secure-link, and signed-in experiences while preserving their different access requirements.
+ */
+
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -125,6 +131,8 @@ function App() {
   useEffect(() => {
     const routedView = viewByRoute[pathname];
     if (routedView && routedView !== view) return;
+    // Keep each multi-step flow on its canonical public path. Step changes are
+    // React state only, so secure onboarding tokens remain in the URL throughout.
     const canonical = parentFlow.includes(view)
       ? '/parent-onboarding/'
       : loginFlow.includes(view)
@@ -506,6 +514,8 @@ function App() {
       });
       sessionStorage.removeItem('alcovia:app-access-token');
       if (loginRole === 'parent') {
+        // Parent OTP verification is sufficient to open the parent workspace;
+        // student first-login setup is deliberately only entered for students.
         sessionStorage.setItem('alcovia:parent-auth-token', result.token);
         sessionStorage.removeItem('alcovia:auth-token');
         setOtp('');

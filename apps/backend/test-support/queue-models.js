@@ -1,3 +1,9 @@
+/**
+ * Queue Models — test helper.
+ *
+ * Shared fixtures keep tests focused on the behavior under test while preserving the same request and queue contracts used by production code.
+ */
+
 import { defaultSettings } from '../src/services/notifications/workflow.service.js';
 
 const clone = (value) => structuredClone(value);

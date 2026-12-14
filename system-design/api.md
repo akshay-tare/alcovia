@@ -2,6 +2,18 @@
 
 The browser-facing APIs are JSON over HTTP under `/api`. The Client, Admin, and Mocks apps use relative same-origin URLs; each frontend Nginx container proxies `/api/` and `/health` to the shared backend. Bearer tokens are sent in `Authorization` headers. The API is not version-prefixed today.
 
+## On this page
+
+- [Authentication summary](#authentication-summary)
+- [Public and client routes](#public-and-client-routes)
+- [Admin routes](#admin-routes)
+- [CRO routes](#cro-routes)
+- [Mock receiver routes](#mock-receiver-routes)
+- [Errors and conventions](#errors-and-conventions)
+
+> [!IMPORTANT]
+> Route visibility in the React app is not an authorization boundary. The backend checks bearer-token role and, for CRO requests, the caller’s assigned student scope.
+
 ## Authentication summary
 
 | Caller                            | How it obtains access                                                 | Token stored/checked                                                                     |

@@ -1,3 +1,9 @@
+/**
+ * Seed Utils — data-management script.
+ *
+ * Keeping setup and demo-data operations explicit lets operators distinguish required system configuration from removable sample records.
+ */
+
 import { loadEnvironment } from '../src/config/env.js';
 import { connectDatabase } from '../src/config/database.js';
 import { createModels } from '../src/models/index.js';

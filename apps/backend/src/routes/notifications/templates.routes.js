@@ -1,3 +1,9 @@
+/**
+ * Templates Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminTemplatesController } from '../../controllers/notifications/templates.controller.js';
 export function registerAdminTemplatesRoutes(app, dependencies) {
   const controller = createAdminTemplatesController(dependencies);

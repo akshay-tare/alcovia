@@ -1,3 +1,9 @@
+/**
+ * Docker Helpers — integration test fixture
+ *
+ * Container lifecycle is centralized so long-running tests can start, inspect, and stop the same Compose stack reliably.
+ */
+
 import { execFileSync } from 'node:child_process';
 
 export const composeArgs = [

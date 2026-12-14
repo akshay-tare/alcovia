@@ -1,3 +1,9 @@
+/**
+ * Admin and Mocks Journeys — browser tests
+ *
+ * Verify that Admin-triggered actions appear in the simulated payment and notification receiver apps.
+ */
+
 import { test, expect } from '@playwright/test';
 
 test('admin sign-in screen exposes admin and CRO login workflows', async ({ page }) => {

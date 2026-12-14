@@ -1,3 +1,9 @@
+/**
+ * Staff Session — Admin client service.
+ *
+ * Centralizing browser session behavior keeps authentication handling consistent across Admin workspaces.
+ */
+
 const key = 'alcovia:staff-session';
 export function readStaffSession() {
   try {

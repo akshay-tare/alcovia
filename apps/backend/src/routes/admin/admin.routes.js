@@ -1,3 +1,9 @@
+/**
+ * Admin Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminController } from '../../controllers/admin/admin.controller.js';
 import { registerAdminWorkspaceRoutes } from './core.routes.js';
 import { registerAdminOnboardingRoutes } from './admin-onboarding.routes.js';

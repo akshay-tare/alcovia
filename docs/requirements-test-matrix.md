@@ -1,26 +1,111 @@
-# Assignment requirements test matrix
+# Assignment requirements and test coverage
 
-Run backend unit/controller cases with `npm test`, browser journeys against the running Docker apps with `npm run test:e2e`, browser-to-real-backend coverage with `npm run test:e2e:integration`, and real-Mongo integration checks inside Docker with:
+This matrix maps assignment requirements to the automated checks that exercise them. It records current coverage and remaining limits; run commands from the repository root.
+
+## On this page
+
+- [Run the coverage suites](#run-the-coverage-suites)
+- [Coverage overview](#coverage-overview)
+- [Requirement details](#requirement-details)
+- [Test files](#test-files)
+
+## Run the coverage suites
+
+| Suite                       | Command                        | Runs against                                               |
+| --------------------------- | ------------------------------ | ---------------------------------------------------------- |
+| Backend unit and controller | `npm test`                     | Isolated test doubles and service/controller contracts     |
+| Browser journeys            | `npm run test:e2e`             | The running Docker apps                                    |
+| Browser integration         | `npm run test:e2e:integration` | A separate Compose project with a real backend and MongoDB |
+| Mongo integration           | See command below              | A uniquely named test database in the local replica set    |
 
 ```sh
-docker compose exec -T -e MONGODB_TEST_URI='mongodb://mongo:27017/?replicaSet=rs0' backend npm run test:integration
+docker compose exec -T \
+  -e MONGODB_TEST_URI='mongodb://mongo:27017/?replicaSet=rs0' \
+  backend npm run test:integration
 ```
 
-The browser integration command builds a separate Docker Compose project with its own Mongo volume, disables sample data, runs the checkout/onboarding and admin/CRO browser journeys against the real API, restarts the backend to verify Mongo persistence, then removes only that test project and volume. The Mongo integration tests create and drop a uniquely named database; they do not use the application database. Install the Playwright browser once with `npx playwright install chromium` before running browser tests. The uptime soak defaults to five minutes; set `UPTIME_SOAK_MS` (milliseconds), for example `86400000` for 24 hours, to run it longer. Its timeout scales with the selected duration.
+> [!NOTE]
+> Browser integration builds an isolated Docker project with its own Mongo volume, disables sample data, runs checkout/onboarding and Admin/CRO journeys, restarts the backend to verify persistence, then removes only that project and volume. Mongo integration creates and drops a uniquely named database; it does not use the application database.
 
-| Assignment requirement                          | Automated coverage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Remaining coverage                                                                                                |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Stage 1: payment/trial entry and idempotency    | Captured and trial payments share onboarding; failed payments do not start it; concurrent retries and unique indexes are tested against replica-set Mongo; transaction rollback is verified.                                                                                                                                                                                                                                                                                                               | None for the listed payment pipeline behavior.                                                                    |
-| Stage 2: secure parent onboarding notifications | Secure token hash/expiry, multi-channel queue content, quiet-hour exemption and OTP-protected parent/student forms are covered; isolated browser journey uses real payment API, secure token, backend-generated OTPs in SMS/WhatsApp mock inboxes, and form submission.                                                                                                                                                                                                                                    | Live external providers remain mocked by design.                                                                  |
-| Stage 3: parent follow-ups                      | Reminder policies, escalation, quiet-hour deferral and settings validation are tested; stale notification recovery is verified after Mongo reconnect; the Mongo scheduler is run repeatedly over 30 simulated days to verify daily idempotency and counters; isolated Docker integration holds the backend up for five real minutes with health and Mongo checks every five seconds, then confirms a due parent reminder is processed.                                                                     | Multi-day wall-clock runtime is not held during the automated suite.                                              |
-| Stage 4: app install and access                 | Parent and student receive app-access links, with no student onboarding link; real browser test verifies both app-access links, app-download screen and parent Continue on web; student first login activates.                                                                                                                                                                                                                                                                                             | Live external providers remain mocked by design.                                                                  |
-| Stage 5: adaptive questions                     | Yes/No branching, validation, draft/publish versions and multi-select constraints are covered; browser verifies student branching and admin edits/previews the visual flow; Mongo verifies answer persistence and setup completion.                                                                                                                                                                                                                                                                        | None for the listed branching and submission behavior.                                                            |
-| Stage 6: engagement                             | Student nudges, parent follow-up, inactivity escalation, and upcoming/missed session notifications are tested; Mongo-backed daily scheduler is advanced across 30 simulated days with duplicate runs per day; CRO engagement view is browser-tested; the five-minute uptime soak confirms the live scheduler continues processing a due reminder.                                                                                                                                                          | Multi-day wall-clock process uptime is not held during the automated suite.                                       |
-| Admin operations                                | Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, parent directory, link request send, contact review, notification retry, engagement schedule/complete, and persistent CRO create/edit/status/auto-assignment/student-reassignment workflows; CRO profile tabs use real escalation and notification activity data; API checks idempotency and state after backend restart. | No remaining browser coverage gap for the current admin workflows.                                                |
-| Delivery, restart, timezone and security        | Provider retry/fallback, manual notification retry, paused service queueing, completed-action skip, IST quiet-hour boundaries, quiet-hour exempt CRO OTP, secure token hashing/expiry, Mongo transaction rollback, recovery after reconnect, concurrent worker delivery idempotency, and API session/student/payment persistence across a real backend container restart; admin browser verifies persisted CRO and notification changes.                                                                   | External provider network failures are represented by the mock provider; multi-day wall-clock uptime is not held. |
-| CRO access and app interfaces                   | OTP role validation; real Mongo-backed CRO dashboard, directory, parent grouping, attention, engagement, staff notifications/read state and per-student notification/resend scope; browser signs in with OTP read from the real mock email inbox and verifies assigned-only views and module access.                                                                                                                                                                                                       | External email provider delivery remains mocked by design.                                                        |
+Install Chromium once before running browser tests:
+
+```sh
+npx playwright install chromium
+```
+
+The uptime soak runs for five minutes by default. Set `UPTIME_SOAK_MS` in milliseconds to change the duration; for example, `86400000` runs it for 24 hours. The test timeout scales with the selected duration.
+
+## Coverage overview
+
+| Requirement area                          | Coverage state                                          | Remaining limit                                                                  |
+| ----------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Stages 1, 5                               | Covered                                                 | None for listed behavior                                                         |
+| Stages 2, 4                               | Covered with mock providers                             | External delivery remains simulated                                              |
+| Stages 3, 6                               | Covered with simulated time and five-minute uptime soak | Multi-day wall-clock runtime is not held during the suite                        |
+| Admin operations                          | Browser workflows covered                               | No remaining browser gap for current Admin workflows                             |
+| Delivery, restart, timezone, and security | Unit, Mongo, and browser integration coverage           | External provider outages are represented by mocks; multi-day uptime is not held |
+| CRO access and app interfaces             | Mongo-backed API and browser journeys                   | External email delivery remains mocked                                           |
+
+## Requirement details
+
+### Stage 1 — Payment/trial entry and idempotency
+
+Captured and trial payments share onboarding; failed payments do not start it. Concurrent retries, unique indexes, and transaction rollback are tested against replica-set Mongo.
+
+**Remaining coverage:** None for the listed payment pipeline behavior.
+
+### Stage 2 — Secure parent onboarding notifications
+
+Secure token hashing/expiry, multi-channel queue content, quiet-hour exemption, and OTP-protected parent/student forms are covered. An isolated browser journey uses the real payment API and secure token, reads backend-generated OTPs from the SMS/WhatsApp mock inboxes, and submits the form.
+
+**Remaining coverage:** Live external providers remain mocked by design.
+
+### Stage 3 — Parent follow-ups
+
+Reminder policies, escalation, quiet-hour deferral, and settings validation are tested. Stale notification recovery is verified after Mongo reconnect. The Mongo scheduler runs repeatedly over 30 simulated days to verify daily idempotency and counters. An isolated Docker integration holds the backend up for five real minutes with health and Mongo checks every five seconds, then confirms a due parent reminder is processed.
+
+**Remaining coverage:** Multi-day wall-clock runtime is not held during the automated suite.
+
+### Stage 4 — App install and access
+
+Parent and student receive app-access links, with no student onboarding link. A real browser test verifies both app-access links, the app-download screen, and parent Continue on web. Student first login activates the student.
+
+**Remaining coverage:** Live external providers remain mocked by design.
+
+### Stage 5 — Adaptive questions
+
+Yes/No branching, validation, draft/publish versions, and multi-select constraints are covered. Browser checks verify student branching and Admin edits/previews of the visual flow. Mongo checks answer persistence and setup completion.
+
+**Remaining coverage:** None for the listed branching and submission behavior.
+
+### Stage 6 — Engagement
+
+Student nudges, parent follow-up, inactivity escalation, and upcoming/missed session notifications are tested. The Mongo-backed daily scheduler advances across 30 simulated days with duplicate runs per day. The CRO engagement view is browser-tested, and the five-minute uptime soak confirms the live scheduler continues processing a due reminder.
+
+**Remaining coverage:** Multi-day wall-clock process uptime is not held during the automated suite.
+
+### Admin operations
+
+Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, the parent directory, link-request sending, contact review, notification retry, and engagement scheduling/completion. Persistent CRO create/edit/status/auto-assignment/student-reassignment workflows are covered. CRO profile tabs use real escalation and notification activity data; API checks verify idempotency and state after backend restart.
+
+**Remaining coverage:** No remaining browser coverage gap for the current Admin workflows.
+
+### Delivery, restart, timezone, and security
+
+Coverage includes provider retry/fallback, manual notification retry, paused-service queueing, completed-action skip, IST quiet-hour boundaries, quiet-hour-exempt CRO OTP, secure token hashing/expiry, Mongo transaction rollback, recovery after reconnect, concurrent worker delivery idempotency, and API session/student/payment persistence across a real backend container restart. Admin browser checks verify persisted CRO and notification changes.
+
+**Remaining coverage:** External provider network failures are represented by the mock provider; multi-day wall-clock uptime is not held.
+
+### CRO access and app interfaces
+
+Coverage includes OTP role validation; the real Mongo-backed CRO dashboard, directory, parent grouping, attention, engagement, staff notifications/read state, and per-student notification/resend scope. A browser signs in using an OTP read from the real mock email inbox and verifies assigned-only views and module access.
+
+**Remaining coverage:** External email provider delivery remains mocked by design.
 
 ## Test files
+
+<details>
+<summary>Backend unit, controller, and Mongo integration tests</summary>
 
 - `apps/backend/test/payments/payment-pipeline.service.test.js`
 - `apps/backend/test/notifications/workflow.service.test.js`
@@ -33,6 +118,12 @@ The browser integration command builds a separate Docker Compose project with it
 - `apps/backend/test/automation/automation.controller.test.js`
 - `apps/backend/test/engagement/reminder-scheduler.test.js`
 - `apps/backend/test/integration/mongo.integration.test.js`
+
+</details>
+
+<details>
+<summary>Browser and service integration tests</summary>
+
 - `apps/e2e/tests/client-journeys.spec.js`
 - `apps/e2e/tests/admin-mocks.spec.js`
 - `apps/e2e/tests/admin-workflows.spec.js`
@@ -43,3 +134,5 @@ The browser integration command builds a separate Docker Compose project with it
 - `apps/e2e/integration/admin-fixture.js`
 - `apps/e2e/integration/uptime-fixture.js`
 - `apps/e2e/integration/uptime.integration.spec.js`
+
+</details>

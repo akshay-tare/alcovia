@@ -1,3 +1,9 @@
+/**
+ * Core Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminWorkspaceController } from '../../controllers/admin/core.controller.js';
 export function registerAdminWorkspaceRoutes(app, dependencies) {
   const controller = createAdminWorkspaceController(dependencies);

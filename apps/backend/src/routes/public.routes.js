@@ -1,3 +1,9 @@
+/**
+ * Public Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { registerPaymentRoutes } from './payments/payments.routes.js';
 import { registerOnboardingRoutes } from './onboarding/client-onboarding.routes.js';
 import { registerClientAuthRoutes } from './auth/client-auth.routes.js';

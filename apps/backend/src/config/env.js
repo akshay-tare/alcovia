@@ -1,3 +1,9 @@
+/**
+ * Env — backend configuration module.
+ *
+ * Centralizing environment and connection setup keeps runtime assumptions consistent across startup, jobs, and tests.
+ */
+
 import dotenv from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

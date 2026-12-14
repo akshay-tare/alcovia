@@ -1,3 +1,9 @@
+/**
+ * Auth Gate — Admin workspace page.
+ *
+ * This module presents one operational workflow; the backend remains the source of truth for persisted records and role-scoped access.
+ */
+
 import React, { useState } from 'react';
 import {
   ShieldCheck,

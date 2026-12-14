@@ -1,3 +1,9 @@
+/**
+ * Questions Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createAdminQuestionsController } from '../../controllers/questions/questions.controller.js';
 export function registerAdminQuestionsRoutes(app, dependencies) {
   const controller = createAdminQuestionsController(dependencies);

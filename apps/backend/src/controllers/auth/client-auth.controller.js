@@ -1,3 +1,9 @@
+/**
+ * Client Auth Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createClientAuthController(dependencies) {
   const {
     asyncRoute,
@@ -16,6 +22,8 @@ export function createClientAuthController(dependencies) {
     randomUUID,
   } = dependencies;
   const getAuthAccessContext = asyncRoute(async (req, res) => {
+    // The access link carries role, student, and phone context. Re-check those
+    // values against the live record so an old link cannot outlive changed contact data.
     const accessToken = String(req.params?.token || '');
     const access = await models.appAccessTokens.findOne({
       tokenHash: hash(accessToken),
@@ -65,6 +73,8 @@ export function createClientAuthController(dependencies) {
       : null;
     if (accessToken && !access)
       return res.status(410).json({ error: 'This app access link is invalid or expired.' });
+    // Matching both the selected role and normalized mobile prevents a parent
+    // number from authenticating as a student (or vice versa).
     const student = await models.students.findOne(
       {
         ...(access ? { _id: access.studentId } : {}),
@@ -84,6 +94,8 @@ export function createClientAuthController(dependencies) {
       return res.status(404).json({
         error: `No ${role} account is available for this mobile number. Check the selected account type and number.`,
       });
+    // Reaching OTP login proves the student has opened the app. First-login
+    // onboarding is still gated on firstLoginAt after OTP verification.
     if (role === 'student' && !student.appInstalledAt)
       await models.students.updateOne(
         {

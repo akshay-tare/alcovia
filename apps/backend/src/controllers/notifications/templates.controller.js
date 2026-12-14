@@ -1,3 +1,9 @@
+/**
+ * Templates Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createAdminTemplatesController(dependencies) {
   const { asyncRoute, models, now, randomUUID } = dependencies;
   const getAdminTemplates = asyncRoute(async (_req, res) => {

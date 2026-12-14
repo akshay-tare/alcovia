@@ -1,3 +1,9 @@
+/**
+ * System Data Service — backend domain service.
+ *
+ * This module owns reusable workflow rules so callers can share the same state transitions and safeguards.
+ */
+
 import { defaultSettings, ensureMessageTemplates } from '../notifications/workflow.service.js';
 import { defaultQuestionFlow } from '../questions/question-flow.service.js';
 

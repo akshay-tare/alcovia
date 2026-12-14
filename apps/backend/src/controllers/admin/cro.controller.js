@@ -1,3 +1,9 @@
+/**
+ * Cro Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 export function createCroController(dependencies) {
   const {
     asyncRoute,
@@ -20,6 +26,8 @@ export function createCroController(dependencies) {
       return res.status(404).json({
         error: 'CRO account not found.',
       });
+    // Scope the database query itself, not only the rows shown in React. This
+    // is the access boundary that prevents a CRO from reading another CRO's families.
     const students = await models.students
       .find(croStudentScope(cro))
       .sort({

@@ -1,3 +1,9 @@
+/**
+ * Flow Progress — reusable client component.
+ *
+ * Shared presentation keeps common onboarding and app interactions consistent without coupling separate routes.
+ */
+
 import React from 'react';
 
 export default function FlowProgress({ items, active }) {

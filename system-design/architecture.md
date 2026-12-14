@@ -4,6 +4,22 @@
 
 Alcovia automates the path from a successful mock payment or an Admin trial through parent onboarding, student first login, adaptive onboarding questions, and ongoing engagement. The Admin workspace is the operational console. The Mocks workspace stands in for payment, SMS, WhatsApp, and email providers and exposes notification deliveries in receiver inboxes.
 
+> [!NOTE]
+> This repository contains four independently built applications. The three React frontends share one backend API and do not connect to MongoDB directly.
+
+## On this page
+
+- [Context and container view](#context-and-container-view)
+- [Frontend boundaries](#frontend-boundaries)
+  - [Client](#client)
+  - [Admin](#admin)
+  - [Mocks](#mocks)
+- [Backend responsibilities](#backend-responsibilities)
+- [Persistence and consistency](#persistence-and-consistency)
+- [Notification and staff event paths](#notification-and-staff-event-paths)
+- [Deployment topology](#deployment-topology)
+- [Current limitations and scale path](#current-limitations-and-scale-path)
+
 The four applications are independently built and deployed from one repository:
 
 | Application | Runtime                    | Main responsibility                                                                                 |

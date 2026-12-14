@@ -1,3 +1,9 @@
+/**
+ * Mock Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createMockController } from '../../controllers/mocks/mock.controller.js';
 export function registerMockRoutes(app, dependencies) {
   const controller = createMockController(dependencies);

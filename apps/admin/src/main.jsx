@@ -1,3 +1,9 @@
+/**
+ * Main — Admin application module.
+ *
+ * This module supports the Admin workspace while keeping application-wide behavior reusable across pages.
+ */
+
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './ui.jsx';

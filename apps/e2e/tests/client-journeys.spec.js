@@ -1,3 +1,9 @@
+/**
+ * Client Journeys — browser tests
+ *
+ * Cover public login and onboarding routes plus authenticated parent and student navigation in a real browser.
+ */
+
 import { test, expect } from '@playwright/test';
 
 test('parent onboarding verifies, submits both forms, and offers app download and web access', async ({

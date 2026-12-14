@@ -1,3 +1,9 @@
+/**
+ * Admin Fixture — integration test fixture
+ *
+ * Reusable authenticated Admin setup keeps browser scenarios focused on workflows rather than login mechanics.
+ */
+
 import { execFileSync } from 'node:child_process';
 import { composeArgs } from './docker.js';
 

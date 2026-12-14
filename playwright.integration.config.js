@@ -1,3 +1,9 @@
+/**
+ * Playwright Integration Config — Playwright test configuration.
+ *
+ * Keeping browser targets and lifecycle settings centralized makes local and CI journeys run against the intended services.
+ */
+
 import { defineConfig, devices } from '@playwright/test';
 import { mocksUrl } from './apps/e2e/integration/urls.js';
 

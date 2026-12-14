@@ -1,3 +1,9 @@
+/**
+ * Real Onboarding Journey — integration tests
+ *
+ * Follow payment through recipient verification and app access to protect the multi-step workflow across real services.
+ */
+
 import { test, expect } from '@playwright/test';
 import { apiUrl, clientUrl } from './urls.js';
 

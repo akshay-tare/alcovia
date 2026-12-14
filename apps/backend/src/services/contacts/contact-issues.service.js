@@ -1,3 +1,9 @@
+/**
+ * Contact Issues Service — backend domain service.
+ *
+ * This module owns reusable workflow rules so callers can share the same state transitions and safeguards.
+ */
+
 export async function recordContactIssue(
   models,
   { source, idempotencyKey, parent, invalidFields, reason, now },

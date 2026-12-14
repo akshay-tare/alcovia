@@ -1,3 +1,9 @@
+/**
+ * Notification Bell — reusable Admin component.
+ *
+ * Shared interaction and presentation stay consistent across workspaces when this behavior is implemented once.
+ */
+
 import React, { useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { staffFetch } from '../services/staffSession.js';

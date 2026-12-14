@@ -1,3 +1,9 @@
+/**
+ * Admin Dashboard — Admin application shell.
+ *
+ * This module coordinates workspace navigation and session boundaries while keeping each page focused on its own task.
+ */
+
 import ParentsPage from '../pages/ParentsPage.jsx';
 import OverviewPage from '../pages/OverviewPage.jsx';
 import AutomationPage from '../pages/AutomationPage.jsx';
@@ -42,6 +48,8 @@ import {
   CROManagementPage,
   CROProfilePage,
 } from '../workspaces.jsx';
+// This list drives visible navigation only. The backend still checks each
+// endpoint's staff role and CRO assignment; hiding a menu item is not security.
 const menu = [
   ['Overview', House],
   ['Students', UsersRound],

@@ -1,3 +1,9 @@
+/**
+ * Student App Pages — student application page.
+ *
+ * This view presents student progress and actions from the authenticated API session so multiple clients see the same durable state.
+ */
+
 import React from 'react';
 import {
   House,

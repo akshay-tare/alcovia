@@ -1,3 +1,9 @@
+/**
+ * Workflow Service — backend domain service.
+ *
+ * This module owns reusable workflow rules so callers can share the same state transitions and safeguards.
+ */
+
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 export const channels = ['email', 'sms', 'whatsapp'];
 const quietHoursExemptActions = ['parent-onboarding', 'app-download', 'otp', 'cro-login-otp'];
@@ -429,6 +435,8 @@ export async function queueNotification(models, input, session) {
     createdAt: now(),
     updatedAt: now(),
   };
+  // A retried business action must reuse its first queue record; the unique
+  // dedupe key prevents duplicate sends when payment or onboarding is replayed.
   await models.notifications.updateOne(
     {
       dedupeKey: notification.dedupeKey,
@@ -461,6 +469,8 @@ export async function createToken(
   { studentId, flow, recipient, lifetimeDays = 7 },
   session,
 ) {
+  // Store only a digest. The raw bearer token is returned once for the link and
+  // cannot be recovered from MongoDB if the database is later inspected.
   const token = makeToken();
   const createdAt = now();
   await models.onboardingTokens.insertOne(
@@ -530,6 +540,8 @@ export async function sendParentOnboardingLink(
       {
         studentId,
         action: 'parent-onboarding',
+        // The initial setup link is the action that starts onboarding; quiet
+        // hours apply to later reminders, so a successful payment is acted on promptly.
         respectQuietHours: false,
         template: 'parent-onboarding',
         variables: {
@@ -648,6 +660,8 @@ export async function isQuietTime(settings, instant = now()) {
     .map(Number);
   const start = sh * 60 + sm,
     end = eh * 60 + em;
+  // The second branch represents a window that crosses midnight (for example,
+  // 22:00–07:00), which a simple start/end comparison would get wrong.
   return start <= end ? current >= start && current < end : current >= start || current < end;
 }
 export async function nextAllowedTime(settings, instant = now()) {
@@ -695,6 +709,8 @@ async function actionAlreadyComplete(models, notification) {
     _id: notification.studentId,
   });
   if (!student) return true;
+  // Evaluate guards at send time, not when queued: the recipient may have
+  // completed the requested action while this message was waiting for a service.
   if (notification.guard === 'parent-not-submitted')
     return Boolean(
       student.parentSubmittedAt ||
@@ -760,6 +776,8 @@ export async function processQueue(models, { onFailed } = {}) {
             }
           : {}),
       };
+      // Claim with one atomic state change so multiple worker processes cannot
+      // deliver the same queued record at the same time.
       const item = await models.notifications.findOneAndUpdate(
         queueFilter,
         {
@@ -778,6 +796,8 @@ export async function processQueue(models, { onFailed } = {}) {
       );
       if (!item) break;
       try {
+        // If a process stopped after writing the inbox item but before marking
+        // delivery, repair the queue status instead of creating another message.
         const priorMessage = await models.mockMessages.findOne({ notificationId: item._id });
         if (priorMessage) {
           await models.notifications.updateOne(
@@ -798,6 +818,8 @@ export async function processQueue(models, { onFailed } = {}) {
         const student = item.studentId
           ? await models.students.findOne({ _id: item.studentId })
           : null;
+        // OTPs are required to complete an explicit login attempt, so pausing
+        // background automation must not block them.
         if (student?.automationPaused && item.action !== 'otp') {
           await models.notifications.updateOne(
             { _id: item._id },
@@ -827,6 +849,8 @@ export async function processQueue(models, { onFailed } = {}) {
           );
           continue;
         }
+        // Reload controls immediately before sending: Admin may pause the
+        // provider or change quiet hours while this item was waiting in queue.
         const currentSettings = await getSettings(models);
         const service = currentSettings.services?.[channel] || {};
         if (!service.enabled) {
@@ -880,6 +904,8 @@ export async function processQueue(models, { onFailed } = {}) {
           );
           throw new Error('Simulated provider failure');
         }
+        // Receiver accounts are provisioned lazily from the normalized address,
+        // so every delivered message appears in the matching mock inbox.
         const account = await accountFor(
           models,
           channel,
@@ -918,6 +944,8 @@ export async function processQueue(models, { onFailed } = {}) {
           },
         );
       } catch (error) {
+        // Retry with bounded exponential backoff. Once the configured limit is
+        // reached, mark the original failed and enqueue its fallback separately.
         const attempts = (item.attempts || 0) + 1;
         const maxAttempts = Number(settings.maxAttempts || 3);
         const status = attempts >= maxAttempts ? 'failed' : 'queued';

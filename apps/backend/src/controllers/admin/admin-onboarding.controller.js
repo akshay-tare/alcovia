@@ -1,3 +1,9 @@
+/**
+ * Admin Onboarding Controller — HTTP controller.
+ *
+ * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
+ */
+
 import {
   recordContactIssue,
   resolveContactIssue,
@@ -19,6 +25,8 @@ export function createAdminOnboardingController(dependencies) {
   } = dependencies;
   const postAdminStudentsTrial = asyncRoute(async (req, res) => {
     const { parent, studentName = '', cro = 'Unassigned', idempotencyKey } = req.body || {};
+    // Trials use the same onboarding pipeline as captured payments, but retain
+    // a separate idempotency namespace and are explicitly marked as Admin-created.
     if (!idempotencyKey || !/^[\w:.-]{8,160}$/.test(idempotencyKey))
       return res.status(400).json({
         error:

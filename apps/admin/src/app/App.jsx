@@ -1,3 +1,9 @@
+/**
+ * App — Admin application shell.
+ *
+ * This module coordinates workspace navigation and session boundaries while keeping each page focused on its own task.
+ */
+
 import { useEffect, useState } from 'react';
 import { AuthGate, readStaffSession, clearStaffSession, staffFetch } from '../auth.jsx';
 import AdminDashboard from './AdminDashboard.jsx';

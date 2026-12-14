@@ -2,6 +2,17 @@
 
 This document describes the current state transitions and the persistence points that make each step restart-safe. Mock-provider sends are shown as notification queue deliveries; the app does not contact Razorpay, SMTP, SMS, or WhatsApp providers.
 
+## On this page
+
+1. [Payment or Admin trial to parent onboarding](#1-payment-or-admin-trial-to-parent-onboarding)
+2. [Secure parent onboarding](#2-secure-parent-onboarding)
+3. [App install, first login, and adaptive onboarding](#3-app-install-first-login-and-adaptive-onboarding)
+4. [Notification lifecycle](#4-notification-lifecycle)
+5. [Parent/app reminders and escalation](#5-parentapp-reminders-and-escalation)
+6. [Study logs and mentor sessions](#6-study-logs-and-mentor-sessions)
+7. [Staff assignment and notifications](#7-staff-assignment-and-notifications)
+8. [Pipeline stage source of truth](#8-pipeline-stage-source-of-truth)
+
 ## 1. Payment or Admin trial to parent onboarding
 
 Both entry paths use `createPaymentPipeline`. The payment mock accepts captured, pending, or failed state; only `captured` creates the onboarding pipeline. Admin trial creates a `trial` payment with zero amount and follows the same pipeline. A unique idempotency key and a Mongo transaction couple the payment, student, onboarding token, and initial queued messages.

@@ -1,3 +1,6 @@
+# Dockerfile — container build.
+# This file defines the runtime boundary for the service so its dependencies and startup behavior stay reproducible.
+
 FROM node:22-alpine
 
 WORKDIR /workspace

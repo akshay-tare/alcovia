@@ -1,3 +1,9 @@
+/**
+ * Notifications Page — Admin workspace page.
+ *
+ * This module presents one operational workflow; the backend remains the source of truth for persisted records and role-scoped access.
+ */
+
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import {

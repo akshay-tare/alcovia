@@ -1,3 +1,9 @@
+/**
+ * Cro Routes — HTTP route table.
+ *
+ * Keeping URL and middleware wiring separate makes public and protected entry points easy to audit without mixing them with response handling.
+ */
+
 import { createCroController } from '../../controllers/admin/cro.controller.js';
 export function registerCroRoutes(app, dependencies) {
   const { requireCro, requireRoles } = dependencies;
