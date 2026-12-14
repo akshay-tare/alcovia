@@ -435,13 +435,13 @@ export function TemplatesPage() {
             </div>
           ) : channel === 'whatsapp' ? (
             <div className="phone-whatsapp">
-              <div className="wa-mobile-head"><ChevronLeft className="wa-mobile-back" /><b>A</b><span className="wa-mobile-contact"><strong>Alcovia <BadgeCheck /></strong><small>Business account</small></span><Video /><Phone /><MoreVertical /></div>
+              <div className="wa-mobile-head"><ChevronLeft className="wa-mobile-back" /><img className="template-alcovia-avatar" src="/alcovia-mark.svg" alt="Alcovia" /><span className="wa-mobile-contact"><strong>Alcovia <BadgeCheck /></strong><small>Business account</small></span><Video /><Phone /><MoreVertical /></div>
               <div className="wa-mobile-wall"><span className="wa-mobile-date">TODAY</span><article className="wa-mobile-bubble">{rendered ? renderMessageWithLinks(rendered) : <em>Your message preview appears here.</em>}<small>10:30 AM <CheckCheck /></small></article></div>
               <div className="wa-mobile-compose"><Smile /><span>Message</span><Paperclip /><Mic /></div>
             </div>
           ) : (
             <div className="phone-imessage">
-              <div className="imessage-mobile-head"><span><ChevronLeft /><small>Messages</small></span><b>A</b><strong>Alcovia</strong><Info /></div>
+              <div className="imessage-mobile-head"><span><ChevronLeft /><small>Messages</small></span><img className="template-alcovia-avatar" src="/alcovia-mark.svg" alt="Alcovia" /><strong>Alcovia</strong><Info /></div>
               <div className="imessage-mobile-wall"><span>Today 10:30 AM</span><article>{rendered ? renderMessageWithLinks(rendered) : <em>Your message preview appears here.</em>}</article><small>Text Message • SMS</small></div>
               <div className="imessage-mobile-compose"><Plus /><span>Text Message • SMS</span><Mic /></div>
             </div>
