@@ -23,6 +23,8 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  Minimize2,
+  Scan,
   GripVertical,
   Trash2,
   Check,
@@ -89,13 +91,28 @@ export function QuestionsPage() {
     [previewNode, setPreviewNode] = React.useState(null),
     [previewAnswers, setPreviewAnswers] = React.useState({}),
     [zoom, setZoom] = React.useState(100),
-    [panMode, setPanMode] = React.useState(false);
+    [canvasHeight, setCanvasHeight] = React.useState(720),
+    [panMode, setPanMode] = React.useState(false),
+    [isFullscreen, setIsFullscreen] = React.useState(false),
+    [fullscreenFallback, setFullscreenFallback] = React.useState(false);
   const canvasRef = React.useRef(null),
+    canvasViewportRef = React.useRef(null),
+    flowEditorRef = React.useRef(null),
     dragRef = React.useRef(null),
     panRef = React.useRef(null),
     dirtyRef = React.useRef(false),
     saveTimer = React.useRef(null),
     flowRef = React.useRef(null);
+  const fitCanvas = React.useCallback(() => {
+    const viewport = canvasViewportRef.current;
+    if (!viewport) return;
+    const availableWidth = Math.max(1, viewport.clientWidth - 24),
+      availableHeight = Math.max(1, viewport.clientHeight - 24),
+      scale = Math.min(availableWidth / 900, availableHeight / 720),
+      fittedZoom = Math.max(60, Math.min(140, Math.floor(scale * 100)));
+    setZoom(fittedZoom);
+    setCanvasHeight(Math.max(720, Math.ceil(availableHeight / (fittedZoom / 100))));
+  }, []);
   const selectedNode = flow?.nodes.find((node) => node.id === selected) || null;
   const load = React.useCallback(async () => {
     try {
@@ -117,6 +134,41 @@ export function QuestionsPage() {
     load();
     return () => clearTimeout(saveTimer.current);
   }, [load]);
+  React.useEffect(() => {
+    if (!flow) return undefined;
+    const viewport = canvasViewportRef.current;
+    if (!viewport) return undefined;
+    const frame = window.requestAnimationFrame(fitCanvas),
+      resizeObserver = new ResizeObserver(fitCanvas);
+    resizeObserver.observe(viewport);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+    };
+  }, [flow?.id, fitCanvas]);
+  React.useEffect(() => {
+    const viewport = canvasViewportRef.current;
+    if (!viewport) return;
+    const availableHeight = Math.max(1, viewport.clientHeight - 24);
+    setCanvasHeight(Math.max(720, Math.ceil(availableHeight / (zoom / 100))));
+  }, [zoom, isFullscreen, fullscreenFallback]);
+  React.useEffect(() => {
+    const syncFullscreenState = () => {
+      setIsFullscreen(document.fullscreenElement === flowEditorRef.current);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(fitCanvas));
+    };
+    const exitFallbackOnEscape = (event) => {
+      if (event.key !== 'Escape' || !fullscreenFallback) return;
+      setFullscreenFallback(false);
+      setIsFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('keydown', exitFallbackOnEscape);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenState);
+      document.removeEventListener('keydown', exitFallbackOnEscape);
+    };
+  }, [fitCanvas, fullscreenFallback]);
   const markFlow = (updater) =>
     setFlow((current) => {
       const next = typeof updater === 'function' ? updater(current) : updater;
@@ -227,6 +279,23 @@ export function QuestionsPage() {
       setSaving(false);
     }
   };
+  const toggleFullscreen = async () => {
+    if (fullscreenFallback) {
+      setFullscreenFallback(false);
+      setIsFullscreen(false);
+      return;
+    }
+    try {
+      if (document.fullscreenElement === flowEditorRef.current) {
+        await document.exitFullscreen();
+      } else {
+        await flowEditorRef.current?.requestFullscreen();
+      }
+    } catch {
+      setFullscreenFallback(true);
+      setIsFullscreen(true);
+    }
+  };
   const openPreview = () => {
     setPreviewAnswers({});
     const question = flow.nodes.find((node) => node.id === flow.startNodeId);
@@ -285,8 +354,10 @@ export function QuestionsPage() {
     const rect = canvasRef.current.getBoundingClientRect(),
       scale = zoom / 100,
       { id, dx, dy } = dragRef.current;
-    const x = Math.max(0, Math.min(820, (event.clientX - rect.left) / scale - dx)),
-      y = Math.max(0, Math.min(650, (event.clientY - rect.top) / scale - dy));
+    const movingNode = flowRef.current?.nodes.find((node) => node.id === id),
+      maxY = Math.max(0, canvasHeight - nodeHeight(movingNode || {})),
+      x = Math.max(0, Math.min(820, (event.clientX - rect.left) / scale - dx)),
+      y = Math.max(0, Math.min(maxY, (event.clientY - rect.top) / scale - dy));
     setFlow((current) => {
       const next = {
         ...current,
@@ -311,8 +382,8 @@ export function QuestionsPage() {
     panRef.current = null;
   };
   if (loading) return <section className="card settings-card">Loading question builder…</section>;
-  const nodeWidth = (node) => (node.type === 'start' || node.type === 'end' ? 180 : 360),
-    nodeHeight = (node) => (node.type === 'start' || node.type === 'end' ? 56 : 104);
+  const nodeWidth = (node) => (node.type === 'start' || node.type === 'end' ? 128 : 260),
+    nodeHeight = (node) => (node.type === 'start' || node.type === 'end' ? 36 : 70);
   const getEdges = () =>
     flow.nodes.flatMap((node) => {
       if (node.type === 'start') {
@@ -428,7 +499,10 @@ export function QuestionsPage() {
             : 'Draft not published'}
         </small>
       </div>
-      <div className="flow-editor-layout">
+      <div
+        className={`flow-editor-layout ${fullscreenFallback ? 'fullscreen-fallback' : ''}`}
+        ref={flowEditorRef}
+      >
         <section className="flow-canvas-card">
           <div className="flow-toolbar">
             <button
@@ -462,11 +536,19 @@ export function QuestionsPage() {
             <button onClick={() => setZoom((value) => Math.min(140, value + 10))}>
               <ZoomIn size={16} />
             </button>
-            <button onClick={() => setZoom(100)} title="Fit canvas">
-              <Maximize2 size={16} />
+            <button onClick={fitCanvas} title="Fit canvas" aria-label="Fit canvas">
+              <Scan size={15} />
+            </button>
+            <button
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit full screen' : 'Open full screen'}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Open full screen'}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
           </div>
           <div
+            ref={canvasViewportRef}
             className="flow-canvas-viewport"
             onPointerDown={beginPan}
             onPointerMove={handlePointerMove}
@@ -478,9 +560,15 @@ export function QuestionsPage() {
               className="flow-canvas-inner"
               style={{
                 transform: `scale(${zoom / 100})`,
+                height: canvasHeight,
               }}
             >
-              <svg className="flow-edge-layer" viewBox="0 0 900 720" preserveAspectRatio="none">
+              <svg
+                className="flow-edge-layer"
+                viewBox={`0 0 900 ${canvasHeight}`}
+                style={{ height: canvasHeight }}
+                preserveAspectRatio="none"
+              >
                 {getEdges().map((edge) => {
                   const midpoint = (edge.sy + edge.ty) / 2;
                   return (
