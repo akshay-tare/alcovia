@@ -5366,7 +5366,7 @@ body {
   }
 }
 
-/* Parent directory keeps each student's stage aligned with their name. */
+/* Parent directory keeps one compact family row and reveals linked students on demand. */
 .parent-directory-table {
   min-width: 1000px;
   table-layout: fixed;
@@ -5387,19 +5387,51 @@ body {
   width: 28%;
 }
 .parent-directory-table td {
-  vertical-align: top;
+  vertical-align: middle;
 }
 .parent-directory-table td:nth-child(2),
 .parent-directory-table td:nth-child(3) {
   white-space: nowrap;
 }
 .parent-directory-table td:nth-child(5) {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.parent-directory-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.parent-directory-name > b {
+  min-width: 0;
+}
+.parent-student-expander {
+  width: 23px;
+  height: 23px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #d8e3e8;
+  border-radius: 6px;
+  background: #fff;
+  color: #45616f;
+  cursor: pointer;
+}
+.parent-student-expander:hover,
+.parent-student-expander:focus-visible {
+  border-color: #0d7186;
+  background: #edf7f8;
+  color: #07576c;
+  outline: none;
+}
+.parent-row-expanded {
+  background: #f9fcfd;
 }
 .parent-student-list {
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
 .parent-student-item {
   min-height: 25px;
@@ -5426,6 +5458,33 @@ body {
   color: #71808a;
   font-size: 11px;
 }
+.parent-student-more {
+  color: #08728a;
+  font-size: 10px;
+  font-weight: 700;
+}
+.parent-student-more-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.parent-student-more-line .parent-student-expander {
+  width: 19px;
+  height: 19px;
+}
+.parent-student-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 3px 0 0;
+  border: 0;
+  background: transparent;
+  color: #08728a;
+  font: 650 10px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+.parent-student-collapse:hover { color: #064a5f; }
 
 @media (max-width: 760px) {
   .empty-state {

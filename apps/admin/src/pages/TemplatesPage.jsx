@@ -6,6 +6,7 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
+import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import {
   Archive,
   BadgeCheck,
@@ -75,24 +76,19 @@ function GmailMark() {
   );
 }
 
-// Use the familiar green WhatsApp badge in the template list so the channel
-// can be recognized at a glance among the stacked channel marks.
-function WhatsAppMark() {
+// Reuse the WhatsApp brand path at the requested size across every template
+// channel context so the handset stays aligned in tabs and preview captions.
+function WhatsAppMark({ size = 16 }) {
   return (
-    <svg className="whatsapp-brand-mark" viewBox="0 0 24 24" role="img" aria-label="WhatsApp">
-      <circle cx="12" cy="12" r="11" fill="#25D366" />
-      <path
-        fill="none"
-        stroke="#fff"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M18.2 11.8a6.2 6.2 0 0 1-9.15 5.43L6 18l.8-2.96A6.2 6.2 0 1 1 18.2 11.8Z"
-      />
-      <path
-        fill="#fff"
-        d="M9.3 8.45c-.18 0-.47.07-.71.34-.24.26-.92.9-.92 2.2s.94 2.56 1.07 2.73c.13.18 1.85 2.82 4.48 3.95.63.27 1.11.43 1.49.55.63.2 1.2.18 1.65.11.5-.07 1.55-.64 1.77-1.25.22-.62.22-1.15.15-1.26-.07-.11-.24-.18-.51-.31-.26-.14-1.55-.76-1.79-.85-.24-.09-.42-.13-.59.13-.18.27-.68.85-.83 1.03-.16.18-.31.2-.58.07-.27-.14-1.13-.42-2.15-1.33-.8-.71-1.34-1.58-1.5-1.84-.16-.27-.02-.41.12-.54.12-.12.27-.31.4-.47.13-.15.18-.27.27-.45.09-.18.04-.34-.03-.47-.07-.13-.6-1.44-.82-1.98-.22-.52-.43-.48-.59-.48z"
-      />
+    <svg
+      className="whatsapp-brand-mark"
+      width={size}
+      height={size}
+      viewBox={`0 0 ${faWhatsapp.icon[0]} ${faWhatsapp.icon[1]}`}
+      role="img"
+      aria-label="WhatsApp"
+    >
+      <path fill="currentColor" d={faWhatsapp.icon[4]} />
     </svg>
   );
 }

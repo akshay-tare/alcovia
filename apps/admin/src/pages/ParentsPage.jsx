@@ -35,6 +35,8 @@ import {
   X,
   GraduationCap,
   UserCheck,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 
 export default function ParentsPage(props) {
@@ -88,6 +90,7 @@ export default function ParentsPage(props) {
     createTrial,
   } = props;
   const [croFilter, setCroFilter] = React.useState('All CROs');
+  const [expandedParents, setExpandedParents] = React.useState(() => new Set());
   const filteredParents = parents.filter((parent) =>
     (croFilter === 'All CROs' || (parent.cro || 'Unassigned') === croFilter) &&
     [parent.name, parent.email, parent.phone].some((value) =>
@@ -138,7 +141,7 @@ export default function ParentsPage(props) {
           </thead>
           <tbody>
             {pagination.rows.map((parent) => (
-                <tr key={parent._id}>
+                <tr key={parent._id} className={expandedParents.has(parent._id) ? 'parent-row-expanded' : ''}>
                   <td>
                     <b>{parent.name || 'Unnamed parent'}</b>
                   </td>
@@ -148,7 +151,9 @@ export default function ParentsPage(props) {
                   <td>
                     {parent.students?.length ? (
                       <div className="parent-student-list">
-                        {parent.students.map((student) => (
+                        {(parent.students.length > 1 && !expandedParents.has(parent._id)
+                          ? parent.students.slice(0, 1)
+                          : parent.students).map((student) => (
                           <div className="parent-student-item" key={student.id}>
                             <b>{student.name || 'Student'}</b>
                             <span
@@ -165,6 +170,35 @@ export default function ParentsPage(props) {
                             </span>
                           </div>
                         ))}
+                        {parent.students.length > 1 && !expandedParents.has(parent._id) && (
+                          <div className="parent-student-more-line">
+                            <span className="parent-student-more">+{parent.students.length - 1} more students</span>
+                            <button
+                              className="parent-student-expander"
+                              type="button"
+                              aria-label={`Expand students for ${parent.name || 'parent'}`}
+                              aria-expanded="false"
+                              onClick={() => setExpandedParents((current) => new Set(current).add(parent._id))}
+                            >
+                              <ChevronRight size={15} />
+                            </button>
+                          </div>
+                        )}
+                        {parent.students.length > 1 && expandedParents.has(parent._id) && (
+                          <button
+                            className="parent-student-collapse"
+                            type="button"
+                            aria-label={`Collapse students for ${parent.name || 'parent'}`}
+                            aria-expanded="true"
+                            onClick={() => setExpandedParents((current) => {
+                              const next = new Set(current);
+                              next.delete(parent._id);
+                              return next;
+                            })}
+                          >
+                            <ChevronDown size={13} /> Show fewer
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <span className="parent-no-students">No linked students</span>
