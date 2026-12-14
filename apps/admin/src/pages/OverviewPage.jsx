@@ -66,16 +66,46 @@ export default function OverviewPage({
   const totalByStage = stages.reduce((sum, item) => sum + number(item.count), 0);
   const nonEmptyStages = stages.filter((item) => number(item.count) > 0);
   let stageCursor = 0;
+  // Keep the stage ranges so the donut can identify the exact segment under the pointer.
+  const stageSegments = nonEmptyStages.map((item) => {
+    const start = stageCursor;
+    stageCursor += (number(item.count) / totalByStage) * 100;
+    return { item, start, end: stageCursor };
+  });
   // Build the stage distribution as CSS segments so the chart stays dependency-free.
   const donutBackground = totalByStage
-    ? `conic-gradient(${nonEmptyStages
-        .map((item) => {
-          const start = stageCursor;
-          stageCursor += (number(item.count) / totalByStage) * 100;
-          return `${stageColor(item._id)} ${start}% ${stageCursor}%`;
-        })
+    ? `conic-gradient(${stageSegments
+        .map(({ item, start, end }) => `${stageColor(item._id)} ${start}% ${end}%`)
         .join(', ')})`
     : '#e6edf1';
+
+  const handleDonutPointer = (event) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const centerX = bounds.left + bounds.width / 2;
+    const centerY = bounds.top + bounds.height / 2;
+    const offsetX = event.clientX - centerX;
+    const offsetY = event.clientY - centerY;
+    const distanceFromCenter = Math.hypot(offsetX, offsetY);
+
+    // The center hole describes the total; the colored ring maps to individual stages.
+    if (distanceFromCenter < bounds.width * 0.33) {
+      setActiveStage('all');
+      return;
+    }
+
+    // CSS conic gradients begin at 12 o'clock and progress clockwise.
+    const degrees = (Math.atan2(offsetY, offsetX) * (180 / Math.PI) + 450) % 360;
+    const percentage = (degrees / 360) * 100;
+    const segment = stageSegments.find(
+      ({ start, end }) => percentage >= start && percentage < end,
+    );
+    setActiveStage(segment?.item._id || 'all');
+  };
+  const activeStageRecord = stages.find((item) => item._id === activeStage);
+  const activeStageCount = number(activeStageRecord?.count);
+  const activeStagePercentage = totalByStage
+    ? Math.round((activeStageCount / totalByStage) * 100)
+    : 0;
 
   const activity = overview?.activity || [];
   const rawChartMaximum = Math.max(
@@ -283,7 +313,8 @@ export default function OverviewPage({
               aria-label={`Students by stage, ${totalByStage} total`}
               role="img"
               tabIndex="0"
-              onMouseEnter={() => setActiveStage('all')}
+              onMouseEnter={handleDonutPointer}
+              onMouseMove={handleDonutPointer}
               onMouseLeave={() => setActiveStage(null)}
               onFocus={() => setActiveStage('all')}
               onBlur={() => setActiveStage(null)}
@@ -326,7 +357,8 @@ export default function OverviewPage({
                   <>
                     <b>{activeStage}</b>
                     <span>
-                      {number(stages.find((item) => item._id === activeStage)?.count).toLocaleString('en-IN')} students
+                      {activeStageCount.toLocaleString('en-IN')} students ·{' '}
+                      {activeStagePercentage}% of pipeline
                     </span>
                   </>
                 )}

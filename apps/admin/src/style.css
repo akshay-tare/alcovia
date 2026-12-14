@@ -6613,6 +6613,7 @@ body {
   flex: 0 0 128px;
   width: 128px;
   height: 128px;
+  cursor: help;
 }
 .overview-donut:after {
   width: 84px;
