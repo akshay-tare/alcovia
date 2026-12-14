@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { mocksUrl } from './apps/e2e/integration/urls.js';
 
 export default defineConfig({
   testDir: './apps/e2e/integration',
@@ -12,7 +13,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     headless: true,
-    baseURL: 'http://localhost:5275',
+    baseURL: mocksUrl,
     trace: 'retain-on-failure',
   },
 });

@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { runCompose } from './docker.js';
 import { seedActiveAdminStudent, seedAdminAttentionItems } from './admin-fixture.js';
+import { adminUrl, apiUrl } from './urls.js';
 
 test('admin trial workflows and Mongo-backed sessions/data survive a backend container restart', async ({
   page,
 }) => {
-  const api = 'http://localhost:5300';
-  await page.goto('http://localhost:5274/');
+  const api = apiUrl;
+  await page.goto(`${adminUrl}/`);
   await page.getByLabel('Username').fill('integration-admin');
   await page.getByLabel('Password').fill('integration-test-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

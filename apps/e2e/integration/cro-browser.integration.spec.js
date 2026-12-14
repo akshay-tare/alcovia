@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { seedCroFixture } from './cro-fixture.js';
+import { adminUrl, apiUrl } from './urls.js';
 
 test('CRO signs in through the real mock email OTP and sees only assigned data in browser and APIs', async ({
   page,
@@ -89,12 +90,12 @@ test('CRO signs in through the real mock email OTP and sees only assigned data i
     ],
   });
 
-  await page.goto('http://localhost:5274/');
+  await page.goto(`${adminUrl}/`);
   await page.getByRole('button', { name: 'CRO', exact: true }).click();
   await page.getByLabel('Work email').fill(email);
   await page.getByRole('button', { name: 'Send sign-in code' }).click();
 
-  const inboxUrl = `http://localhost:5300/api/mock/inbox/email?address=${encodeURIComponent(email)}`;
+  const inboxUrl = `${apiUrl}/api/mock/inbox/email?address=${encodeURIComponent(email)}`;
   let otp;
   await expect
     .poll(async () => {
@@ -118,7 +119,7 @@ test('CRO signs in through the real mock email OTP and sees only assigned data i
   );
   expect(session?.role).toBe('cro');
   const headers = { authorization: `Bearer ${session.token}` };
-  const api = 'http://localhost:5300';
+  const api = apiUrl;
 
   for (const [endpoint, rows] of [
     ['/api/cro/dashboard', (body) => body.students],

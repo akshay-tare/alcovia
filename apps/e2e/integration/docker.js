@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 export const composeArgs = [
   'compose',
   '--project-name',
-  'alcovia-e2e-integration',
+  process.env.INTEGRATION_PROJECT_NAME || 'alcovia-e2e-integration',
   '-f',
   'apps/e2e/compose.integration.yaml',
 ];
