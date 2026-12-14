@@ -734,6 +734,44 @@ body {
     width: 100%;
   }
 }
+
+/* Keep each receiver screen focused on its actual app surface; Gmail starts with a tappable inbox. */
+.gmail-app { min-height: 480px; display: flex; flex-direction: column; }
+.gmail-workspace { flex: 1; min-height: 418px; display: flex; flex-direction: column; padding: 0 12px 12px; }
+.gmail-toolbar { flex: 0 0 48px; height: 48px; margin: 0 5px; }
+.gmail-toolbar strong { color: #202124; font-size: 14px; font-weight: 600; }
+.gmail-toolbar button:disabled { cursor: default; opacity: .58; }
+.gmail-inbox-table { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid #edf0f2; background: #fff; }
+.gmail-inbox-row { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #edf0f2; padding: 0 12px; background: #fff; color: #202124; text-align: left; font-family: Arial,sans-serif; }
+.gmail-inbox-row:hover { box-shadow: inset 0 0 0 1px #d5d9dd; background: #f7f8fa; }
+.gmail-inbox-row > svg { flex: 0 0 15px; color: #aeb4b8; }
+.gmail-row-sender { flex: 0 0 125px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-row-copy { min-width: 0; flex: 1; display: flex; gap: 5px; overflow: hidden; font-size: 11px; }
+.gmail-row-copy strong { flex: 0 0 auto; max-width: 48%; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-row-copy small { min-width: 0; overflow: hidden; color: #68737b; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-inbox-row time { flex: 0 0 auto; color: #5f6368; font-size: 10px; }
+.gmail-empty-row { padding: 32px 15px; color: #697780; text-align: center; font-size: 12px; }
+.gmail-message { flex: 1; overflow: auto; padding: 0 14px 14px; }
+.gmail-message h2 { overflow-wrap: anywhere; }
+.gmail-body { max-width: none; padding: 17px 0 20px 49px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gmail-body .provider-link { margin-top: 12px; background: transparent; color: #1a73e8; text-decoration: underline; text-underline-offset: 2px; }
+.whatsapp-app, .imessage-app { display: block; min-height: 480px; }
+.wa-thread, .imessage-thread { width: 100%; min-height: 480px; }
+.wa-wall { min-height: 350px; }
+.imessage-wall { min-height: 350px; }
+.provider-card .provider-link { border-radius: 4px; padding: 4px 0; background: transparent; color: #075e9b; font-size: 12px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.provider-card .message-url { color: #075e9b; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
+.wa-bubble .message-url, .wa-bubble .provider-link { color: #027eb5; }
+.imessage-bubble .message-url, .imessage-bubble .provider-link { color: #007aff; }
+@media (max-width: 620px) {
+  .gmail-row-sender { flex-basis: 85px; }
+  .gmail-row-copy { flex-direction: column; gap: 2px; }
+  .gmail-row-copy strong { max-width: 100%; }
+  .gmail-inbox-row { gap: 8px; padding: 0 7px; }
+  .gmail-toolbar { gap: 10px; }
+  .gmail-toolbar small { font-size: 9px; }
+  .gmail-body { padding-left: 0; }
+}
 .mock-brand {
   width: 100%;
   margin: 0 0 48px;
@@ -888,3 +926,49 @@ body {
   .wa-wall { padding: 15px 12px; }
   .imessage-wall { padding: 15px 12px; }
 }
+
+/* Inbox surfaces fill the app canvas; only Gmail uses a list/detail navigation state. */
+.gmail-app { min-height: 480px; display: flex; flex-direction: column; }
+.gmail-workspace { flex: 1; min-height: 418px; display: flex; flex-direction: column; padding: 0 12px 12px; }
+.gmail-toolbar { flex: 0 0 48px; height: 48px; margin: 0 5px; }
+.gmail-toolbar strong { color: #202124; font-size: 14px; font-weight: 600; }
+.gmail-toolbar button:disabled { cursor: default; opacity: .58; }
+.gmail-inbox-table { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid #edf0f2; background: #fff; }
+.gmail-inbox-row { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #edf0f2; padding: 0 12px; background: #fff; color: #202124; text-align: left; font-family: Arial,sans-serif; }
+.gmail-inbox-row:hover { box-shadow: inset 0 0 0 1px #d5d9dd; background: #f7f8fa; }
+.gmail-inbox-row > svg { flex: 0 0 15px; color: #aeb4b8; }
+.gmail-row-sender { flex: 0 0 125px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-row-copy { min-width: 0; flex: 1; display: flex; gap: 5px; overflow: hidden; font-size: 11px; }
+.gmail-row-copy strong { flex: 0 0 auto; max-width: 48%; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-row-copy small { min-width: 0; overflow: hidden; color: #68737b; text-overflow: ellipsis; white-space: nowrap; }
+.gmail-inbox-row time { flex: 0 0 auto; color: #5f6368; font-size: 10px; }
+.gmail-empty-row { padding: 32px 15px; color: #697780; text-align: center; font-size: 12px; }
+.gmail-message { flex: 1; overflow: auto; padding: 0 14px 14px; }
+.gmail-message h2 { overflow-wrap: anywhere; }
+.gmail-body { max-width: none; padding: 17px 0 20px 49px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gmail-body .provider-link { margin-top: 12px; background: transparent; color: #1a73e8; text-decoration: underline; text-underline-offset: 2px; }
+.whatsapp-app, .imessage-app { display: block; min-height: 480px; }
+.wa-thread, .imessage-thread { width: 100%; min-height: 480px; }
+.wa-wall, .imessage-wall { min-height: 350px; }
+.provider-card .provider-link { border-radius: 4px; padding: 4px 0; background: transparent; color: #075e9b; font-size: 12px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.provider-card .message-url { color: #075e9b; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
+.wa-bubble .message-url, .wa-bubble .provider-link { color: #027eb5; }
+.imessage-bubble .message-url, .imessage-bubble .provider-link { color: #007aff; }
+@media (max-width: 620px) {
+  .gmail-row-sender { flex-basis: 85px; }
+  .gmail-row-copy { flex-direction: column; gap: 2px; }
+  .gmail-row-copy strong { max-width: 100%; }
+  .gmail-inbox-row { gap: 8px; padding: 0 7px; }
+  .gmail-toolbar { gap: 10px; }
+  .gmail-toolbar small { font-size: 9px; }
+  .gmail-body { padding-left: 0; }
+}
+.gmail-wordmark .gmail-mark-icon { width: 24px; height: 18px; display: block; flex: 0 0 24px; }
+.gmail-wordmark { gap: 9px; }
+.wa-wall { background-color: #efeae2; background-image: url('/whatsapp-wallpaper.svg'); background-repeat: repeat; background-size: 240px 240px; }
+.gmail-inbox-row.is-unread { background: #fff; }
+.gmail-inbox-row.is-unread .gmail-row-sender,
+.gmail-inbox-row.is-unread .gmail-row-copy strong { color: #202124; font-weight: 700; }
+.gmail-inbox-row.is-read { background: #f4f6f8; color: #5f6368; }
+.gmail-inbox-row.is-read .gmail-row-sender,
+.gmail-inbox-row.is-read .gmail-row-copy strong { color: #5f6368; font-weight: 400; }

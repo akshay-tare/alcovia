@@ -5,9 +5,10 @@
  */
 import {
   Archive, ArrowLeft, ArrowRight, CheckCheck, ChevronDown, CircleHelp,
-  Ellipsis, Inbox, Mail, MessageCircle, MoreVertical, Paperclip, Plus,
-  Search, Send, Settings, Smartphone, Smile, Star, Trash2, Video,
+  Mail, MessageCircle, MoreVertical, Paperclip, Plus, Search, Settings,
+  Smartphone, Smile, Star, Trash2, Video,
 } from 'lucide-react';
+import { useState } from 'react';
 
 const formatTime = (value) => new Date(value).toLocaleTimeString([], {
   hour: 'numeric', minute: '2-digit',
@@ -31,39 +32,85 @@ function AccountBar({ account, accounts, channel, setAccount, setTab }) {
 
 function MessageLink({ message }) {
   if (!message.actionUrl) return null;
-  return <a className="provider-link" href={message.actionUrl}>Continue to Alcovia <ArrowRight size={14} /></a>;
+  return <a className="provider-link" href={message.actionUrl} target="_blank" rel="noreferrer">Continue securely <ArrowRight size={14} /></a>;
+}
+
+function GmailLogo() {
+  return (
+    <svg className="gmail-mark-icon" viewBox="0 0 24 18" role="img" aria-label="Gmail">
+      <rect x="2.5" y="2.5" width="19" height="13" rx="1.8" fill="#fff" stroke="#dadce0" />
+      <path d="M3.2 4 12 10.2 20.8 4" fill="none" stroke="#EA4335" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M3.2 4v10.2" fill="none" stroke="#4285F4" strokeWidth="2.5" />
+      <path d="M20.8 4v10.2" fill="none" stroke="#34A853" strokeWidth="2.5" />
+      <path d="M3.2 14.2h3" fill="none" stroke="#FBBC04" strokeWidth="2.5" />
+      <path d="M17.8 14.2h3" fill="none" stroke="#EA4335" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+function LinkedMessageText({ text }) {
+  const parts = String(text || '').split(/(https?:\/\/[^\s<>()]+)/gi);
+  return parts.map((part, index) => /^https?:\/\//i.test(part)
+    ? <a className="message-url" href={part} key={`${index}-${part}`} target="_blank" rel="noreferrer">{part}</a>
+    : part);
 }
 
 function GmailView({ messages, account }) {
-  const latest = messages[0];
+  const [selectedId, setSelectedId] = useState('');
+  const readStorageKey = `alcovia:mocks:gmail:read:${encodeURIComponent(account || 'unknown')}`;
+  const [readIds, setReadIds] = useState(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(readStorageKey) || '[]'));
+    } catch {
+      return new Set();
+    }
+  });
+  const ordered = [...messages].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const selected = ordered.find((message) => message._id === selectedId);
+  const markRead = (messageId) => {
+    setReadIds((current) => {
+      const next = new Set(current);
+      next.add(messageId);
+      localStorage.setItem(readStorageKey, JSON.stringify([...next]));
+      return next;
+    });
+  };
   return (
     <section className="gmail-app" aria-label="Gmail inbox preview">
       <header className="gmail-topbar">
-        <div className="gmail-wordmark"><span className="gmail-mark">M</span><span>Gmail</span></div>
+        <div className="gmail-wordmark"><GmailLogo /><span>Gmail</span></div>
         <div className="gmail-search"><Search size={19} /><span>Search mail</span><ChevronDown size={16} /></div>
         <div className="gmail-tools"><CircleHelp /><Settings /><span className="gmail-user">{account?.[0]?.toUpperCase() || 'A'}</span></div>
       </header>
       <div className="gmail-workspace">
-        <aside className="gmail-rail">
-          <button className="gmail-compose"><Plus size={18} /> Compose</button>
-          <button className="active"><Inbox size={17} /> Inbox <b>{messages.length}</b></button>
-          <button><Star size={17} /> Starred</button>
-          <button><Mail size={17} /> Snoozed</button>
-          <button><Send size={17} /> Sent</button>
-          <button><Ellipsis size={17} /> More</button>
-        </aside>
-        <div className="gmail-reading">
-          <div className="gmail-toolbar"><button aria-label="Back"><ArrowLeft /></button><button aria-label="Archive"><Archive /></button><button aria-label="Delete"><Trash2 /></button><span /> <small>{messages.length ? `1–${messages.length} of ${messages.length}` : 'No messages'}</small><button aria-label="More"><MoreVertical /></button></div>
-          {messages.map((message, index) => (
-            <article className="gmail-message" key={message._id}>
-              <h2>{message.subject || 'Alcovia notification'}</h2>
-              <div className="gmail-sender"><div className="gmail-avatar">{(message.from || 'A')[0].toUpperCase()}</div><div className="gmail-sender-meta"><b>{message.from || 'Alcovia'}</b><small>to {account} <ChevronDown size={13} /></small></div><time>{formatTime(message.createdAt)}</time><Star size={17} /><MoreVertical size={17} /></div>
-              <div className="gmail-body"><p>{message.body}</p><MessageLink message={message} /></div>
-              {index < messages.length - 1 && <div className="gmail-divider" />}
-            </article>
-          ))}
-          {latest && <div className="gmail-reply"><button>Reply</button><button>Forward</button></div>}
+        <div className="gmail-toolbar">
+          {selected && <button aria-label="Back to inbox" onClick={() => setSelectedId('')}><ArrowLeft /></button>}
+          {selected && <><button aria-label="Archive" disabled><Archive /></button><button aria-label="Delete" disabled><Trash2 /></button></>}
+          <strong>{selected ? selected.subject || 'Alcovia notification' : 'Inbox'}</strong>
+          <span />
+          <small>{ordered.length ? `${ordered.length} message${ordered.length === 1 ? '' : 's'}` : 'No messages'}</small>
+          <button aria-label="More" disabled><MoreVertical /></button>
         </div>
+        {selected ? (
+          <article className="gmail-message">
+            <h2>{selected.subject || 'Alcovia notification'}</h2>
+            <div className="gmail-sender"><div className="gmail-avatar">{(selected.from || 'A')[0].toUpperCase()}</div><div className="gmail-sender-meta"><b>{selected.from || 'Alcovia'}</b><small>to {account} <ChevronDown size={13} /></small></div><time>{formatTime(selected.createdAt)}</time><Star size={17} /><MoreVertical size={17} /></div>
+            <div className="gmail-body"><p><LinkedMessageText text={selected.body} /></p><MessageLink message={selected} /></div>
+            <div className="gmail-reply"><button disabled>Reply</button><button disabled>Forward</button></div>
+          </article>
+        ) : (
+          <div className="gmail-inbox-table" role="list" aria-label="Inbox messages">
+            {ordered.map((message) => (
+              <button className={`gmail-inbox-row ${readIds.has(message._id) || message.isRead || message.readAt ? 'is-read' : 'is-unread'}`} key={message._id} role="listitem" onClick={() => { markRead(message._id); setSelectedId(message._id); }}>
+                <Star size={15} aria-hidden="true" />
+                <b className="gmail-row-sender">{message.from || 'Alcovia'}</b>
+                <span className="gmail-row-copy"><strong>{message.subject || 'Alcovia notification'}</strong><small>{message.body}</small></span>
+                <time>{formatTime(message.createdAt)}</time>
+              </button>
+            ))}
+            {!ordered.length && <p className="gmail-empty-row">No messages in this inbox.</p>}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -74,16 +121,11 @@ function WhatsAppView({ messages }) {
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="whatsapp-app" aria-label="WhatsApp inbox preview">
-      <aside className="wa-list">
-        <div className="wa-list-head"><h2>WhatsApp</h2><div><MessageCircle /><MoreVertical /></div></div>
-        <div className="wa-search"><Search size={16} /><span>Search or start new chat</span></div>
-        <div className="wa-chat-row selected"><div className="wa-avatar">A</div><div className="wa-chat-summary"><b>Alcovia</b><span>{ordered.at(-1)?.body || 'No messages yet'}</span></div><time>{ordered.length ? formatTime(ordered.at(-1).createdAt) : ''}</time></div>
-      </aside>
       <div className="wa-thread">
         <header className="wa-header"><div className="wa-avatar">A</div><div><b>{sender}</b><small>business account</small></div><div className="wa-actions"><Video /><Search /><MoreVertical /></div></header>
         <div className="wa-wall">
           <div className="provider-date">TODAY</div>
-          {ordered.map((message) => <article className="wa-bubble" key={message._id}><p>{message.body}</p><MessageLink message={message} /><small>{formatTime(message.createdAt)} <CheckCheck size={14} /></small></article>)}
+          {ordered.map((message) => <article className="wa-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><small>{formatTime(message.createdAt)} <CheckCheck size={14} /></small></article>)}
           {!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}
         </div>
         <div className="wa-compose"><Smile /><span>This is a read-only demo inbox</span><Paperclip /><span className="wa-mic">●</span></div>
@@ -97,8 +139,7 @@ function MessagesView({ messages, account }) {
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="imessage-app" aria-label="Messages inbox preview">
-      <aside className="imessage-list"><div className="imessage-list-top"><button>Edit</button><h2>Messages</h2><button className="new-message">＋</button></div><div className="imessage-search"><Search size={15} /> Search</div><div className="imessage-row selected"><div className="imessage-avatar">A</div><div><b>{sender}</b><span>{ordered.at(-1)?.body || 'No messages yet'}</span></div><time>{ordered.length ? formatTime(ordered.at(-1).createdAt) : ''}</time></div></aside>
-      <div className="imessage-thread"><header className="imessage-header"><div className="imessage-avatar">A</div><b>{sender}</b><small>{account}</small></header><div className="imessage-wall"><div className="imessage-date">Today</div>{ordered.map((message) => <article className="imessage-bubble" key={message._id}><p>{message.body}</p><MessageLink message={message} /><time>{formatTime(message.createdAt)}</time></article>)}{!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}</div><div className="imessage-compose"><button>＋</button><span>Text Message • SMS</span><button className="imessage-send" aria-label="Send">↑</button></div></div>
+      <div className="imessage-thread"><header className="imessage-header"><div className="imessage-avatar">A</div><b>{sender}</b><small>{account}</small></header><div className="imessage-wall"><div className="imessage-date">Today</div>{ordered.map((message) => <article className="imessage-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><time>{formatTime(message.createdAt)}</time></article>)}{!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}</div><div className="imessage-compose"><button disabled>＋</button><span>Text Message • SMS</span><button className="imessage-send" aria-label="Send" disabled>↑</button></div></div>
     </section>
   );
 }
@@ -113,7 +154,7 @@ export default function InboxPage({ account, accounts, channel, inboxes, setAcco
   return (
     <div className="inbox-layout">
       <div className="inbox-head"><div className={'channel-logo ' + channel.toLowerCase()}>{channel === 'Email' ? <Mail /> : channel === 'SMS' ? <Smartphone /> : <MessageCircle />}</div><div><h1>{channel} inbox</h1><p>View notifications received by your demo accounts.</p></div><button className="inbox-refresh" onClick={() => setInboxRefresh((value) => value + 1)}>Refresh</button></div>
-      <div className={'inbox-card provider-card provider-' + channel.toLowerCase()}><AccountBar {...{ account, accounts, channel, setAccount, setTab }} />{messages.length ? channel === 'Email' ? <GmailView messages={messages} account={account} /> : channel === 'WhatsApp' ? <WhatsAppView messages={messages} /> : <MessagesView messages={messages} account={account} /> : <EmptyInbox channel={channel} setTab={setTab} />}</div>
+      <div className={'inbox-card provider-card provider-' + channel.toLowerCase()}><AccountBar {...{ account, accounts, channel, setAccount, setTab }} />{messages.length ? channel === 'Email' ? <GmailView key={account} messages={messages} account={account} /> : channel === 'WhatsApp' ? <WhatsAppView messages={messages} /> : <MessagesView messages={messages} account={account} /> : <EmptyInbox channel={channel} setTab={setTab} />}</div>
       <div className="inbox-foot"><span><CheckCheck size={15} /> Mock receiver · messages appear after notification dispatch</span><span>Preview only</span></div>
     </div>
   );
