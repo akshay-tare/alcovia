@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Mail, LockKeyhole, ArrowRight, RefreshCw } from 'lucide-react';
+import {
+  ShieldCheck,
+  Mail,
+  LockKeyhole,
+  ArrowRight,
+  RefreshCw,
+  LayoutDashboard,
+  Smartphone,
+  BookOpen,
+  ExternalLink,
+} from 'lucide-react';
 import { saveStaffSession } from '../services/staffSession.js';
 export function AuthGate({ onLogin }) {
   const [role, setRole] = useState('admin'),
@@ -11,6 +21,33 @@ export function AuthGate({ onLogin }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const appLinks = [
+    {
+      title: 'Admin workspace',
+      description: 'Manage onboarding, CRO assignments, notifications, and settings.',
+      href: window.location.origin,
+      icon: ShieldCheck,
+    },
+    {
+      title: 'Client app',
+      description: 'Parent and student onboarding, learning, and family tools.',
+      href: isLocal ? 'http://localhost:5173' : 'https://alcovia-app.passifle.com/',
+      icon: Smartphone,
+    },
+    {
+      title: 'Mock services',
+      description: 'Explore simulated payments and email, SMS, and WhatsApp inboxes.',
+      href: isLocal ? 'http://localhost:5175' : 'https://alcovia-mock.passifle.com/',
+      icon: LayoutDashboard,
+    },
+    {
+      title: 'User guide',
+      description: 'Instructions for Admins, CROs, parents, students, and operators.',
+      href: 'https://github.com/akshay-tare/alcovia/blob/main/user-guide/README.md',
+      icon: BookOpen,
+    },
+  ];
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -62,124 +99,167 @@ export function AuthGate({ onLogin }) {
   };
   return (
     <main className="staff-auth">
-      <form className="staff-auth-card" onSubmit={submit}>
-        <img src="/alcovia-horizontal.svg" alt="Alcovia" />
-        <span className="staff-auth-icon">
-          <ShieldCheck size={22} />
-        </span>
-        <h1>Welcome back</h1>
-        <p>Sign in to the Alcovia operations workspace.</p>
-        <div className="staff-role-tabs">
-          <button
-            type="button"
-            className={role === 'admin' ? 'selected' : ''}
-            onClick={() => {
-              setRole('admin');
-              setError('');
-              setNotice('');
-            }}
-          >
-            Admin
-          </button>
-          <button
-            type="button"
-            className={role === 'cro' ? 'selected' : ''}
-            onClick={() => {
-              setRole('cro');
-              setError('');
-              setNotice('');
-            }}
-          >
-            CRO
-          </button>
-        </div>
-        {role === 'admin' ? (
-          <>
-            <label>
-              Username
-              <div className="staff-input">
-                <LockKeyhole size={17} />
-                <input
-                  required
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Admin username"
-                />
-              </div>
-            </label>
-            <label>
-              Password
-              <div className="staff-input">
-                <LockKeyhole size={17} />
-                <input
-                  required
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                />
-              </div>
-            </label>
-          </>
-        ) : (
-          <>
-            <label>
-              Work email
-              <div className="staff-input">
-                <Mail size={17} />
-                <input
-                  required
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@alcovia.in"
-                  disabled={otpSent}
-                />
-              </div>
-            </label>
-            {otpSent && (
+      <div className="staff-auth-layout">
+        <section className="staff-auth-overview" aria-labelledby="staff-auth-heading">
+          <img className="staff-auth-brand" src="/alcovia-horizontal.svg" alt="Alcovia" />
+          <span className="staff-auth-eyebrow">Alcovia workspace</span>
+          <h1 id="staff-auth-heading">One workspace. Every step forward.</h1>
+          <p className="staff-auth-intro">
+            Coordinate onboarding and engagement across the Alcovia family of apps.
+          </p>
+          <nav className="staff-app-links" aria-label="Alcovia apps and resources">
+            {appLinks.map(({ title, description, href, icon: Icon }) => (
+              <a
+                key={title}
+                className="staff-app-link"
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span className="staff-app-link-icon">
+                  <Icon size={19} />
+                </span>
+                <span className="staff-app-link-copy">
+                  <strong>{title}</strong>
+                  <small>{description}</small>
+                </span>
+                <ExternalLink size={15} aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+        </section>
+
+        <form className="staff-auth-card" onSubmit={submit}>
+          <span className="staff-auth-icon">
+            <ShieldCheck size={22} />
+          </span>
+          <h2>Welcome back</h2>
+          <p>Sign in to the Alcovia operations workspace.</p>
+          <div className="staff-role-tabs">
+            <button
+              type="button"
+              className={role === 'admin' ? 'selected' : ''}
+              onClick={() => {
+                setRole('admin');
+                setError('');
+                setNotice('');
+              }}
+            >
+              Admin
+            </button>
+            <button
+              type="button"
+              className={role === 'cro' ? 'selected' : ''}
+              onClick={() => {
+                setRole('cro');
+                setError('');
+                setNotice('');
+              }}
+            >
+              CRO
+            </button>
+          </div>
+          {role === 'admin' ? (
+            <>
               <label>
-                Six-digit code
+                Username
                 <div className="staff-input">
                   <LockKeyhole size={17} />
                   <input
                     required
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Enter code"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Admin username"
                   />
                 </div>
               </label>
-            )}
-          </>
-        )}
-        {error && <div className="staff-error">{error}</div>}
-        {notice && <div className="staff-notice">{notice}</div>}
-        <button className="staff-submit" disabled={busy}>
-          {busy ? 'Please wait…' : role === 'cro' && !otpSent ? 'Send sign-in code' : 'Sign in'}{' '}
-          <ArrowRight size={17} />
-        </button>
-        {role === 'cro' && otpSent && (
-          <button
-            className="staff-resend"
-            type="button"
-            onClick={() => {
-              setOtpSent(false);
-              setOtp('');
-              setNotice('');
-            }}
-          >
-            <RefreshCw size={14} /> Use another email or request a new code
+              <label>
+                Password
+                <div className="staff-input">
+                  <LockKeyhole size={17} />
+                  <input
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                  />
+                </div>
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                Work email
+                <div className="staff-input">
+                  <Mail size={17} />
+                  <input
+                    required
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@alcovia.in"
+                    disabled={otpSent}
+                  />
+                </div>
+              </label>
+              {otpSent && (
+                <label>
+                  Six-digit code
+                  <div className="staff-input">
+                    <LockKeyhole size={17} />
+                    <input
+                      required
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      autoComplete="one-time-code"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter code"
+                    />
+                  </div>
+                </label>
+              )}
+            </>
+          )}
+          {error && <div className="staff-error">{error}</div>}
+          {notice && <div className="staff-notice">{notice}</div>}
+          <button className="staff-submit" disabled={busy}>
+            {busy ? 'Please wait…' : role === 'cro' && !otpSent ? 'Send sign-in code' : 'Sign in'}{' '}
+            <ArrowRight size={17} />
           </button>
-        )}
-      </form>
+          {role === 'cro' && otpSent && (
+            <button
+              className="staff-resend"
+              type="button"
+              onClick={() => {
+                setOtpSent(false);
+                setOtp('');
+                setNotice('');
+              }}
+            >
+              <RefreshCw size={14} /> Use another email or request a new code
+            </button>
+          )}
+          {role === 'admin' ? (
+            <div className="staff-auth-credential-hint">
+              <span>Admin sign-in credentials</span>
+              <div>
+                <b>Username</b>
+                <code>admin</code>
+              </div>
+              <div>
+                <b>Password</b>
+                <code>alcovia-admin-local</code>
+              </div>
+            </div>
+          ) : null}
+        </form>
+      </div>
     </main>
   );
 }
