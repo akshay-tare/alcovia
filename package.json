@@ -1,5 +1,9 @@
 {
   "name": "alcovia-onboarding-engine",
+  "author": {
+    "name": "Akshay Tare",
+    "email": "akshaytare92@gmail.com"
+  },
   "private": true,
   "workspaces": [
     "apps/*",

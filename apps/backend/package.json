@@ -1,5 +1,9 @@
 {
   "name": "@alcovia/backend",
+  "author": {
+    "name": "Akshay Tare",
+    "email": "akshaytare92@gmail.com"
+  },
   "private": true,
   "type": "module",
   "scripts": {
