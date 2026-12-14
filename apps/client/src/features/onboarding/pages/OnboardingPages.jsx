@@ -29,6 +29,16 @@ import {
 import Brand from '../../../shared/components/Brand.jsx';
 import { istDayKey } from '../../../shared/services/api.js';
 
+function pasteOtp(event, setOtp) {
+  const pastedDigits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+  if (!pastedDigits) return;
+
+  event.preventDefault();
+  setOtp(pastedDigits);
+  const boxes = event.currentTarget.parentElement.querySelectorAll('input');
+  boxes[Math.min(pastedDigits.length, 6) - 1]?.focus();
+}
+
 export default function OnboardingPages(props) {
   const {
     appAccessLoading,
@@ -92,8 +102,10 @@ export default function OnboardingPages(props) {
                   key={i}
                   aria-label={`Parent OTP digit ${i + 1}`}
                   inputMode="numeric"
+                  autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   maxLength={1}
                   value={parentOtp[i] || ''}
+                  onPaste={(event) => pasteOtp(event, setParentOtp)}
                   onChange={(e) => {
                     const chars = parentOtp.split('');
                     chars[i] = e.target.value.replace(/\D/g, '');
@@ -256,8 +268,10 @@ export default function OnboardingPages(props) {
                   key={i}
                   aria-label={`OTP digit ${i + 1}`}
                   inputMode="numeric"
+                  autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   maxLength={1}
                   value={otp[i] || ''}
+                  onPaste={(event) => pasteOtp(event, setOtp)}
                   onChange={(e) => {
                     const chars = otp.split('');
                     chars[i] = e.target.value.replace(/\D/g, '');
