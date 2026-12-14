@@ -965,7 +965,7 @@ body {
 }
 .gmail-wordmark .gmail-mark-icon { width: 24px; height: 18px; display: block; flex: 0 0 24px; }
 .gmail-wordmark { gap: 9px; }
-.wa-wall { background-color: #efeae2; background-image: url('/whatsapp-wallpaper.svg'); background-repeat: repeat; background-size: 240px 240px; }
+.wa-wall { background-color: #efeae2; background-image: url('/whatsapp-doodle.png'); background-repeat: repeat; background-size: 180px 330px; }
 .gmail-inbox-row.is-unread { background: #fff; }
 .gmail-inbox-row.is-unread .gmail-row-sender,
 .gmail-inbox-row.is-unread .gmail-row-copy strong { color: #202124; font-weight: 700; }
