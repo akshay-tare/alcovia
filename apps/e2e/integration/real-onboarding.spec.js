@@ -31,7 +31,7 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   const inbox = await page.context().newPage();
   await inbox.goto('/');
   await inbox.getByRole('button', { name: 'SMS', exact: true }).click();
-  const secureLink = inbox.getByRole('link', { name: 'Open Alcovia link' });
+  const secureLink = inbox.getByRole('link', { name: 'Continue securely' });
   await expect(secureLink).toBeVisible();
   const onboardingUrl = await secureLink.getAttribute('href');
   const parsedOnboardingUrl = new URL(onboardingUrl);
@@ -42,20 +42,19 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   const client = await page.context().newPage();
   await client.goto(onboardingUrl);
   await expect(client.getByRole('heading', { name: 'Verify your mobile' })).toBeVisible();
-  const otpMessage = inbox
-    .locator('.bubble')
-    .filter({ hasText: /verification code is \d{6}/i })
-    .last();
+  // The receiver app is a separate live inbox, so refresh it after the OTP dispatch.
+  await inbox.getByRole('button', { name: 'Refresh' }).click();
+  const otpMessage = inbox.getByText(/Your Alcovia sign-in code is \d{6}/i);
   await expect(otpMessage).toBeVisible({ timeout: 20000 });
   const otpText = await otpMessage.innerText();
-  const otp = otpText.match(/verification code is (\d{6})/i)?.[1];
+  const otp = otpText.match(/code is (\d{6})/i)?.[1];
   expect(otp).toMatch(/^\d{6}$/);
 
   await inbox
     .getByRole('complementary')
-    .getByRole('button', { name: 'WhatsApp', exact: true })
+    .getByRole('button', { name: /WhatsApp/ })
     .click();
-  await expect(inbox.getByText(new RegExp(`verification code is ${otp}`, 'i'))).toBeVisible();
+  await expect(inbox.getByText(new RegExp(`code is ${otp}`, 'i'))).toBeVisible();
 
   for (let index = 1; index <= 6; index += 1)
     await client.getByRole('textbox', { name: `Parent OTP digit ${index}` }).fill(otp[index - 1]);

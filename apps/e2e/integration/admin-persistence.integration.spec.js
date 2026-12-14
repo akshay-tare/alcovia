@@ -54,7 +54,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(page.locator('.template-list')).toContainText(templateName);
 
   await page.getByRole('button', { name: 'Automation', exact: true }).click();
-  const reminderSelect = page.locator('.setting-row select').first();
+  const reminderSelect = page.getByRole('combobox', { name: 'Reminder interval' });
   await reminderSelect.selectOption('8');
   const settingsSave = page.waitForResponse(
     (response) =>
@@ -68,9 +68,9 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(page.getByText('Settings saved to MongoDB.')).toBeVisible();
   const emailToggle = page.getByRole('button', { name: 'Toggle Email' });
   await emailToggle.click();
-  await expect(page.getByText('Paused · messages held in queue')).toBeVisible();
+  await expect(page.getByText('Messages held in queue')).toBeVisible();
   await emailToggle.click();
-  await expect(page.getByText('Sending enabled · queue active').first()).toBeVisible();
+  await expect(page.getByText('Queue active').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Questions', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Question Builder' })).toBeVisible();
@@ -152,6 +152,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(contactReview).toHaveCount(0);
   await page.getByRole('button', { name: 'Notifications', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Notification outbox' })).toBeVisible();
+  await page.getByLabel('Rows per page for notifications').selectOption('50');
   const failedRow = page
     .getByRole('row')
     .filter({ hasText: activeStudent.parentName })
@@ -161,8 +162,9 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(failedRow.getByRole('button', { name: 'Retry this' })).toBeVisible();
   await page.getByRole('button', { name: 'Automation', exact: true }).click();
   await page.getByRole('button', { name: 'Toggle Email' }).click();
-  await expect(page.getByText('Paused · messages held in queue')).toBeVisible();
+  await expect(page.getByText('Messages held in queue')).toBeVisible();
   await page.getByRole('button', { name: 'Notifications', exact: true }).first().click();
+  await page.getByLabel('Rows per page for notifications').selectOption('50');
   const retryRow = page
     .getByRole('row')
     .filter({ hasText: activeStudent.parentName })
@@ -181,7 +183,7 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await expect(page.getByText('1 failed notification queued for retry.')).toBeVisible();
   await page.getByRole('button', { name: 'Automation', exact: true }).click();
   await page.getByRole('button', { name: 'Toggle Email' }).click();
-  await expect(page.getByText('Sending enabled · queue active').first()).toBeVisible();
+  await expect(page.getByText('Queue active').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Engagement', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Engagement watchlist' })).toBeVisible();
