@@ -17,7 +17,8 @@ const guideSections = [
     id: 'getting-started',
     title: 'Getting started',
     icon: BookOpen,
-    intro: 'Use the Admin workspace to manage onboarding, families, staff, communications and engagement.',
+    intro:
+      'Use the Admin workspace to manage onboarding, families, staff, communications and engagement.',
     steps: [
       'Sign in from the Admin login screen. Admins use the configured username and password; CROs sign in with their registered email and a one time code delivered to the mock email inbox.',
       'Use the left navigation to open a workspace. The header bell opens staff notifications, and Sign out ends the current session.',
@@ -112,7 +113,8 @@ const guideSections = [
     id: 'automation',
     title: 'Automation and service controls',
     icon: Settings2,
-    intro: 'Admins configure reminder timing and control whether each mock delivery channel can send.',
+    intro:
+      'Admins configure reminder timing and control whether each mock delivery channel can send.',
     steps: [
       'Set the allowed notification window in India Standard Time, the parent reminder interval and maximum reminder count.',
       'Configure the daily student study nudge, parent follow-up delay, inactivity escalation threshold, mentor session reminder and escalation text.',
@@ -147,7 +149,8 @@ const guideSections = [
     id: 'simulator',
     title: 'Simulator and troubleshooting',
     icon: Settings2,
-    intro: 'Simulator is an Admin-only workspace for exercising time-based workflows without waiting for real time to pass.',
+    intro:
+      'Simulator is an Admin-only workspace for exercising time-based workflows without waiting for real time to pass.',
     steps: [
       'Inspect the simulated clock and queued workflows, then use the available controls to advance time or reset a scenario.',
       'Use the simulator with the Mocks app to check reminder scheduling, quiet-hours deferral, service pauses and message delivery.',
@@ -189,11 +192,16 @@ export default function UserGuidePage() {
   return (
     <main className="admin-user-guide">
       <section className="guide-intro card">
-        <div className="guide-intro-icon"><BookOpen aria-hidden="true" /></div>
+        <div className="guide-intro-icon">
+          <BookOpen aria-hidden="true" />
+        </div>
         <div className="guide-intro-copy">
           <span className="guide-eyebrow">ADMIN HELP CENTER</span>
           <h2>Alcovia Admin user guide</h2>
-          <p>Practical instructions for managing families, onboarding, CRO workflows, notifications and engagement.</p>
+          <p>
+            Practical instructions for managing families, onboarding, CRO workflows, notifications
+            and engagement.
+          </p>
         </div>
         <button className="filter guide-print" type="button" onClick={() => window.print()}>
           Print guide
@@ -227,7 +235,9 @@ export default function UserGuidePage() {
           return (
             <article className="guide-section card" id={`guide-${section.id}`} key={section.id}>
               <div className="guide-section-heading">
-                <span className="guide-section-icon"><Icon size={19} aria-hidden="true" /></span>
+                <span className="guide-section-icon">
+                  <Icon size={19} aria-hidden="true" />
+                </span>
                 <div>
                   <span className="guide-section-index">{String(index + 1).padStart(2, '0')}</span>
                   <h2>{section.title}</h2>
@@ -235,20 +245,33 @@ export default function UserGuidePage() {
               </div>
               <p className="guide-section-intro">{section.intro}</p>
               <ol>
-                {section.steps.map((step) => <li key={step}>{step}</li>)}
+                {section.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
               </ol>
-              {section.note && <aside className="guide-note"><strong>Good to know</strong><span>{section.note}</span></aside>}
+              {section.note && (
+                <aside className="guide-note">
+                  <strong>Good to know</strong>
+                  <span>{section.note}</span>
+                </aside>
+              )}
             </article>
           );
         })}
         {!filteredSections.length && (
           <div className="guide-no-results card" role="status">
             <Search size={20} />
-            <div><b>No matching guide sections</b><p>Try a broader search such as “student”, “notification” or “settings”.</p></div>
+            <div>
+              <b>No matching guide sections</b>
+              <p>Try a broader search such as “student”, “notification” or “settings”.</p>
+            </div>
           </div>
         )}
       </div>
-      <footer className="guide-footer">Alcovia Admin · User guide · Use the live workspace labels as the source of truth when features evolve.</footer>
+      <footer className="guide-footer">
+        Alcovia Admin · User guide · Use the live workspace labels as the source of truth when
+        features evolve.
+      </footer>
     </main>
   );
 }

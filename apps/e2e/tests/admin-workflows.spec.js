@@ -65,6 +65,7 @@ test('CRO OTP login shows only the assigned student directory and CRO modules', 
   await expect(page.getByRole('heading', { name: 'My Overview' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Questions' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'CROs' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'User guide' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Students', exact: true }).click();
   await expect(page.getByText('Assigned Student', { exact: true })).toBeVisible();
   await expect(page.getByText('Other CRO Student', { exact: true })).toHaveCount(0);
@@ -231,4 +232,29 @@ test('admin can edit and preview a branching question flow in the visual builder
       .postDataJSON()
       .flow.nodes.some((node) => node.title === 'What would you like to learn?'),
   ).toBe(true);
+});
+
+test('admin user guide is searchable and jumps to the selected workflow', async ({ page }) => {
+  await signInAdmin(page);
+  const guideNav = page.getByRole('button', { name: 'User guide', exact: true });
+  await guideNav.click();
+  await expect(page.getByRole('heading', { name: 'Alcovia Admin user guide' })).toBeVisible();
+  await expect(guideNav).toHaveClass(/active/);
+
+  const search = page.getByRole('searchbox', { name: 'Search the user guide' });
+  await search.fill('quiet hours');
+  await expect(
+    page.getByRole('heading', { name: 'Automation and service controls' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Quiet hours affect follow-up reminders\. Initial onboarding notifications/),
+  ).toBeVisible();
+
+  await search.fill('no guide section has this phrase');
+  await expect(page.getByText('No matching guide sections')).toBeVisible();
+  await search.clear();
+  await page.locator('.guide-quick-links').getByRole('button', { name: 'Templates' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Message templates', exact: true }),
+  ).toBeInViewport();
 });

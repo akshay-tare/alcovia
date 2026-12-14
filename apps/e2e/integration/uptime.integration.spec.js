@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { makeParentReminderDue } from './uptime-fixture.js';
+import { apiUrl } from './urls.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('backend and interval scheduler remain healthy during a configured wall-clock uptime soak', async ({
   request,
 }) => {
-  const api = 'http://localhost:5300';
+  const api = apiUrl;
   const soakDurationMs = Number(process.env.UPTIME_SOAK_MS) || 5 * 60 * 1000;
   test.setTimeout(soakDurationMs + 60 * 1000);
   const login = await request.post(`${api}/api/admin/auth/login`, {

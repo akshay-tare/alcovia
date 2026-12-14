@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { apiUrl, clientUrl } from './urls.js';
 
 test('mock checkout delivers a secure onboarding link and real OTP through to parent web app', async ({
   page,
@@ -27,7 +28,10 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   const secureLink = inbox.getByRole('link', { name: 'Open Alcovia link' });
   await expect(secureLink).toBeVisible();
   const onboardingUrl = await secureLink.getAttribute('href');
-  expect(onboardingUrl).toMatch(/^http:\/\/localhost:5273\/parent-onboarding\/\?token=/);
+  const parsedOnboardingUrl = new URL(onboardingUrl);
+  expect(parsedOnboardingUrl.origin).toBe(new URL(clientUrl).origin);
+  expect(parsedOnboardingUrl.pathname).toBe('/parent-onboarding/');
+  expect(parsedOnboardingUrl.searchParams.get('token')).toBeTruthy();
 
   const client = await page.context().newPage();
   await client.goto(onboardingUrl);
@@ -62,7 +66,7 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
 
   const readSmsMessages = async (address) => {
     const response = await page.request.get(
-      `http://localhost:5300/api/mock/inbox/sms?address=${encodeURIComponent(address)}`,
+      `${apiUrl}/api/mock/inbox/sms?address=${encodeURIComponent(address)}`,
     );
     return (await response.json()).messages || [];
   };

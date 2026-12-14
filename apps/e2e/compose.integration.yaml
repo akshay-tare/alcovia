@@ -40,7 +40,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
       MONGODB_DB: alcovia_e2e_integration
       PORT: 3000
-      CLIENT_URL: http://localhost:5273
+      CLIENT_URL: ${INTEGRATION_CLIENT_URL:-http://localhost:5273}
       ADMIN_USERNAME: integration-admin
       ADMIN_PASSWORD: integration-test-password
       REMINDER_SCHEDULER_INTERVAL_MS: '1000'
@@ -60,7 +60,7 @@ services:
       retries: 20
       start_period: 15s
     ports:
-      - '5300:3000'
+      - '${INTEGRATION_BACKEND_PORT:-5300}:3000'
 
   client:
     build:
@@ -73,7 +73,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - '5273:80'
+      - '${INTEGRATION_CLIENT_PORT:-5273}:80'
 
   admin:
     build:
@@ -86,7 +86,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - '5274:80'
+      - '${INTEGRATION_ADMIN_PORT:-5274}:80'
 
   mocks:
     build:
@@ -99,7 +99,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - '5275:80'
+      - '${INTEGRATION_MOCKS_PORT:-5275}:80'
 
 volumes:
   integration_mongodb_data:

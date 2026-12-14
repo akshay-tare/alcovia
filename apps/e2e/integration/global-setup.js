@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { runCompose } from './docker.js';
+import { apiUrl } from './urls.js';
 
 export default async function globalSetup() {
   runCompose(['up', '-d', '--build']);
@@ -7,7 +8,7 @@ export default async function globalSetup() {
   let lastError;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch('http://localhost:5300/health');
+      const response = await fetch(`${apiUrl}/health`);
       const health = await response.json();
       if (response.ok && health.status === 'ok' && health.database === 'connected') return;
       lastError = new Error(`Backend health check returned ${response.status}.`);
