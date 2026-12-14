@@ -903,54 +903,64 @@ function AdminDashboard({ staff, onLogout }) {
             onClick={(e) => e.stopPropagation()}
             onSubmit={createCro}
           >
-            <div className="modal-head">
+            <div className="cro-modal-heading">
+              <span className="cro-modal-icon"><UsersRound size={20} /></span>
               <div>
                 <h2>Add CRO</h2>
                 <p>Invite a Customer Relations Officer to Alcovia.</p>
               </div>
-              <button type="button" onClick={() => setCroModal(false)} aria-label="Close">
+              <button type="button" onClick={() => setCroModal(false)} aria-label="Close" className="cro-modal-close">
                 <X size={20} />
               </button>
             </div>
             {croError && <p className="form-error">{croError}</p>}
-            <label>
-              Full name
-              <input required placeholder="e.g. Kavita Desai" />
-            </label>
-            <label>
-              Work email
-              <input required type="email" placeholder="name@example.com" />
-            </label>
-            <label>
-              Mobile number
-              <div className="cro-phone">
-                <select aria-label="Country code">
-                  <option>+91</option>
-                </select>
-                <input
-                  required
-                  type="tel"
-                  pattern="[6-9][0-9]{9}"
-                  placeholder="10-digit mobile number"
-                />
+            <div className="cro-field-grid">
+              <label>
+                Full name
+                <input required placeholder="e.g. Kavita Desai" autoComplete="name" />
+              </label>
+              <label>
+                Work email
+                <input required type="email" placeholder="name@example.com" autoComplete="email" />
+              </label>
+              <label>
+                Mobile number
+                <div className="cro-phone">
+                  <span aria-label="Country code">🇮🇳 +91</span>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[6-9][0-9]{9}"
+                    placeholder="10-digit number"
+                    autoComplete="tel-national"
+                  />
+                </div>
+              </label>
+              <label>
+                Student capacity
+                <input required type="number" min="1" defaultValue="40" />
+              </label>
+            </div>
+            <div className="cro-auto-setting">
+              <div>
+                <strong>Automatic student assignment</strong>
+                <span>Balance new students across available CROs.</span>
               </div>
-            </label>
-            <label>
-              Student capacity
-              <input required type="number" min="1" defaultValue="40" />
-            </label>
-            <label className="cro-auto-label">
-              Enable auto-assignment
               <button
                 type="button"
                 className={'cro-toggle ' + (croAutoAssignment ? 'on' : '')}
+                role="switch"
+                aria-checked={croAutoAssignment}
+                aria-label="Enable automatic student assignment"
                 onClick={() => setCroAutoAssignment((enabled) => !enabled)}
               >
                 <i />
               </button>
-            </label>
+            </div>
             <div className="cro-email-note">
-              <Mail /> CROs sign in with their work email and a one time code.
+              <Mail />
+              <span><strong>Secure sign-in</strong><small>CROs access the workspace using a one-time code sent to their work email.</small></span>
             </div>
             <div className="cro-modal-actions">
               <button type="button" className="filter" onClick={() => setCroModal(false)}>
