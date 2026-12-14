@@ -1119,7 +1119,8 @@ body {
   display: grid;
   place-items: center;
   padding: 20px;
-  z-index: 10;
+  /* Keep modal backdrops above the notification popover layer in the top bar. */
+  z-index: 40;
 }
 .modal {
   width: min(440px, 100%);
@@ -1168,6 +1169,147 @@ body {
   width: 100%;
   justify-content: center;
   margin-top: 20px;
+}
+.trial-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #e1e8ed;
+  border-radius: 16px;
+}
+.trial-modal .modal-head {
+  align-items: flex-start;
+  margin-bottom: 18px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e8edf1;
+}
+.trial-modal .modal-head > div {
+  min-width: 0;
+}
+.trial-modal-eyebrow {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: #08728a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.trial-modal .modal-head h2 {
+  color: #102b3d;
+  font-size: 21px;
+  letter-spacing: -0.35px;
+}
+.trial-modal .modal-head p {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.trial-modal .modal-head > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #e0e7eb;
+  border-radius: 9px;
+  color: #526876;
+  cursor: pointer;
+}
+.trial-modal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.trial-modal .trial-modal-fields label {
+  min-width: 0;
+  margin: 0;
+  color: #334c5c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.trial-modal .required-mark {
+  color: #c0394b;
+}
+.trial-modal .trial-modal-fields input,
+.trial-modal .trial-modal-fields select {
+  height: 40px;
+  margin-top: 6px;
+  padding: 0 11px;
+  border: 1px solid #d6e0e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #17384c;
+  font: 500 12px 'DM Sans';
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.trial-modal .trial-modal-fields input:focus,
+.trial-modal .trial-modal-fields select:focus {
+  border-color: #0a7890;
+  box-shadow: 0 0 0 3px #0a78901a;
+}
+.trial-modal .trial-cro-field {
+  grid-column: 1 / -1;
+}
+.trial-modal .form-error {
+  margin: 12px 0 0;
+}
+.trial-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #e8edf1;
+}
+.trial-modal-footer > span {
+  max-width: 220px;
+  color: #71818b;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.trial-modal-footer > div {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.trial-modal-footer button {
+  min-height: 38px;
+  justify-content: center;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.trial-modal-footer .grant {
+  gap: 7px;
+}
+@media (max-width: 560px) {
+  .trial-modal {
+    max-height: calc(100vh - 24px);
+    padding: 17px;
+  }
+  .trial-modal-fields {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .trial-modal .trial-cro-field {
+    grid-column: auto;
+  }
+  .trial-modal-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .trial-modal-footer > span {
+    max-width: none;
+  }
+  .trial-modal-footer > div {
+    justify-content: flex-end;
+  }
 }
 @media (max-width: 1400px) {
   .sidebar {
@@ -5757,6 +5899,7 @@ body {
 .cro-profile-page .cro-profile-metrics span b,
 .cro-profile-page .cro-profile-metrics > div > b {
   font-size: 14px;
+  line-height: 1.3;
 }
 .cro-profile-page .cro-profile-metrics small {
   margin-top: 2px;
@@ -5769,8 +5912,113 @@ body {
 .cro-profile-page .cro-profile-metrics strong {
   font-size: 13px;
 }
+.cro-profile-page .cro-profile-metrics .cro-toggle {
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+}
+.cro-profile-page .cro-profile-metrics .cro-toggle i {
+  width: 16px;
+  height: 16px;
+}
+.cro-profile-page .cro-profile-metrics .cro-toggle.on i {
+  transform: translateX(16px);
+}
+.cro-profile-page .cro-profile-metrics > div:last-child > b {
+  font-size: 14px;
+  line-height: 1.3;
+}
 .cro-profile-page .escalation-pill {
   padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1;
+}
+.cro-management .cro-toggle {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+}
+.cro-management .cro-toggle i {
+  width: 16px;
+  height: 16px;
+}
+.cro-management .cro-toggle.on i {
+  transform: translateX(14px);
+}
+.cro-profile-page .cro-select svg {
+  display: none;
+}
+.cro-profile-page {
+  gap: 12px;
+}
+.cro-profile-page .cro-back {
+  margin-bottom: -5px;
+  line-height: 1.25;
+}
+.cro-profile-page .cro-profile-summary {
+  padding: 14px;
+}
+.cro-profile-page .cro-profile-top {
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.cro-profile-page .cro-profile-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 25px;
+}
+.cro-profile-page .cro-profile-identity h2 {
+  font-size: 23px;
+}
+.cro-profile-page .cro-profile-top > .filter,
+.cro-profile-page .cro-profile-top > .grant {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+.cro-profile-page .cro-profile-metrics {
+  padding-top: 10px;
+}
+.cro-profile-page .cro-profile-metrics > div {
+  min-height: 38px;
+  gap: 7px;
+  padding: 0 10px;
+}
+.cro-profile-page .cro-profile-metrics svg {
+  width: 19px;
+  height: 19px;
+}
+.cro-profile-page .cro-profile-metrics .cro-meter {
+  width: 120px;
+  height: 8px;
+}
+.cro-profile-page .cro-students-card {
+  padding: 12px;
+}
+.cro-profile-page .cro-tabs {
+  margin-bottom: 12px;
+}
+.cro-profile-page .cro-tabs button {
+  min-height: 38px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+.cro-profile-page .cro-filter-row {
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.cro-profile-page .cro-assigned-table th,
+.cro-profile-page .cro-assigned-table td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.cro-profile-page .cro-assigned-table td {
+  height: 42px;
+}
+.cro-profile-page .stage-chip {
+  padding: 5px 11px;
+  font-size: 12px;
 }
 
 /* Shared compact sizing for Admin page chrome and summary cards. */
