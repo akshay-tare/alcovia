@@ -7,6 +7,7 @@
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import {
   TriangleAlert,
   Search,
@@ -221,18 +222,21 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
         </div>
         {tab === 'Assigned students' ? (
           <>
-            <div className="cro-filter-row">
-              <label className="cro-search">
+            <TableSectionHeader
+              title="Assigned students"
+              description="Students currently assigned to this CRO."
+              meta={<span className="badge onboard">{visibleStudents.length} shown</span>}
+              search={<label className="cro-search">
                 <Search />
                 <input
                   placeholder="Search students..."
                   value={studentQuery}
                   onChange={(event) => setStudentQuery(event.target.value)}
                 />
-              </label>
-              <span>Stage</span>
-              <label className="cro-select">
+              </label>}
+              filters={<label className="cro-select">
                 <select
+                  aria-label="Filter assigned students by stage"
                   value={stageFilter}
                   onChange={(event) => setStageFilter(event.target.value)}
                 >
@@ -242,8 +246,8 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
                   ))}
                 </select>
                 <ChevronDown />
-              </label>
-            </div>
+              </label>}
+            />
             <div className="cro-table-wrap">
               <table className="cro-assigned-table">
                 <thead>

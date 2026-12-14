@@ -6,15 +6,23 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert, Search } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 function AdminAttentionPage() {
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
     [error, setError] = React.useState(''),
-    [attention, setAttention] = React.useState([]);
-  const requestPagination = useTablePagination(requests);
+    [attention, setAttention] = React.useState([]),
+    [requestQuery, setRequestQuery] = React.useState(''),
+    [requestStatus, setRequestStatus] = React.useState('All statuses');
+  const filteredRequests = requests.filter((row) =>
+    [row.parentName, row.parentEmail, row.parentPhone, row.status].some((value) =>
+      String(value || '').toLowerCase().includes(requestQuery.toLowerCase()),
+      ) && (requestStatus === 'All statuses' || String(row.status || '').toLowerCase() === requestStatus.toLowerCase()),
+  );
+  const requestPagination = useTablePagination(filteredRequests, 10, `${requestQuery}|${requestStatus}`);
   // Load link requests and operational issues together so both cards share one refresh cycle.
   const refresh = React.useCallback(async () => {
     try {
@@ -70,15 +78,19 @@ function AdminAttentionPage() {
   return (
     <>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Parent link requests</h2>
-            <p>Expired onboarding links waiting for an admin to issue a fresh secure link.</p>
-          </div>
-          <span className="badge onboard">
-            {requests.filter((x) => x.status === 'pending').length} pending
-          </span>
-        </div>
+        <TableSectionHeader
+          title="Parent link requests"
+          description="Expired onboarding links waiting for an admin to issue a fresh secure link."
+          meta={<span className="badge onboard">{requests.filter((x) => x.status === 'pending').length} pending</span>}
+          search={<label className="search">
+            <Search size={16} />
+            <input placeholder="Search parent, email or mobile…" value={requestQuery} onChange={(event) => setRequestQuery(event.target.value)} />
+          </label>}
+          filters={<select aria-label="Filter parent link requests" value={requestStatus} onChange={(event) => setRequestStatus(event.target.value)}>
+            <option>All statuses</option>
+            {[...new Set(requests.map((row) => row.status).filter(Boolean))].map((status) => <option key={status}>{status}</option>)}
+          </select>}
+        />
         {error && <p className="form-error">{error}</p>}
         {requests.length ? (
           <>
@@ -198,7 +210,12 @@ function AdminAttentionPage() {
 }
 function CroAttentionPage() {
   const [rows, setRows] = React.useState([]);
-  const pagination = useTablePagination(rows);
+  const [query, setQuery] = React.useState('');
+  const filteredRows = rows.filter((row) =>
+    [row.studentName, row.parentName, row.parentEmail, row.parentPhone, row.stage, row.attentionReason]
+      .some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())),
+  );
+  const pagination = useTablePagination(filteredRows, 10, query);
   React.useEffect(() => {
     let alive = true;
     const refresh = () =>
@@ -215,15 +232,15 @@ function CroAttentionPage() {
   }, []);
   return (
     <section className="card recent">
-      <div className="card-head">
-        <div>
-          <h2>My follow-ups</h2>
-          <p>Only assigned families with overdue onboarding or a pending parent request.</p>
-        </div>
-        <span className={'badge ' + (rows.length ? 'attention' : 'active-b')}>
-          {rows.length} open
-        </span>
-      </div>
+      <TableSectionHeader
+        title="My follow-ups"
+        description="Only assigned families with overdue onboarding or a pending parent request."
+        meta={<span className={'badge ' + (filteredRows.length ? 'attention' : 'active-b')}>{filteredRows.length} open</span>}
+        search={<label className="search">
+          <Search size={16} />
+          <input placeholder="Search follow-ups…" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>}
+      />
       <div className="table-wrap">
         <table>
           <thead>

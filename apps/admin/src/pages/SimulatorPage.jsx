@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import {
   House,
   UsersRound,
@@ -81,10 +82,29 @@ export default function SimulatorPage(props) {
     toggle,
     createTrial,
   } = props;
-  const pendingParentPagination = useTablePagination(simulator?.pendingParents || []);
-  const pendingInstallPagination = useTablePagination(simulator?.pendingInstalls || []);
-  const parentOutboxPagination = useTablePagination(simulator?.recentReminders || []);
-  const installOutboxPagination = useTablePagination(simulator?.recentInstallReminders || []);
+  const [tableQueries, setTableQueries] = React.useState({});
+  const filterRows = (rows, key, fields) => (rows || []).filter((item) =>
+    fields.some((field) => String(field.split('.').reduce((value, part) => value?.[part], item) || '')
+      .toLowerCase().includes(String(tableQueries[key] || '').toLowerCase())),
+  );
+  const searchControl = (key, placeholder) => (
+    <label className="search">
+      <Search size={16} />
+      <input
+        placeholder={placeholder}
+        value={tableQueries[key] || ''}
+        onChange={(event) => setTableQueries((queries) => ({ ...queries, [key]: event.target.value }))}
+      />
+    </label>
+  );
+  const pendingParentRows = filterRows(simulator?.pendingParents, 'pendingParents', ['name', 'parentName', 'parentEmail', 'parentPhone']);
+  const pendingInstallRows = filterRows(simulator?.pendingInstalls, 'pendingInstalls', ['name', 'parentName', 'parentEmail', 'parentPhone']);
+  const parentOutboxRows = filterRows(simulator?.recentReminders, 'parentOutbox', ['recipient.name', 'recipient.address', 'channel', 'status', 'holdReason', 'skipReason']);
+  const installOutboxRows = filterRows(simulator?.recentInstallReminders, 'installOutbox', ['recipient.name', 'recipient.address', 'channel', 'status', 'holdReason', 'skipReason']);
+  const pendingParentPagination = useTablePagination(pendingParentRows, 10, tableQueries.pendingParents);
+  const pendingInstallPagination = useTablePagination(pendingInstallRows, 10, tableQueries.pendingInstalls);
+  const parentOutboxPagination = useTablePagination(parentOutboxRows, 10, tableQueries.parentOutbox);
+  const installOutboxPagination = useTablePagination(installOutboxRows, 10, tableQueries.installOutbox);
   return (
     <div className="card settings-card">
       <div className="card-head">
@@ -142,13 +162,9 @@ export default function SimulatorPage(props) {
         it opens.
       </p>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Parents awaiting onboarding</h2>
-            <p>Reminder count and next scheduled time.</p>
-          </div>
-          <span className="badge onboard">{simulator?.pendingParents?.length || 0} pending</span>
-        </div>
+        <TableSectionHeader title="Parents awaiting onboarding" description="Reminder count and next scheduled time."
+          meta={<span className="badge onboard">{simulator?.pendingParents?.length || 0} pending</span>}
+          search={searchControl('pendingParents', 'Search parent or student…')} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -185,13 +201,9 @@ export default function SimulatorPage(props) {
         <TablePagination pagination={pendingParentPagination} itemLabel="families" />
       </section>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Students awaiting first app login</h2>
-            <p>Stage 4 reminders continue until the first OTP login is verified.</p>
-          </div>
-          <span className="badge onboard">{simulator?.pendingInstalls?.length || 0} pending</span>
-        </div>
+        <TableSectionHeader title="Students awaiting first app login" description="Stage 4 reminders continue until the first OTP login is verified."
+          meta={<span className="badge onboard">{simulator?.pendingInstalls?.length || 0} pending</span>}
+          search={searchControl('pendingInstalls', 'Search parent or student…')} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -230,13 +242,9 @@ export default function SimulatorPage(props) {
         <TablePagination pagination={pendingInstallPagination} itemLabel="students" />
       </section>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Parent reminder outbox</h2>
-            <p>Queued and delivered reminder attempts.</p>
-          </div>
-          <span className="badge queued">{simulator?.queuedReminders || 0} queued</span>
-        </div>
+        <TableSectionHeader title="Parent reminder outbox" description="Queued and delivered reminder attempts."
+          meta={<span className="badge queued">{simulator?.queuedReminders || 0} queued</span>}
+          search={searchControl('parentOutbox', 'Search recipient, channel or status…')} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -277,13 +285,9 @@ export default function SimulatorPage(props) {
         <TablePagination pagination={parentOutboxPagination} itemLabel="reminders" />
       </section>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>App install reminder outbox</h2>
-            <p>Stage 4 reminders sent to parents and students.</p>
-          </div>
-          <span className="badge queued">{simulator?.queuedInstallReminders || 0} queued</span>
-        </div>
+        <TableSectionHeader title="App install reminder outbox" description="Stage 4 reminders sent to parents and students."
+          meta={<span className="badge queued">{simulator?.queuedInstallReminders || 0} queued</span>}
+          search={searchControl('installOutbox', 'Search recipient, channel or status…')} />
         <div className="table-wrap">
           <table>
             <thead>

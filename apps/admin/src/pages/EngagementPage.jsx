@@ -7,11 +7,16 @@
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import React from 'react';
-import { CalendarClock, Plus } from 'lucide-react';
+import { CalendarClock, Plus, Search, Activity, Clock3, BookOpenCheck, TriangleAlert } from 'lucide-react';
+import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 function AdminEngagementPage() {
   // Admin sees the full student set; CRO engagement is rendered separately from scoped data.
   const [data, setData] = React.useState(null),
     [students, setStudents] = React.useState([]),
+    [watchQuery, setWatchQuery] = React.useState(''),
+    [watchCro, setWatchCro] = React.useState('All CROs'),
+    [logQuery, setLogQuery] = React.useState(''),
     [form, setForm] = React.useState({
       studentId: '',
       title: 'Mentor session',
@@ -20,8 +25,18 @@ function AdminEngagementPage() {
     }),
     [busy, setBusy] = React.useState(false),
     [note, setNote] = React.useState('');
-  const atRiskPagination = useTablePagination(data?.atRisk || []);
-  const logPagination = useTablePagination(data?.recentLogs || []);
+  const watchCros = [...new Set((data?.atRisk || []).map((student) => student.cro || 'Unassigned'))].sort();
+  const filteredAtRisk = (data?.atRisk || []).filter((student) =>
+    (watchCro === 'All CROs' || (student.cro || 'Unassigned') === watchCro) &&
+    [student.name, student.parentName, student.parentPhone, student.parentEmail, student.cro]
+      .some((value) => String(value || '').toLowerCase().includes(watchQuery.toLowerCase())),
+  );
+  const filteredLogs = (data?.recentLogs || []).filter((log) =>
+    [log.subject, log.activity, log.studentId, students.find((student) => student._id === log.studentId)?.name]
+      .some((value) => String(value || '').toLowerCase().includes(logQuery.toLowerCase())),
+  );
+  const atRiskPagination = useTablePagination(filteredAtRisk, 10, `${watchQuery}|${watchCro}`);
+  const logPagination = useTablePagination(filteredLogs, 10, logQuery);
   const refresh = React.useCallback(async () => {
     try {
       const [engagement, rosterResponse] = await Promise.all([
@@ -131,35 +146,27 @@ function AdminEngagementPage() {
   if (!data) return <div className="card settings-card">Loading engagement monitoring…</div>;
   return (
     <div className="stage6-workspace">
-      <div className="detail-metrics">
-        <div>
-          <b>{data.weeklyActivePct}%</b>
-          <span>Weekly active</span>
-        </div>
-        <div>
-          <b>{data.averageDailyHours}h</b>
-          <span>Avg. daily study</span>
-        </div>
-        <div>
-          <b>{data.loggedStudySessions}</b>
-          <span>Study logs · 7 days</span>
-        </div>
-        <div>
-          <b>{data.atRisk.length}</b>
-          <span>Need CRO review</span>
-        </div>
-      </div>
+      <MetricCards items={[
+        { label: 'Weekly active', value: `${data.weeklyActivePct}%`, icon: Activity, tone: 'green' },
+        { label: 'Avg. daily study', value: `${data.averageDailyHours}h`, icon: Clock3, tone: 'blue' },
+        { label: 'Study logs · 7 days', value: data.loggedStudySessions, icon: BookOpenCheck, tone: 'gold' },
+        { label: 'Need CRO review', value: data.atRisk.length, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       {note && <p className="stage6-note">{note}</p>}
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Engagement watchlist</h2>
-            <p>Students with missed study days or no study log in the last 7 days.</p>
-          </div>
-          <span className={'badge ' + (data.atRisk.length ? 'attention' : 'active-b')}>
-            {data.atRisk.length} to review
-          </span>
-        </div>
+        <TableSectionHeader
+          title="Engagement watchlist"
+          description="Students with missed study days or no study log in the last 7 days."
+          meta={<span className={'badge ' + (filteredAtRisk.length ? 'attention' : 'active-b')}>{filteredAtRisk.length} to review</span>}
+          search={<label className="search">
+            <Search size={16} />
+            <input placeholder="Search students or parents…" value={watchQuery} onChange={(event) => setWatchQuery(event.target.value)} />
+          </label>}
+          filters={<select aria-label="Filter watchlist by CRO" value={watchCro} onChange={(event) => setWatchCro(event.target.value)}>
+            <option>All CROs</option>
+            {watchCros.map((cro) => <option key={cro}>{cro}</option>)}
+          </select>}
+        />
         <div className="table-wrap">
           <table>
             <thead>
@@ -370,12 +377,15 @@ function AdminEngagementPage() {
         </section>
       </div>
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Recent study logs</h2>
-            <p>Student activity recorded during the last 7 days.</p>
-          </div>
-        </div>
+        <TableSectionHeader
+          title="Recent study logs"
+          description="Student activity recorded during the last 7 days."
+          meta={<span className="badge onboard">{filteredLogs.length} logs</span>}
+          search={<label className="search">
+            <Search size={16} />
+            <input placeholder="Search student or study activity…" value={logQuery} onChange={(event) => setLogQuery(event.target.value)} />
+          </label>}
+        />
         <div className="table-wrap">
           <table>
             <thead>
@@ -430,24 +440,12 @@ function CroEngagementPage() {
   if (!data) return <div className="card settings-card">Loading your engagement data…</div>;
   return (
     <>
-      <div className="detail-metrics">
-        <div>
-          <b>{data.weeklyActivePct}%</b>
-          <span>Active this week</span>
-        </div>
-        <div>
-          <b>{data.averageDailyHours}h</b>
-          <span>Avg. daily study</span>
-        </div>
-        <div>
-          <b>{data.longSessionPct}%</b>
-          <span>45+ min study session</span>
-        </div>
-        <div>
-          <b>{data.atRisk.length}</b>
-          <span>Need check-in</span>
-        </div>
-      </div>
+      <MetricCards items={[
+        { label: 'Active this week', value: `${data.weeklyActivePct}%`, icon: Activity, tone: 'green' },
+        { label: 'Avg. daily study', value: `${data.averageDailyHours}h`, icon: Clock3, tone: 'blue' },
+        { label: '45+ min study session', value: `${data.longSessionPct}%`, icon: BookOpenCheck, tone: 'gold' },
+        { label: 'Need check-in', value: data.atRisk.length, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       <div className="workspace-grid">
         <section className="card">
           <h2>Your portfolio engagement</h2>
