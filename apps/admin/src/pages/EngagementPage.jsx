@@ -7,7 +7,8 @@
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import React from 'react';
-import { CalendarClock, Plus } from 'lucide-react';
+import { CalendarClock, Plus, Activity, Clock3, BookOpenCheck, TriangleAlert } from 'lucide-react';
+import { MetricCards } from '../components/MetricCards.jsx';
 function AdminEngagementPage() {
   // Admin sees the full student set; CRO engagement is rendered separately from scoped data.
   const [data, setData] = React.useState(null),
@@ -131,24 +132,12 @@ function AdminEngagementPage() {
   if (!data) return <div className="card settings-card">Loading engagement monitoring…</div>;
   return (
     <div className="stage6-workspace">
-      <div className="detail-metrics">
-        <div>
-          <b>{data.weeklyActivePct}%</b>
-          <span>Weekly active</span>
-        </div>
-        <div>
-          <b>{data.averageDailyHours}h</b>
-          <span>Avg. daily study</span>
-        </div>
-        <div>
-          <b>{data.loggedStudySessions}</b>
-          <span>Study logs · 7 days</span>
-        </div>
-        <div>
-          <b>{data.atRisk.length}</b>
-          <span>Need CRO review</span>
-        </div>
-      </div>
+      <MetricCards items={[
+        { label: 'Weekly active', value: `${data.weeklyActivePct}%`, icon: Activity, tone: 'green' },
+        { label: 'Avg. daily study', value: `${data.averageDailyHours}h`, icon: Clock3, tone: 'blue' },
+        { label: 'Study logs · 7 days', value: data.loggedStudySessions, icon: BookOpenCheck, tone: 'gold' },
+        { label: 'Need CRO review', value: data.atRisk.length, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       {note && <p className="stage6-note">{note}</p>}
       <section className="card recent">
         <div className="card-head">
@@ -430,24 +419,12 @@ function CroEngagementPage() {
   if (!data) return <div className="card settings-card">Loading your engagement data…</div>;
   return (
     <>
-      <div className="detail-metrics">
-        <div>
-          <b>{data.weeklyActivePct}%</b>
-          <span>Active this week</span>
-        </div>
-        <div>
-          <b>{data.averageDailyHours}h</b>
-          <span>Avg. daily study</span>
-        </div>
-        <div>
-          <b>{data.longSessionPct}%</b>
-          <span>45+ min study session</span>
-        </div>
-        <div>
-          <b>{data.atRisk.length}</b>
-          <span>Need check-in</span>
-        </div>
-      </div>
+      <MetricCards items={[
+        { label: 'Active this week', value: `${data.weeklyActivePct}%`, icon: Activity, tone: 'green' },
+        { label: 'Avg. daily study', value: `${data.averageDailyHours}h`, icon: Clock3, tone: 'blue' },
+        { label: '45+ min study session', value: `${data.longSessionPct}%`, icon: BookOpenCheck, tone: 'gold' },
+        { label: 'Need check-in', value: data.atRisk.length, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       <div className="workspace-grid">
         <section className="card">
           <h2>Your portfolio engagement</h2>

@@ -6,8 +6,9 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
-import { Search, ChevronDown } from 'lucide-react';
+import { Search, ChevronDown, UsersRound, PlaySquare, Activity, TriangleAlert } from 'lucide-react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 export function StudentsPage({ onSelect, isCro = false }) {
   // CRO and Admin use the same table but request different server-enforced scopes.
   const [students, setStudents] = React.useState([]),
@@ -53,24 +54,12 @@ export function StudentsPage({ onSelect, isCro = false }) {
   };
   return (
     <>
-      <div className="detail-metrics">
-        <div>
-          <b>{students.length}</b>
-          <span>All students</span>
-        </div>
-        <div>
-          <b>{onboarding}</b>
-          <span>Onboarding</span>
-        </div>
-        <div>
-          <b>{active}</b>
-          <span>Active</span>
-        </div>
-        <div>
-          <b>{students.filter((s) => s.stage === 'Needs attention').length}</b>
-          <span>Needs attention</span>
-        </div>
-      </div>
+      <MetricCards items={[
+        { label: 'All students', value: students.length, icon: UsersRound, tone: 'gold' },
+        { label: 'Onboarding', value: onboarding, icon: PlaySquare, tone: 'rose' },
+        { label: 'Active', value: active, icon: Activity, tone: 'green' },
+        { label: 'Needs attention', value: students.filter((s) => s.stage === 'Needs attention').length, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       <section className="card recent">
         <div className="card-head">
           <div>

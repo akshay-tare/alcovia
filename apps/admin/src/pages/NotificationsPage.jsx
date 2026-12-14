@@ -7,6 +7,7 @@
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 import {
   House,
   UsersRound,
@@ -31,6 +32,9 @@ import {
   CalendarClock,
   RefreshCw,
   X,
+  CircleCheck,
+  Clock3,
+  Send,
 } from 'lucide-react';
 
 export default function NotificationsPage(props) {
@@ -85,6 +89,13 @@ export default function NotificationsPage(props) {
   const [retrying, setRetrying] = React.useState('');
   const [retryNotice, setRetryNotice] = React.useState('');
   const pagination = useTablePagination(notifications);
+  const deliveryCounts = notifications.reduce((counts, notification) => {
+    const status = String(notification.status || 'queued').toLowerCase();
+    if (['delivered', 'sent', 'success'].includes(status)) counts.delivered += 1;
+    else if (['failed', 'error', 'bounced'].includes(status)) counts.failed += 1;
+    else counts.queued += 1;
+    return counts;
+  }, { delivered: 0, failed: 0, queued: 0 });
   const refreshNotifications = async () => {
     // Retry actions can change delivery state, so reload the persisted outbox after each attempt.
     const response = await staffFetch('/api/admin/notifications');
@@ -115,6 +126,13 @@ export default function NotificationsPage(props) {
     }
   };
   return (
+    <>
+    <MetricCards items={[
+      { label: 'All notifications', value: notifications.length, icon: Send, tone: 'blue' },
+      { label: 'Delivered', value: deliveryCounts.delivered, icon: CircleCheck, tone: 'green' },
+      { label: 'Queued', value: deliveryCounts.queued, icon: Clock3, tone: 'gold' },
+      { label: 'Failed', value: deliveryCounts.failed, icon: TriangleAlert, tone: 'rose' },
+    ]} />
     <div className="card recent">
       <div className="card-head">
         <div>
@@ -235,5 +253,6 @@ export default function NotificationsPage(props) {
       </table>
       <TablePagination pagination={pagination} itemLabel="notifications" />
     </div>
+    </>
   );
 }

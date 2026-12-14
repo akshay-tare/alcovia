@@ -1,10 +1,11 @@
 /** Admin directory and response detail for published student onboarding journeys. */
 
 import React from 'react';
-import { ArrowLeft, ClipboardList, Search } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Search, CircleCheck, Clock3 } from 'lucide-react';
 import { staffFetch } from '../auth.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 
 const formatDate = (value, withTime = false) =>
   value
@@ -55,20 +56,11 @@ export function OnboardingPage({ onSelect }) {
 
   return (
     <>
-      <div className="detail-metrics onboarding-metrics">
-        <div>
-          <b>{rows.length}</b>
-          <span>Started</span>
-        </div>
-        <div>
-          <b>{rows.filter((row) => row.setupCompletedAt).length}</b>
-          <span>Completed</span>
-        </div>
-        <div>
-          <b>{rows.filter((row) => !row.setupCompletedAt).length}</b>
-          <span>In progress</span>
-        </div>
-      </div>
+      <MetricCards className="onboarding-metrics" items={[
+        { label: 'Started', value: rows.length, icon: ClipboardList, tone: 'blue' },
+        { label: 'Completed', value: rows.filter((row) => row.setupCompletedAt).length, icon: CircleCheck, tone: 'green' },
+        { label: 'In progress', value: rows.filter((row) => !row.setupCompletedAt).length, icon: Clock3, tone: 'gold' },
+      ]} />
 
       <section className="card recent">
         <div className="card-head">

@@ -7,6 +7,7 @@
 import React from 'react';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 import {
   House,
   UsersRound,
@@ -31,6 +32,8 @@ import {
   CalendarClock,
   RefreshCw,
   X,
+  GraduationCap,
+  UserCheck,
 } from 'lucide-react';
 
 export default function ParentsPage(props) {
@@ -89,7 +92,17 @@ export default function ParentsPage(props) {
     ),
   );
   const pagination = useTablePagination(filteredParents, 10, q);
+  const linkedStudents = parents.reduce((total, parent) => total + (parent.students?.length || 0), 0);
+  const familiesWithStudents = parents.filter((parent) => parent.students?.length).length;
+  const unassignedFamilies = parents.filter((parent) => !parent.cro || parent.cro === 'Unassigned').length;
   return (
+    <>
+    <MetricCards items={[
+      { label: 'Parent families', value: parents.length, icon: UsersRound, tone: 'gold' },
+      { label: 'Linked students', value: linkedStudents, icon: GraduationCap, tone: 'blue' },
+      { label: 'Families with students', value: familiesWithStudents, icon: UserCheck, tone: 'green' },
+      { label: 'Unassigned CRO', value: unassignedFamilies, icon: TriangleAlert, tone: 'rose' },
+    ]} />
     <section className="card recent">
       <div className="card-head">
         <div>
@@ -172,5 +185,6 @@ export default function ParentsPage(props) {
       </div>
       <TablePagination pagination={pagination} itemLabel="families" />
     </section>
+    </>
   );
 }

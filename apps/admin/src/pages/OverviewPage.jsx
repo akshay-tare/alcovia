@@ -13,6 +13,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 
 const stageColor = (name) => {
   // Match the same state colors used by tables and badges throughout Admin.
@@ -57,6 +58,8 @@ export default function OverviewPage({
   setSelected,
 }) {
   // All metric inputs come from the API; the chart geometry below only formats those records.
+  const [activeWeek, setActiveWeek] = React.useState(null);
+  const [activeStage, setActiveStage] = React.useState(null);
   const [stageFilter, setStageFilter] = React.useState('All stages');
   const stages = overview?.stages || [];
   const totalByStage = stages.reduce((sum, item) => sum + number(item.count), 0);
@@ -82,7 +85,7 @@ export default function OverviewPage({
   const hasActivity = activity.some((week) => number(week.logins) || number(week.studyLogs));
   // Map weekly counts into the SVG viewBox, keeping a single scale for both activity lines.
   const chartPoint = (value, index) => {
-    const x = activity.length < 2 ? 350 : 5 + (index * 680) / (activity.length - 1);
+    const x = activity.length < 2 ? 490 : 10 + (index * 960) / (activity.length - 1);
     const y = 170 - (number(value) / chartMaximum) * 145;
     return [x, y];
   };
@@ -91,7 +94,7 @@ export default function OverviewPage({
   const chartArea = (key) => {
     if (!activity.length) return '';
     const points = activity.map((week, index) => chartPoint(week[key], index));
-    return `M${points.map(([x, y]) => `${x} ${y}`).join(' L')} L685 170 L5 170Z`;
+    return `M${points.map(([x, y]) => `${x} ${y}`).join(' L')} L970 170 L10 170Z`;
   };
   const chartScale = [1, 0.75, 0.5, 0.25, 0].map((ratio) => Math.round(chartMaximum * ratio));
 
@@ -135,19 +138,12 @@ export default function OverviewPage({
 
   return (
     <>
-      <section className="overview-metrics" aria-label="Live operational metrics">
-        {metrics.map(({ label, value, icon: Icon, tone }) => (
-          <article className="overview-metric card" key={label}>
-            <span className={`overview-metric-icon ${tone}`}>
-              <Icon size={18} />
-            </span>
-            <div>
-              <b>{value == null ? '—' : number(value).toLocaleString('en-IN')}</b>
-              <span>{label}</span>
-            </div>
-          </article>
-        ))}
-      </section>
+      <MetricCards
+        items={metrics.map((item) => ({
+          ...item,
+          value: item.value == null ? '—' : number(item.value).toLocaleString('en-IN'),
+        }))}
+      />
 
       <div className="analytics overview-analytics">
         <section className="card activity overview-activity-card">
@@ -175,8 +171,8 @@ export default function OverviewPage({
                 ))}
               </div>
               <svg
-                viewBox="0 0 700 190"
-                preserveAspectRatio="none"
+                viewBox="0 0 980 190"
+                preserveAspectRatio="xMidYMid meet"
                 role="img"
                 aria-label="Weekly student first logins and study logs"
               >
@@ -187,7 +183,7 @@ export default function OverviewPage({
                   </linearGradient>
                 </defs>
                 {[25, 61, 97, 134, 170].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="700" y2={y} stroke="#e4e9ed" />
+                  <line key={y} x1="0" y1={y} x2="980" y2={y} stroke="#e4e9ed" />
                 ))}
                 <path d={chartArea('logins')} fill="url(#overview-login-area)" />
                 <polyline
@@ -203,10 +199,16 @@ export default function OverviewPage({
                       key={`login-${week.label}`}
                       cx={x}
                       cy={y}
-                      r="3.5"
+                      r={activeWeek?.label === week.label ? '5' : '3.5'}
                       fill="white"
                       stroke="#c79a08"
                       strokeWidth="2.5"
+                      tabIndex="0"
+                      aria-label={`${week.label}: ${number(week.logins)} first logins and ${number(week.studyLogs)} study logs`}
+                      onMouseEnter={() => setActiveWeek(week)}
+                      onMouseLeave={() => setActiveWeek(null)}
+                      onFocus={() => setActiveWeek(week)}
+                      onBlur={() => setActiveWeek(null)}
                     >
                       <title>
                         {week.label}: {number(week.logins)} first logins
@@ -227,10 +229,16 @@ export default function OverviewPage({
                       key={`study-${week.label}`}
                       cx={x}
                       cy={y}
-                      r="3.5"
+                      r={activeWeek?.label === week.label ? '5' : '3.5'}
                       fill="white"
                       stroke="#07394d"
                       strokeWidth="2.5"
+                      tabIndex="0"
+                      aria-label={`${week.label}: ${number(week.logins)} first logins and ${number(week.studyLogs)} study logs`}
+                      onMouseEnter={() => setActiveWeek(week)}
+                      onMouseLeave={() => setActiveWeek(null)}
+                      onFocus={() => setActiveWeek(week)}
+                      onBlur={() => setActiveWeek(null)}
                     >
                       <title>
                         {week.label}: {number(week.studyLogs)} study logs
@@ -239,6 +247,13 @@ export default function OverviewPage({
                   );
                 })}
               </svg>
+              {activeWeek && (
+                <div className="overview-chart-tooltip" role="status">
+                  <b>{activeWeek.label}</b>
+                  <span><i className="dot yellow" /> First logins <strong>{number(activeWeek.logins)}</strong></span>
+                  <span><i className="dot navy" /> Study logs <strong>{number(activeWeek.studyLogs)}</strong></span>
+                </div>
+              )}
               <div className="x-labels">
                 {activity.map((week) => (
                   <span key={week.label}>{week.label}</span>
@@ -265,6 +280,12 @@ export default function OverviewPage({
               className="donut overview-donut"
               style={{ background: donutBackground }}
               aria-label={`Students by stage, ${totalByStage} total`}
+              role="img"
+              tabIndex="0"
+              onMouseEnter={() => setActiveStage('all')}
+              onMouseLeave={() => setActiveStage(null)}
+              onFocus={() => setActiveStage('all')}
+              onBlur={() => setActiveStage(null)}
             >
               <div>
                 <b>{overview?.students ?? '—'}</b>
@@ -277,7 +298,15 @@ export default function OverviewPage({
             </div>
             <div className="stage-list overview-stage-list">
               {stages.map((item) => (
-                <div key={item._id}>
+                <div
+                  key={item._id}
+                  tabIndex="0"
+                  title={`${item._id}: ${number(item.count)} students`}
+                  onMouseEnter={() => setActiveStage(item._id)}
+                  onMouseLeave={() => setActiveStage(null)}
+                  onFocus={() => setActiveStage(item._id)}
+                  onBlur={() => setActiveStage(null)}
+                >
                   <i style={{ background: stageColor(item._id) }} />
                   <span className="overview-stage-name">{item._id}</span>
                   <b>{number(item.count).toLocaleString('en-IN')}</b>
@@ -285,6 +314,23 @@ export default function OverviewPage({
               ))}
               {!stages.length && <p className="muted">No student records yet.</p>}
             </div>
+            {activeStage && (
+              <div className="overview-stage-tooltip" role="status">
+                {activeStage === 'all' ? (
+                  <>
+                    <b>{totalByStage.toLocaleString('en-IN')} students in {stages.length} stages</b>
+                    <span>Stage counts are listed beside the chart.</span>
+                  </>
+                ) : (
+                  <>
+                    <b>{activeStage}</b>
+                    <span>
+                      {number(stages.find((item) => item._id === activeStage)?.count).toLocaleString('en-IN')} students
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -298,7 +344,11 @@ export default function OverviewPage({
             </div>
             <b>{loggedIn ? `${setupRate}%` : '—'}</b>
           </div>
-          <div className="overview-progress-track">
+          <div
+            className="overview-progress-track"
+            title={`${setupComplete} of ${loggedIn} first logins completed setup (${setupRate}%)`}
+            aria-label={`${setupComplete} of ${loggedIn} first logins completed setup (${setupRate}%)`}
+          >
             <span style={{ width: `${setupRate}%` }} />
           </div>
           <small>
@@ -314,7 +364,11 @@ export default function OverviewPage({
             </div>
             <b>{deliveryTotal ? `${deliveryRate}%` : '—'}</b>
           </div>
-          <div className="overview-progress-track delivery">
+          <div
+            className="overview-progress-track delivery"
+            title={`${delivered} delivered and ${failed} failed notifications in the last seven days (${deliveryRate}% delivered)`}
+            aria-label={`${delivered} delivered and ${failed} failed notifications in the last seven days (${deliveryRate}% delivered)`}
+          >
             <span style={{ width: `${deliveryRate}%` }} />
           </div>
           <small>

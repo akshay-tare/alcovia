@@ -7,6 +7,7 @@
 import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 import {
   CheckCircle2,
   TriangleAlert,
@@ -59,28 +60,12 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
   };
   return (
     <div className="cro-management">
-      <div className="cro-stats">
-        <div>
-          <UsersRound />
-          <span>Total CROs</span>
-          <b>{stats.total}</b>
-        </div>
-        <div>
-          <CheckCircle2 />
-          <span>Active CROs</span>
-          <b>{stats.active}</b>
-        </div>
-        <div>
-          <GraduationCap />
-          <span>Assigned students</span>
-          <b>{stats.assigned}</b>
-        </div>
-        <div>
-          <TriangleAlert />
-          <span>Open escalations</span>
-          <b>{stats.escalations}</b>
-        </div>
-      </div>
+      <MetricCards className="cro-management-metrics" items={[
+        { label: 'Total CROs', value: stats.total, icon: UsersRound, tone: 'blue' },
+        { label: 'Active CROs', value: stats.active, icon: CheckCircle2, tone: 'green' },
+        { label: 'Assigned students', value: stats.assigned, icon: GraduationCap, tone: 'gold' },
+        { label: 'Open escalations', value: stats.escalations, icon: TriangleAlert, tone: 'rose' },
+      ]} />
       <section className="card cro-list-card">
         {error && <p className="form-error">{error}</p>}
         <div className="cro-tools">

@@ -4841,26 +4841,25 @@ body {
 }
 
 /* Compact CRO directory density while keeping the profile table spacing intact. */
-.cro-management .cro-stats {
+.cro-management .cro-management-metrics {
   gap: 12px;
   margin-bottom: 14px;
 }
-.cro-management .cro-stats > div {
+.cro-management .cro-management-metrics > article {
   min-height: 82px;
-  grid-template-columns: 42px 1fr;
-  column-gap: 10px;
   padding: 11px 15px;
   border-radius: 14px;
 }
-.cro-management .cro-stats > div > svg {
-  width: 30px;
-  height: 30px;
+.cro-management .cro-management-metrics .overview-metric-icon {
+  flex-basis: 38px;
+  width: 38px;
+  height: 38px;
 }
-.cro-management .cro-stats span {
+.cro-management .cro-management-metrics span {
   font-size: 12px;
   line-height: 1.25;
 }
-.cro-management .cro-stats b {
+.cro-management .cro-management-metrics b {
   font-size: 25px;
 }
 .cro-management .cro-list-card {
@@ -5617,14 +5616,35 @@ body {
   min-width: 0;
   min-height: 72px;
   padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: var(--admin-card-radius);
+  box-shadow: 0 2px 8px #102b3d08;
 }
 .overview-metric-icon {
+  position: relative;
   display: grid;
   place-items: center;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  align-self: center;
+  justify-self: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  line-height: 0;
+}
+.overview-metric .overview-metric-icon {
+  margin: 0;
+  font-size: 0;
+  line-height: 0;
+}
+.overview-metric-icon svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: auto;
+  width: 18px;
+  height: 18px;
 }
 .overview-metric-icon.green {
   color: #16834a;
@@ -5633,6 +5653,18 @@ body {
 .overview-metric-icon.blue {
   color: #23628a;
   background: #eaf2f8;
+}
+.overview-metric-icon.gold {
+  color: #a87900;
+  background: #fbf5e7;
+}
+.overview-metric-icon.rose {
+  color: #a01e43;
+  background: #f8e9ec;
+}
+.overview-metric-icon.green {
+  color: #16834a;
+  background: #e8f5ed;
 }
 .overview-metric > div {
   min-width: 0;
@@ -5662,6 +5694,14 @@ body {
   min-width: 0;
   padding: 13px 15px;
 }
+.overview-activity-card,
+.overview-stages-card,
+.overview-progress-card.card {
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: var(--admin-card-radius);
+  box-shadow: 0 2px 8px #102b3d08;
+}
 .overview-activity-card .card-head h2,
 .overview-stages-card .card-head h2,
 .overview-progress-heading h2 {
@@ -5684,10 +5724,62 @@ body {
   white-space: nowrap;
 }
 .overview-chart {
-  height: 174px;
+  height: 202px;
   margin-top: 2px;
   padding-top: 8px;
   padding-bottom: 20px;
+}
+.overview-chart svg {
+  max-width: 100%;
+}
+.overview-chart circle {
+  cursor: crosshair;
+  transition: r 120ms ease;
+}
+.overview-chart circle:focus-visible {
+  outline: 3px solid #087c9155;
+  outline-offset: 3px;
+}
+.overview-chart-tooltip,
+.overview-stage-tooltip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+  padding: 10px 12px;
+  border: 1px solid #dce4ea;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px #102b3d1c;
+  color: #425766;
+  font-size: 11px;
+  pointer-events: none;
+}
+.overview-chart-tooltip {
+  top: 7px;
+  right: 8px;
+}
+.overview-chart-tooltip b,
+.overview-stage-tooltip b {
+  color: #17384c;
+  font-size: 12px;
+}
+.overview-chart-tooltip > span,
+.overview-stage-tooltip > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.overview-chart-tooltip .dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+}
+.overview-chart-tooltip strong,
+.overview-stage-tooltip strong {
+  margin-left: auto;
+  color: #17384c;
 }
 .overview-chart .y-labels {
   top: 6px;
@@ -5713,9 +5805,29 @@ body {
   color: #8ca0aa;
 }
 .overview-stage-body {
+  position: relative;
   justify-content: flex-start;
   gap: 15px;
   padding: 12px 0 0;
+}
+.overview-stage-tooltip {
+  top: auto;
+  bottom: -54px;
+  right: 0;
+  max-height: 92px;
+  overflow: auto;
+}
+.overview-donut,
+.overview-stage-list > div {
+  outline: none;
+}
+.overview-donut:focus-visible,
+.overview-stage-list > div:focus-visible {
+  outline: 3px solid #087c9144;
+  outline-offset: 3px;
+}
+.overview-stage-list > div {
+  cursor: help;
 }
 .overview-donut {
   flex: 0 0 128px;
@@ -5848,9 +5960,9 @@ body {
     gap: 8px;
   }
   .overview-metric-icon {
-    flex-basis: 32px;
-    width: 32px;
-    height: 32px;
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
   }
   .overview-metric b {
     font-size: 18px;
