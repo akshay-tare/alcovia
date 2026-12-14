@@ -3984,6 +3984,36 @@ body {
   overflow: auto;
   padding: 0 1px;
 }
+.template-list-channels {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding-left: 5px;
+}
+.template-list-channels .template-list-icon {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  margin-left: -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #f2f6f8;
+  box-shadow: 0 1px 2px #0c31441c;
+}
+.template-list-channels .template-list-icon svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
+}
+.template-list-channels .template-list-icon .whatsapp-brand-mark {
+  width: 16px;
+  height: 16px;
+  stroke-width: 0;
+}
+.template-list-channels .template-list-icon.whatsapp { color: #229d49; }
+.template-list-channels .template-list-icon.sms { color: #c98a00; }
+.template-list-channels .template-list-icon.email { color: #92233f; }
 .template-list-item {
   min-height: 72px;
   width: 100%;
@@ -4003,27 +4033,6 @@ body {
   border-color: #a62947;
   background: linear-gradient(105deg, #fff, #faf4f5);
   box-shadow: 0 0 0 1px #a6294710;
-}
-.template-list-icon {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  display: grid;
-  place-items: center;
-}
-.template-list-icon svg {
-  width: 27px;
-  height: 27px;
-  stroke-width: 2;
-}
-.template-list-icon.whatsapp {
-  color: #229d49;
-}
-.template-list-icon.sms {
-  color: #c98a00;
-}
-.template-list-icon.email {
-  color: #92233f;
 }
 .template-list-copy {
   display: grid;
@@ -4102,13 +4111,21 @@ body {
 .template-channel-tabs button:nth-child(3) svg {
   color: #92233f;
 }
-.template-channel-check {
-  position: absolute;
-  right: 5px;
-  top: 3px;
-  color: #238c56;
-  font-size: 10px;
+.template-channel-config-note,
+.template-preview-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 110px;
+  padding: 16px;
+  color: #617583;
+  background: #f8fafb;
+  border: 1px dashed #cbd9df;
+  border-radius: 10px;
+  font-size: 12px;
+  text-align: center;
 }
+.template-preview-empty { flex: 1 1 auto; }
 .template-field {
   display: grid;
   gap: 7px;
@@ -4923,6 +4940,213 @@ body {
   }
   .template-preview {
     grid-column: auto;
+  }
+}
+/* Keep the template editor controls visible together on typical laptop screens. */
+.template-editor {
+  align-content: start;
+  align-items: start;
+  grid-auto-rows: max-content;
+  gap: 14px;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.template-library,
+.template-composer,
+.template-preview {
+  padding: 12px;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(12, 49, 68, 0.035);
+}
+.template-library-head {
+  margin-bottom: 10px;
+}
+.template-library-head h2,
+.template-preview-head h2 {
+  font-size: 16px;
+}
+.template-library-head > button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+.template-search {
+  height: 38px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+}
+.template-search input {
+  font-size: 12px;
+}
+.template-list {
+  gap: 6px;
+  max-height: 400px;
+}
+.template-list-item {
+  min-height: 58px;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+}
+.template-list-icon {
+  width: 28px;
+  height: 28px;
+}
+.template-list-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.template-list-copy {
+  gap: 2px;
+}
+.template-list-copy b {
+  font-size: 12px;
+}
+.template-list-copy small {
+  font-size: 10px;
+}
+.template-composer {
+  gap: 10px;
+}
+.template-channel-tabs {
+  height: 44px;
+  margin: 0 0 2px;
+}
+.template-channel-tabs button {
+  gap: 5px;
+  font-size: 12px;
+}
+.template-channel-tabs button svg {
+  width: 17px;
+  height: 17px;
+}
+.template-field {
+  gap: 5px;
+  font-size: 12px;
+}
+.template-field input,
+.template-description input {
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.template-description {
+  margin-top: -3px;
+}
+.template-message-label {
+  margin-bottom: -5px;
+  font-size: 12px;
+}
+.template-message-input {
+  min-height: 150px;
+  max-height: 230px;
+  padding: 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.template-vars-title {
+  margin-bottom: -4px;
+  font-size: 12px;
+}
+.template-variable-list {
+  gap: 5px;
+}
+.template-variable-list button {
+  padding: 5px 8px;
+  font-size: 10px;
+}
+.template-actions {
+  margin-top: 4px;
+  gap: 6px;
+}
+.template-actions > button {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.template-actions .template-save {
+  padding: 0 12px;
+}
+.template-preview-head {
+  margin: 0 0 10px;
+}
+.template-preview-head span {
+  font-size: 16px;
+}
+.template-phone {
+  width: 320px;
+  height: 520px;
+  max-width: 100%;
+  flex-shrink: 0;
+  padding: 13px 10px 10px;
+  border-width: 6px;
+  border-radius: 34px;
+}
+.template-preview-caption {
+  margin-top: 9px;
+}
+@media (max-width: 760px) {
+  .template-library,
+  .template-composer,
+  .template-preview {
+    padding: 11px;
+  }
+  .template-list {
+    max-height: 260px;
+  }
+  .template-composer {
+    min-height: 0;
+  }
+  .template-phone {
+    height: 400px;
+  }
+  .template-actions {
+    justify-content: flex-start;
+  }
+  .template-action-status {
+    flex-basis: 100%;
+  }
+}
+/* On tall desktop screens the editor uses the available workspace height instead of leaving a blank band below it. */
+@media (min-width: 1181px) and (min-height: 800px) {
+  .template-editor {
+    align-content: stretch;
+    align-items: stretch;
+    grid-auto-rows: minmax(0, 1fr);
+    height: calc(100vh - 170px);
+    min-height: 0;
+  }
+  .template-library {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .template-list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+  .template-composer {
+    height: 100%;
+  }
+  .template-message-input {
+    flex: 1 1 180px;
+    max-height: none;
+  }
+  .template-actions {
+    margin-top: auto;
+  }
+  .template-preview {
+    display: flex;
+    flex-direction: column;
+  }
+  .template-phone {
+    flex: 0 0 520px;
+    margin: auto;
   }
 }
 @media (max-width: 680px) {
