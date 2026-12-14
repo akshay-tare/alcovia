@@ -2698,9 +2698,9 @@ body {
   background: #edf2f6;
 }
 .staff-auth-layout {
-  width: min(1120px, 100%);
+  width: min(1440px, 100%);
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.95fr);
+  grid-template-columns: minmax(0, 6fr) minmax(320px, 4fr);
   align-items: stretch;
   overflow: hidden;
   border: 1px solid #dce5e9;
@@ -2839,6 +2839,12 @@ body {
   gap: 0;
   justify-content: center;
 }
+@media (min-width: 761px) and (max-width: 1120px) {
+  .staff-auth-layout {
+    width: 100%;
+    grid-template-columns: minmax(0, 6fr) minmax(320px, 4fr);
+  }
+}
 .staff-auth-form-brand {
   display: block;
   width: 178px;
@@ -2973,6 +2979,9 @@ body {
   .staff-auth-layout {
     grid-template-columns: 1fr;
     max-width: 520px;
+  }
+  .staff-auth-card {
+    order: -1;
   }
 }
 .staff-auth-credential-hint {

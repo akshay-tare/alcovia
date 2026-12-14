@@ -35,6 +35,8 @@ export function useTablePagination(rows = [], initialPageSize = 10, resetKey = u
 /** One compact, accessible pagination footer shared by Admin tables. */
 export function TablePagination({ pagination, itemLabel = 'records' }) {
   const { page, pageCount, pageSize, setPage, setPageSize, total } = pagination;
+  // Avoid adding a footer when all matching rows already fit on one page.
+  if (total <= pageSize) return null;
   const first = total ? page * pageSize + 1 : 0;
   const last = Math.min((page + 1) * pageSize, total);
   // Keep the footer compact while always exposing the first, current, and last pages.
