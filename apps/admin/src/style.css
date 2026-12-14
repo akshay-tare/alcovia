@@ -1119,7 +1119,8 @@ body {
   display: grid;
   place-items: center;
   padding: 20px;
-  z-index: 10;
+  /* Keep modal backdrops above the notification popover layer in the top bar. */
+  z-index: 40;
 }
 .modal {
   width: min(440px, 100%);
