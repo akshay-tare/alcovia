@@ -264,18 +264,11 @@ export default function NotificationsPage(props) {
                   </div>
                 </details>
               </td>
-              <td>
-                {n.deliveredAt
-                  ? new Date(n.deliveredAt).toLocaleString()
-                  : n.scheduledAt
-                    ? new Date(n.scheduledAt).toLocaleString()
-                    : '—'}
-              </td>
             </tr>
           ))}
           {!notifications.length && (
             <tr>
-              <td colSpan={8} className="muted">
+              <td colSpan={7} className="muted">
                 No notifications have been recorded yet.
               </td>
             </tr>
