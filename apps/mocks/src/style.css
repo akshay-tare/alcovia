@@ -870,6 +870,7 @@ body {
 .wa-bubble p, .imessage-bubble p { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 .wa-bubble .provider-link { margin-top: 7px; background: #f0f2f5; color: #128c7e; }
 .wa-bubble small { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; color: #667781; font-size: 9px; white-space: nowrap; }
+.wa-bubble small .message-recipient { margin-right: auto; color: #839098; font-size: 8px; }
 .wa-bubble small svg { color: #53bdeb; }
 .wa-compose { height: 53px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: #f0f2f5; color: #8696a0; }
 .wa-compose span:not(.wa-mic) { flex: 1; border-radius: 20px; padding: 11px 14px; background: #fff; font-size: 11px; }

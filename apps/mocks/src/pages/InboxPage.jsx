@@ -25,6 +25,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ALL_ACCOUNTS } from '../constants/channels.js';
 
 const formatterOptions = {
   day: '2-digit',
@@ -93,20 +94,14 @@ function AccountBar({ account, accounts, channel, setAccount, setTab }) {
   return (
     <div className="account-bar">
       <div className="account-label">RECEIVER ACCOUNT</div>
-      {accounts[channel].length ? (
-        <select value={account} onChange={(event) => setAccount(event.target.value)}>
-          {accounts[channel].map((item) => (
-            <option key={item._id} value={item.address}>
-              {item.displayName ? `${item.displayName} · ${item.address}` : item.address}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <div className="empty-account">
-          No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'} accounts
-          yet <ChevronDown size={15} />
-        </div>
-      )}
+      <select value={account || ALL_ACCOUNTS} onChange={(event) => setAccount(event.target.value)}>
+        <option value={ALL_ACCOUNTS}>All accounts</option>
+        {(accounts[channel] || []).map((item) => (
+          <option key={item._id} value={item.address}>
+            {item.displayName ? `${item.displayName} · ${item.address}` : item.address}
+          </option>
+        ))}
+      </select>
       <button
         title="Open sales page to create a receiver account"
         onClick={() => setTab('Sales page')}
@@ -192,7 +187,9 @@ function GmailView({ messages, account, onMessageRead }) {
         <div className="gmail-tools">
           <CircleHelp />
           <Settings />
-          <span className="gmail-user">{account?.[0]?.toUpperCase() || 'A'}</span>
+          <span className="gmail-user">
+            {account === ALL_ACCOUNTS ? 'A' : account?.[0]?.toUpperCase() || 'A'}
+          </span>
         </div>
       </header>
       <div className="gmail-workspace">
@@ -231,7 +228,8 @@ function GmailView({ messages, account, onMessageRead }) {
               <div className="gmail-sender-meta">
                 <b>{selected.from || 'Alcovia'}</b>
                 <small>
-                  to {account} <ChevronDown size={13} />
+                  to {selected.recipientAddress || (account === ALL_ACCOUNTS ? 'All accounts' : account)}{' '}
+                  <ChevronDown size={13} />
                 </small>
               </div>
               <time>{formatDateTime(selected.createdAt)}</time>
@@ -258,7 +256,7 @@ function GmailView({ messages, account, onMessageRead }) {
                 role="listitem"
                 onClick={() => {
                   markRead(message._id);
-                  onMessageRead([message._id]);
+                  onMessageRead([message._id], message.recipientAddress || account);
                   setSelectedId(message._id);
                 }}
               >
@@ -266,7 +264,12 @@ function GmailView({ messages, account, onMessageRead }) {
                 <b className="gmail-row-sender">{message.from || 'Alcovia'}</b>
                 <span className="gmail-row-copy">
                   <strong>{message.subject || 'Alcovia notification'}</strong>
-                  <small>{message.body}</small>
+                  <small>
+                    {account === ALL_ACCOUNTS && message.recipientAddress
+                      ? `to ${message.recipientAddress} · `
+                      : ''}
+                    {message.body}
+                  </small>
                 </span>
                 <time>{formatDateTime(message.createdAt)}</time>
               </button>
@@ -311,6 +314,9 @@ function WhatsAppView({ messages, account }) {
               </p>
               <MessageLink message={message} />
               <small>
+                {account === ALL_ACCOUNTS && message.recipientAddress && (
+                  <span className="message-recipient">To {message.recipientAddress}</span>
+                )}
                 {formatDateTime(message.createdAt)} <CheckCheck size={14} />
               </small>
             </article>
@@ -344,7 +350,7 @@ function MessagesView({ messages, account }) {
             <img src="/apple-touch-icon.png" alt="" />
           </div>
           <b>{sender}</b>
-          <small>{account}</small>
+          <small>{account === ALL_ACCOUNTS ? 'All accounts' : account}</small>
         </header>
         <div className="imessage-wall" ref={wallRef} onScroll={handleWallScroll}>
           <div className="imessage-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
@@ -354,7 +360,12 @@ function MessagesView({ messages, account }) {
                 <LinkedMessageText text={message.body} />
               </p>
               <MessageLink message={message} />
-              <time>{formatDateTime(message.createdAt)}</time>
+              <time>
+                {formatDateTime(message.createdAt)}
+                {account === ALL_ACCOUNTS && message.recipientAddress
+                  ? ` · ${message.recipientAddress}`
+                  : ''}
+              </time>
             </article>
           ))}
           {!ordered.length && (
@@ -375,7 +386,7 @@ function MessagesView({ messages, account }) {
 
 function EmptyInbox({ channel, account, setTab }) {
   const Icon = channel === 'Email' ? Mail : channel === 'SMS' ? Smartphone : MessageCircle;
-  const hasAccount = Boolean(account);
+  const hasAccount = Boolean(account && account !== ALL_ACCOUNTS);
   return (
     <div className={`empty-inbox empty-inbox-${channel.toLowerCase()}`} role="status">
       <div className="empty-state-content">
@@ -385,11 +396,11 @@ function EmptyInbox({ channel, account, setTab }) {
           </div>
         </div>
         <span className="empty-state-kicker">{hasAccount ? `${channel} receiver` : 'Demo inbox'}</span>
-        <h2>{hasAccount ? 'No messages yet' : `${channel} inbox is ready`}</h2>
+        <h2>{hasAccount ? 'No messages yet' : `No ${channel} messages yet`}</h2>
         <p>
           {hasAccount
             ? `Notifications sent to ${account} will appear here automatically.`
-            : `Complete a checkout or trigger a ${channel} notification to create a receiver account.`}
+            : `Notifications sent to any ${channel} account will appear here automatically.`}
         </p>
         <button onClick={() => setTab('Sales page')}>
           Open Razorpay sales page <ArrowRight size={16} />
@@ -415,12 +426,18 @@ export default function InboxPage({
 }) {
   const messages = inboxes[channel] || [];
   useEffect(() => {
-    if (channel === 'Email' || !account) return;
-    const unreadIds = messages
-      .filter((message) => !message.isRead && !message.readAt)
-      .map((message) => message._id);
-    if (unreadIds.length) markMessagesRead(unreadIds);
-  }, [account, channel, markMessagesRead, messages]);
+    if (channel === 'Email' || !messages.length) return;
+    const unreadByAccount = new Map();
+    messages.forEach((message) => {
+      if (message.isRead || message.readAt || !message.recipientAddress) return;
+      const accountMessages = unreadByAccount.get(message.recipientAddress) || [];
+      accountMessages.push(message._id);
+      unreadByAccount.set(message.recipientAddress, accountMessages);
+    });
+    unreadByAccount.forEach((messageIds, recipientAddress) =>
+      markMessagesRead(messageIds, recipientAddress),
+    );
+  }, [channel, markMessagesRead, messages]);
   return (
     <div className="inbox-layout">
       <div className="inbox-head">

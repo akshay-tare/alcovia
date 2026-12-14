@@ -5,3 +5,4 @@
  */
 
 export const channels = ['Email', 'SMS', 'WhatsApp'];
+export const ALL_ACCOUNTS = '__all_accounts__';

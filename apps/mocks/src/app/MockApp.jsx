@@ -28,7 +28,7 @@ import {
   Smartphone,
   Smile,
 } from 'lucide-react';
-import { channels } from '../constants/channels.js';
+import { ALL_ACCOUNTS, channels } from '../constants/channels.js';
 import {
   createMockPayment,
   listMockPayments,
@@ -48,7 +48,7 @@ function App() {
   const [phone, setPhone] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [city, setCity] = useState('');
-  const [account, setAccount] = useState('');
+  const [account, setAccount] = useState(ALL_ACCOUNTS);
   const [result, setResult] = useState('');
   const [mobileStep, setMobileStep] = useState('intro');
   const [paymentStatus, setPaymentStatus] = useState('');
@@ -74,11 +74,11 @@ function App() {
     setTab(name);
   };
   const markMessagesRead = React.useCallback(
-    async (messageIds) => {
+    async (messageIds, recipientAddress = account) => {
       // Persist read state so unread badges agree across refreshes and other open mock tabs.
-      if (!account || !messageIds.length) return;
+      if (!recipientAddress || recipientAddress === ALL_ACCOUNTS || !messageIds.length) return;
       try {
-        await markMockInboxRead(channel.toLowerCase(), account, messageIds);
+        await markMockInboxRead(channel.toLowerCase(), recipientAddress, messageIds);
         setInboxRefresh((value) => value + 1);
       } catch {
         // Reading is best-effort in the demo receiver; the next inbox refresh retries state sync.
@@ -181,22 +181,35 @@ function App() {
           ...previous,
           [channel]: accountList,
         }));
-        const chosen = accountList.some((item) => item.address === account)
-          ? account
-          : accountList[0]?.address || '';
+        const chosen =
+          account === ALL_ACCOUNTS || accountList.some((item) => item.address === account)
+            ? account
+            : ALL_ACCOUNTS;
         if (chosen !== account) setAccount(chosen);
-        if (!chosen) {
+        if (!accountList.length) {
           setInboxes((previous) => ({
             ...previous,
             [channel]: [],
           }));
           return;
         }
-        const inbox = await readMockInbox(channelKey, chosen);
+        const inbox = await readMockInbox(
+          channelKey,
+          chosen === ALL_ACCOUNTS ? '' : chosen,
+        );
+        const combinedMessages = (inbox.messages || []).map((message) => {
+          if (message.recipientAddress) return message;
+          const recipient = accountList.find((item) => item.address === chosen);
+          return {
+            ...message,
+            recipientAddress: recipient?.address || chosen,
+            recipientName: recipient?.displayName || recipient?.address || chosen,
+          };
+        });
         if (active)
           setInboxes((previous) => ({
             ...previous,
-            [channel]: inbox.messages || [],
+            [channel]: combinedMessages,
           }));
       } catch {
         if (active)

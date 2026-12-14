@@ -28,9 +28,8 @@ export async function listMockAccounts(channel) {
   return response.json();
 }
 export async function readMockInbox(channel, address) {
-  const response = await fetch(
-    '/api/mock/inbox/' + encodeURIComponent(channel) + '?address=' + encodeURIComponent(address),
-  );
+  const addressQuery = address ? '?address=' + encodeURIComponent(address) : '';
+  const response = await fetch('/api/mock/inbox/' + encodeURIComponent(channel) + addressQuery);
   return response.json();
 }
 export async function markMockInboxRead(channel, address, messageIds = []) {
