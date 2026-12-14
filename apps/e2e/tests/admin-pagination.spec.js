@@ -46,7 +46,28 @@ async function installAdminFixtures(page) {
     }),
   );
   await page.route('**/api/admin/overview', (route) =>
-    route.fulfill({ json: { students: rows.length, stages: [], activity: [] } }),
+    route.fulfill({
+      json: {
+        students: rows.length,
+        activeStudents: 20,
+        onboardingStudents: 6,
+        studentsLoggedIn: 20,
+        setupCompletedStudents: 12,
+        capturedPayments: 18,
+        attention: 3,
+        stages: [
+          { _id: 'Active', count: 20 },
+          { _id: 'Parent onboarding', count: 6 },
+        ],
+        activity: Array.from({ length: 8 }, (_, index) => ({
+          label: `Week ${index + 1}`,
+          logins: index + 1,
+          studyLogs: 14 + index,
+        })),
+        notificationHealth: { deliveredLast7Days: 46, failedLast7Days: 4 },
+        generatedAt: '2026-12-14T10:00:00.000Z',
+      },
+    }),
   );
   await page.route('**/api/admin/students', (route) => route.fulfill({ json: rows }));
   await page.route('**/api/admin/parents', (route) =>
@@ -144,6 +165,22 @@ async function exercisePager(page, pagerIndex = 0) {
   await expect(pager).toContainText('Showing 1–25 of 26');
 }
 
+test('overview presents live metrics, activity and pipeline visualizations', async ({ page }) => {
+  await installAdminFixtures(page);
+  await signIn(page);
+  const metrics = page.locator('.overview-metric');
+  await expect(metrics).toHaveCount(6);
+  await expect(metrics.nth(0)).toContainText('26');
+  await expect(metrics.nth(3)).toContainText('12');
+  await expect(metrics.nth(4)).toContainText('18');
+  await expect(page.locator('.overview-chart svg')).toBeVisible();
+  await expect(page.locator('.overview-donut')).toBeVisible();
+  await expect(page.getByText('60%', { exact: true })).toBeVisible();
+  await expect(page.getByText('92%', { exact: true })).toBeVisible();
+  await page.getByLabel('Filter recent students by stage').selectOption('Active');
+  await expect(page.locator('.table-pagination').first()).toContainText('of 26 students');
+});
+
 test('all Admin tables paginate and respond to page-size changes', async ({ page }) => {
   await installAdminFixtures(page);
   await signIn(page);
@@ -175,7 +212,10 @@ test('all Admin tables paginate and respond to page-size changes', async ({ page
   await exercisePager(page, 0); // Engagement watchlist
   await exercisePager(page, 1); // Recent study logs
 
-  await page.locator('.sidebar').getByRole('button', { name: 'Notifications', exact: true }).click();
+  await page
+    .locator('.sidebar')
+    .getByRole('button', { name: 'Notifications', exact: true })
+    .click();
   await exercisePager(page); // Notification outbox
 
   await page.getByRole('button', { name: 'Simulator', exact: true }).click();

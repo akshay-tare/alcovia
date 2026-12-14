@@ -1,111 +1,84 @@
-/**
- * Overview Page — Admin workspace page.
- *
- * This module presents one operational workflow; the backend remains the source of truth for persisted records and role-scoped access.
- */
+/** Admin landing page with live operational metrics and student activity. */
 
 import React from 'react';
-import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import {
-  House,
-  UsersRound,
-  UserRound,
-  ChartNoAxesColumnIncreasing,
-  TriangleAlert,
-  Bell,
-  Settings,
-  HelpCircle,
-  Layers,
-  PlaySquare,
-  Plus,
-  Search,
-  MoreHorizontal,
+  Activity,
   ArrowUpRight,
-  Mail,
-  MessageCircle,
-  Smartphone,
-  Pause,
-  Play,
-  SlidersHorizontal,
-  CalendarClock,
-  RefreshCw,
-  X,
+  ChartNoAxesColumnIncreasing,
+  CreditCard,
+  MoreHorizontal,
+  PlaySquare,
+  Search,
+  TriangleAlert,
+  UsersRound,
 } from 'lucide-react';
+import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 
-export default function OverviewPage(props) {
-  const {
-    staff,
-    onLogout,
-    page,
-    setPage,
-    services,
-    setServices,
-    modal,
-    setModal,
-    croModal,
-    setCroModal,
-    croSelected,
-    setCroSelected,
-    q,
-    setQ,
-    selected,
-    setSelected,
-    records,
-    setRecords,
-    notifications,
-    setNotifications,
-    parents,
-    setParents,
-    croOverview,
-    setCroOverview,
-    automation,
-    setAutomation,
-    settingsSaving,
-    setSettingsSaving,
-    settingsMessage,
-    setSettingsMessage,
-    simulator,
-    setSimulator,
-    simulatorBusy,
-    setSimulatorBusy,
-    trialSubmitting,
-    setTrialSubmitting,
-    trialRequestRef,
-    trialSubmittingRef,
-    visible,
-    overview,
-    visibleMenu,
-    openTrial,
-    closeTrial,
-    simulatorAction,
-    saveAutomation,
-    toggle,
-    createTrial,
-    pageProps,
-  } = props;
-  const stageColors = ['#d0a215', '#9b1f42', '#07394d', '#cbd8e1', '#8da2b3'];
+const stageColor = (name) => {
+  const stage = String(name || '').toLowerCase();
+  if (stage === 'active') return '#16834a';
+  if (stage.includes('attention') || stage.includes('failed')) return '#b4233e';
+  if (stage.includes('onboarding') || stage.includes('install') || stage.includes('details'))
+    return '#d0a215';
+  return '#8195a1';
+};
+
+const nextAction = (stage) => {
+  if (stage === 'Parent onboarding') return 'Complete parent setup';
+  if (stage === 'Student details') return 'Complete student details';
+  if (stage === 'App install') return 'Sign in to the student app';
+  if (stage === 'Active') return 'Review student progress';
+  if (stage === 'Needs attention') return 'Review this record';
+  return 'Review onboarding';
+};
+
+const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+const formatUpdatedAt = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+export default function OverviewPage({
+  overview,
+  records = [],
+  visible = [],
+  q,
+  setQ,
+  setPage,
+  setSelected,
+}) {
+  const [stageFilter, setStageFilter] = React.useState('All stages');
   const stages = overview?.stages || [];
-  const total = stages.reduce((sum, stage) => sum + Number(stage.count || 0), 0);
+  const totalByStage = stages.reduce((sum, item) => sum + number(item.count), 0);
+  const nonEmptyStages = stages.filter((item) => number(item.count) > 0);
   let stageCursor = 0;
-  const donutBackground = total
-    ? `conic-gradient(${stages
-        .filter((stage) => Number(stage.count || 0) > 0)
-        .map((stage) => {
+  const donutBackground = totalByStage
+    ? `conic-gradient(${nonEmptyStages
+        .map((item) => {
           const start = stageCursor;
-          stageCursor += (Number(stage.count) / total) * 100;
-          return `${stageColors[stages.indexOf(stage) % stageColors.length]} ${start}% ${stageCursor}%`;
+          stageCursor += (number(item.count) / totalByStage) * 100;
+          return `${stageColor(item._id)} ${start}% ${stageCursor}%`;
         })
         .join(', ')})`
     : '#e6edf1';
+
   const activity = overview?.activity || [];
-  const overviewPagination = useTablePagination(visible, 10, q);
-  const chartMaximum = Math.max(
+  const rawChartMaximum = Math.max(
     1,
-    ...activity.flatMap((week) => [Number(week.logins || 0), Number(week.completions || 0)]),
+    ...activity.flatMap((week) => [number(week.logins), number(week.studyLogs)]),
   );
+  const chartMaximum = Math.max(4, Math.ceil(rawChartMaximum / 4) * 4);
+  const hasActivity = activity.some((week) => number(week.logins) || number(week.studyLogs));
   const chartPoint = (value, index) => {
     const x = activity.length < 2 ? 350 : 5 + (index * 680) / (activity.length - 1);
-    const y = 178 - (Number(value || 0) / chartMaximum) * 145;
+    const y = 170 - (number(value) / chartMaximum) * 145;
     return [x, y];
   };
   const chartLine = (key) =>
@@ -113,59 +86,69 @@ export default function OverviewPage(props) {
   const chartArea = (key) => {
     if (!activity.length) return '';
     const points = activity.map((week, index) => chartPoint(week[key], index));
-    return `M${points.map(([x, y]) => `${x} ${y}`).join(' L')} L685 178 L5 178Z`;
+    return `M${points.map(([x, y]) => `${x} ${y}`).join(' L')} L685 170 L5 170Z`;
   };
   const chartScale = [1, 0.75, 0.5, 0.25, 0].map((ratio) => Math.round(chartMaximum * ratio));
+
+  const loggedIn = number(overview?.studentsLoggedIn);
+  const setupComplete = number(overview?.setupCompletedStudents);
+  const setupRate = loggedIn ? Math.min(100, Math.round((setupComplete / loggedIn) * 100)) : 0;
+  const delivered = number(overview?.notificationHealth?.deliveredLast7Days);
+  const failed = number(overview?.notificationHealth?.failedLast7Days);
+  const deliveryTotal = delivered + failed;
+  const deliveryRate = deliveryTotal ? Math.round((delivered / deliveryTotal) * 100) : 0;
+
+  const visibleStages = [...new Set(records.map((student) => student.stage).filter(Boolean))];
+  const recentStudents = visible.filter(
+    (student) => stageFilter === 'All stages' || student.stage === stageFilter,
+  );
+  const pagination = useTablePagination(recentStudents, 10, `${q}|${stageFilter}`);
+  const openStudent = (student) => {
+    setSelected(student);
+    setPage('Student details');
+  };
+
+  const metrics = [
+    { label: 'Total students', value: overview?.students, icon: UsersRound, tone: 'gold' },
+    { label: 'In onboarding', value: overview?.onboardingStudents, icon: PlaySquare, tone: 'rose' },
+    { label: 'Active students', value: overview?.activeStudents, icon: Activity, tone: 'green' },
+    {
+      label: 'Setup completed',
+      value: overview?.setupCompletedStudents,
+      icon: ChartNoAxesColumnIncreasing,
+      tone: 'blue',
+    },
+    {
+      label: 'Captured payments',
+      value: overview?.capturedPayments,
+      icon: CreditCard,
+      tone: 'gold',
+    },
+    { label: 'Needs attention', value: overview?.attention, icon: TriangleAlert, tone: 'rose' },
+  ];
+
   return (
     <>
-      <div className="stats">
-        <div className="stat">
-          <span className="stat-icon gold">
-            <UsersRound />
-          </span>
-          <div>
-            <b>{overview?.students ?? '—'}</b>
-            <small>Students</small>
-          </div>
-          <ArrowUpRight className="trend" />
-        </div>
-        <div className="stat">
-          <span className="stat-icon rose">
-            <PlaySquare />
-          </span>
-          <div>
-            <b>{overview?.onboardingStudents ?? '—'}</b>
-            <small>Onboarding</small>
-          </div>
-          <ArrowUpRight className="trend" />
-        </div>
-        <div className="stat">
-          <span className="stat-icon gold">
-            <ChartNoAxesColumnIncreasing />
-          </span>
-          <div>
-            <b>{overview?.activeStudents ?? '—'}</b>
-            <small>Active</small>
-          </div>
-          <ArrowUpRight className="trend" />
-        </div>
-        <div className="stat">
-          <span className="stat-icon rose">
-            <TriangleAlert />
-          </span>
-          <div>
-            <b>{overview?.attention ?? '—'}</b>
-            <small>Needs attention</small>
-          </div>
-          <ArrowUpRight className="trend" />
-        </div>
-      </div>
-      <div className="analytics">
-        <section className="card activity">
+      <section className="overview-metrics" aria-label="Live operational metrics">
+        {metrics.map(({ label, value, icon: Icon, tone }) => (
+          <article className="overview-metric card" key={label}>
+            <span className={`overview-metric-icon ${tone}`}>
+              <Icon size={18} />
+            </span>
+            <div>
+              <b>{value == null ? '—' : number(value).toLocaleString('en-IN')}</b>
+              <span>{label}</span>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <div className="analytics overview-analytics">
+        <section className="card activity overview-activity-card">
           <div className="card-head">
             <div>
-              <h2>Weekly Activity</h2>
-              <p>Student activity over the last 8 weeks</p>
+              <h2>Weekly activity</h2>
+              <p>First student logins and study logs · last 8 weeks</p>
             </div>
             <div className="legend">
               <span>
@@ -178,75 +161,105 @@ export default function OverviewPage(props) {
               </span>
             </div>
           </div>
-          <div className="chart">
-            <div className="y-labels">
-              {chartScale.map((value, index) => (
-                <span key={`${value}-${index}`}>{value}</span>
-              ))}
+          {hasActivity ? (
+            <div className="chart overview-chart">
+              <div className="y-labels">
+                {chartScale.map((value, index) => (
+                  <span key={`${value}-${index}`}>{value}</span>
+                ))}
+              </div>
+              <svg
+                viewBox="0 0 700 190"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Weekly student first logins and study logs"
+              >
+                <defs>
+                  <linearGradient id="overview-login-area" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="#d2a510" stopOpacity=".2" />
+                    <stop offset="1" stopColor="#d2a510" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[25, 61, 97, 134, 170].map((y) => (
+                  <line key={y} x1="0" y1={y} x2="700" y2={y} stroke="#e4e9ed" />
+                ))}
+                <path d={chartArea('logins')} fill="url(#overview-login-area)" />
+                <polyline
+                  points={chartLine('logins')}
+                  fill="none"
+                  stroke="#c79a08"
+                  strokeWidth="2.5"
+                />
+                {activity.map((week, index) => {
+                  const [x, y] = chartPoint(week.logins, index);
+                  return (
+                    <circle
+                      key={`login-${week.label}`}
+                      cx={x}
+                      cy={y}
+                      r="3.5"
+                      fill="white"
+                      stroke="#c79a08"
+                      strokeWidth="2.5"
+                    >
+                      <title>
+                        {week.label}: {number(week.logins)} first logins
+                      </title>
+                    </circle>
+                  );
+                })}
+                <polyline
+                  points={chartLine('studyLogs')}
+                  fill="none"
+                  stroke="#07394d"
+                  strokeWidth="2.5"
+                />
+                {activity.map((week, index) => {
+                  const [x, y] = chartPoint(week.studyLogs, index);
+                  return (
+                    <circle
+                      key={`study-${week.label}`}
+                      cx={x}
+                      cy={y}
+                      r="3.5"
+                      fill="white"
+                      stroke="#07394d"
+                      strokeWidth="2.5"
+                    >
+                      <title>
+                        {week.label}: {number(week.studyLogs)} study logs
+                      </title>
+                    </circle>
+                  );
+                })}
+              </svg>
+              <div className="x-labels">
+                {activity.map((week) => (
+                  <span key={week.label}>{week.label}</span>
+                ))}
+              </div>
             </div>
-            <svg viewBox="0 0 700 205" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#d2a510" stopOpacity=".22" />
-                  <stop offset="1" stopColor="#d2a510" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[10, 52, 94, 136, 178].map((y) => (
-                <line key={y} x1="0" y1={y} x2="700" y2={y} stroke="#e4e9ed" />
-              ))}
-              <path d={chartArea('logins')} fill="url(#area)" />
-              <polyline points={chartLine('logins')} fill="none" stroke="#d0a213" strokeWidth="3" />
-              {activity.map((week, index) => {
-                const [x, y] = chartPoint(week.logins, index);
-                return (
-                  <circle
-                    key={`login-${week.label}`}
-                    cx={x}
-                    cy={y}
-                    r="4"
-                    fill="white"
-                    stroke="#d0a213"
-                    strokeWidth="3"
-                  />
-                );
-              })}
-              <polyline
-                points={chartLine('completions')}
-                fill="none"
-                stroke="#07394d"
-                strokeWidth="3"
-              />
-              {activity.map((week, index) => {
-                const [x, y] = chartPoint(week.completions, index);
-                return (
-                  <circle
-                    key={`study-${week.label}`}
-                    cx={x}
-                    cy={y}
-                    r="4"
-                    fill="white"
-                    stroke="#07394d"
-                    strokeWidth="3"
-                  />
-                );
-              })}
-            </svg>
-            <div className="x-labels">
-              {activity.map((week) => (
-                <span key={week.label}>{week.label}</span>
-              ))}
+          ) : (
+            <div className="overview-chart-empty">
+              <Activity size={20} />
+              <span>No first logins or study logs recorded in this period.</span>
             </div>
-          </div>
+          )}
         </section>
-        <section className="card stages">
+
+        <section className="card stages overview-stages-card">
           <div className="card-head">
             <div>
-              <h2>Onboarding Stages</h2>
-              <p>Students by their current pipeline stage</p>
+              <h2>Pipeline by stage</h2>
+              <p>Current student records</p>
             </div>
           </div>
-          <div className="stage-body">
-            <div className="donut" style={{ background: donutBackground }}>
+          <div className="stage-body overview-stage-body">
+            <div
+              className="donut overview-donut"
+              style={{ background: donutBackground }}
+              aria-label={`Students by stage, ${totalByStage} total`}
+            >
               <div>
                 <b>{overview?.students ?? '—'}</b>
                 <small>
@@ -256,14 +269,12 @@ export default function OverviewPage(props) {
                 </small>
               </div>
             </div>
-            <div className="stage-list">
-              {stages.map((stage, index) => (
-                <div key={stage._id}>
-                  <i style={{ background: stageColors[index % stageColors.length] }} />
-                  {stage._id}
-                  <span>
-                    {stage.count} ({total ? ((stage.count / total) * 100).toFixed(1) : '0.0'}%)
-                  </span>
+            <div className="stage-list overview-stage-list">
+              {stages.map((item) => (
+                <div key={item._id}>
+                  <i style={{ background: stageColor(item._id) }} />
+                  <span className="overview-stage-name">{item._id}</span>
+                  <b>{number(item.count).toLocaleString('en-IN')}</b>
                 </div>
               ))}
               {!stages.length && <p className="muted">No student records yet.</p>}
@@ -271,89 +282,158 @@ export default function OverviewPage(props) {
           </div>
         </section>
       </div>
-      <section className="card recent">
+
+      <section className="overview-insights" aria-label="Onboarding and notification performance">
+        <article className="card overview-progress-card">
+          <div className="overview-progress-heading">
+            <div>
+              <h2>Student setup completion</h2>
+              <p>Completed adaptive setup out of first logins</p>
+            </div>
+            <b>{loggedIn ? `${setupRate}%` : '—'}</b>
+          </div>
+          <div className="overview-progress-track">
+            <span style={{ width: `${setupRate}%` }} />
+          </div>
+          <small>
+            {setupComplete.toLocaleString('en-IN')} completed · {loggedIn.toLocaleString('en-IN')}{' '}
+            first logins
+          </small>
+        </article>
+        <article className="card overview-progress-card">
+          <div className="overview-progress-heading">
+            <div>
+              <h2>Notification delivery · 7 days</h2>
+              <p>Delivered compared with failed messages</p>
+            </div>
+            <b>{deliveryTotal ? `${deliveryRate}%` : '—'}</b>
+          </div>
+          <div className="overview-progress-track delivery">
+            <span style={{ width: `${deliveryRate}%` }} />
+          </div>
+          <small>
+            {delivered.toLocaleString('en-IN')} delivered · {failed.toLocaleString('en-IN')} failed
+          </small>
+        </article>
+      </section>
+
+      <section className="card recent overview-recent-card">
         <div className="card-head">
           <div>
-            <h2>Recent Students</h2>
-            <p>The latest students and their current status.</p>
+            <h2>Recent students</h2>
+            <p>Latest student records and their current pipeline status.</p>
           </div>
-          <button className="text-link" onClick={() => setPage('Students')}>
-            View all students <ArrowUpRight size={16} />
-          </button>
+          <div className="overview-recent-actions">
+            {overview?.generatedAt && (
+              <small>Updated {formatUpdatedAt(overview.generatedAt)} IST</small>
+            )}
+            <button className="text-link" onClick={() => setPage('Students')}>
+              View students <ArrowUpRight size={15} />
+            </button>
+          </div>
         </div>
-        <div className="table-tools">
+        <div className="table-tools overview-table-tools">
           <label className="search">
             <Search size={16} />
             <input
-              placeholder="Search students..."
+              placeholder="Search students or parents…"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(event) => setQ(event.target.value)}
             />
           </label>
-          <button className="filter">
-            <SlidersHorizontal size={16} /> Filter
-          </button>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Stage</th>
-              <th>CRO</th>
-              <th>Next action</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {overviewPagination.rows.map((s, i) => (
-              <tr key={s[0]}>
-                <td>
-                  <div className="student">
-                    <div className={`person p${i}`}>
-                      {s[0]
-                        .split(' ')
-                        .map((x) => x[0])
-                        .join('')}
-                    </div>
-                    <div>
-                      <b>{s[0]}</b>
-                      <small>{s[1]}</small>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <span
-                    className={
-                      'badge ' +
-                      (s[2] === 'Active'
-                        ? 'active-b'
-                        : s[2] === 'Needs attention'
-                          ? 'attention'
-                          : 'onboard')
-                    }
-                  >
-                    {s[2]}
-                  </span>
-                </td>
-                <td>{s[3]}</td>
-                <td>{s[4]}</td>
-                <td>
-                  <button className="more">
-                    <MoreHorizontal size={18} />
-                  </button>
-                </td>
-              </tr>
+          <select
+            aria-label="Filter recent students by stage"
+            value={stageFilter}
+            onChange={(event) => setStageFilter(event.target.value)}
+          >
+            <option>All stages</option>
+            {visibleStages.map((stage) => (
+              <option key={stage}>{stage}</option>
             ))}
-            {!visible.length && (
+          </select>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={5} className="muted">
-                  {records.length ? 'No students match this search.' : 'No student records yet.'}
-                </td>
+                <th>Student</th>
+                <th>Stage</th>
+                <th>Assigned CRO</th>
+                <th>Next action</th>
+                <th />
               </tr>
-            )}
-          </tbody>
-        </table>
-        <TablePagination pagination={overviewPagination} itemLabel="students" />
+            </thead>
+            <tbody>
+              {pagination.rows.map((student, index) => (
+                <tr
+                  key={student._id || student.name}
+                  className="overview-student-row"
+                  tabIndex={0}
+                  onClick={() => openStudent(student)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      openStudent(student);
+                    }
+                  }}
+                >
+                  <td>
+                    <div className="student">
+                      <div className={`person p${index % 5}`}>
+                        {(student.name || 'Student')
+                          .split(' ')
+                          .map((part) => part[0])
+                          .join('')
+                          .slice(0, 2)}
+                      </div>
+                      <div>
+                        <b>{student.name || 'Student'}</b>
+                        <small>
+                          {student.email || student.parentEmail || 'Contact not provided'}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        'badge ' +
+                        (student.stage === 'Active'
+                          ? 'active-b'
+                          : student.stage === 'Needs attention'
+                            ? 'attention'
+                            : 'onboard')
+                      }
+                    >
+                      {student.stage || 'Unassigned'}
+                    </span>
+                  </td>
+                  <td>{student.studentCro || student.cro || 'Unassigned'}</td>
+                  <td>{nextAction(student.stage)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="more"
+                      aria-label={`Open ${student.name || 'student'} details`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openStudent(student);
+                      }}
+                    >
+                      <MoreHorizontal size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!pagination.total && (
+            <p className="muted overview-table-empty">
+              {records.length ? 'No students match these filters.' : 'No student records yet.'}
+            </p>
+          )}
+        </div>
+        <TablePagination pagination={pagination} itemLabel="students" />
       </section>
     </>
   );

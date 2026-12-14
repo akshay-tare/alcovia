@@ -5,6 +5,7 @@
  */
 
 import { defineCollectionModel } from '../../database/model.factory.js';
+import mongoose from 'mongoose';
 
 export function createStudentsModels() {
   const studentIndexes = [
@@ -29,6 +30,12 @@ export function createStudentsModels() {
         studentPhone: String,
         stage: String,
         stageEnteredAt: Date,
+        firstLoginAt: Date,
+        setupCompletedAt: Date,
+        onboardingAnswers: mongoose.Schema.Types.Mixed,
+        onboardingResponses: [mongoose.Schema.Types.Mixed],
+        onboardingFlowSnapshot: mongoose.Schema.Types.Mixed,
+        onboardingFlowVersion: Number,
         automationPaused: Boolean,
         source: String,
         cro: String,
