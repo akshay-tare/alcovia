@@ -1,0 +1,105 @@
+# Operations and security
+
+## Local runtime
+
+Docker Compose is the supported local runtime. From the repository root:
+
+```sh
+docker compose up -d --build
+```
+
+The stack starts the single-node Mongo replica set, runs a one-shot seed service for required system configuration, then starts the backend and three React frontends. `SEED_SAMPLE_DATA` defaults to `false`; set it to `true` in the root `.env` only when demo records are wanted. The Admin, Client, Mocks, and health endpoints are listed in the root README.
+
+To stop the local stack:
+
+```sh
+docker compose down
+```
+
+`docker compose down -v` removes the persistent local database volume; use it only when intentionally discarding local database contents.
+
+## Configuration
+
+The backend reads `apps/backend/.env` (see `.env.example`). Compose overrides the Mongo URI/database and container port for the local stack. Important values:
+
+| Variable                                         | Purpose                                                                 |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `MONGODB_URI`                                    | Mongo connection URI; production must support replica-set transactions. |
+| `MONGODB_DB`                                     | Database name.                                                          |
+| `PORT`                                           | Express listen port, normally 3000 in the container.                    |
+| `CLIENT_URL`                                     | Client origin used when generating onboarding links.                    |
+| `APP_DOWNLOAD_URL`                               | Destination of the `/api/app/download` redirect.                        |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Environment-backed Admin login identity.                                |
+| `REMINDER_SCHEDULER_INTERVAL_MS`                 | Scheduler loop interval; default 15,000 ms, minimum 1,000 ms.           |
+| `SEED_SAMPLE_DATA`                               | Compose one-shot seed option; defaults false.                           |
+
+Keep real credentials in the deployment secret/environment UI, not in Git or documentation. Use a long random Admin password in any shared environment. Rotate it by updating the deployment environment and restarting the backend.
+
+## Startup and health
+
+Startup sequence:
+
+1. Load backend environment and connect Mongoose.
+2. Ensure required templates, automation settings, and default question flow exist without overwriting operator edits.
+3. Ensure indexes and recover notification records left in `processing` beyond the recovery threshold.
+4. Backfill legacy stage timestamps and reminder fields.
+5. Create the initial CRO records if missing and reconcile missing CRO assignment on payment-sourced student records.
+6. Start HTTP, notification worker timer, and reminder scheduler.
+
+`GET /health` returns `status: ok` and `database: connected` when serving requests after successful database initialization. Compose health checks Mongo and backend before bringing up dependent services. Nginx forwards each frontend's `/health` path to the backend.
+
+## Data and backup
+
+The Mongo named volume is durable across container recreation. A production deployment should use managed/persistent storage, scheduled backups, and a tested restore procedure. A replica set enables transactions but a single-node replica set is not high availability. This project does not include a backup scheduler or restore automation.
+
+Required system data is separate from demo records:
+
+```sh
+docker compose run --rm seed npm run seed:system
+docker compose run --rm seed npm run seed:sample
+docker compose run --rm seed npm run seed:sample:remove
+```
+
+Use the sample removal command for demo cleanup. Do not delete templates/settings/question-flow collections as a way to remove test data.
+
+## Diagnostics and testing
+
+- Inspect container state with `docker compose ps` and logs with `docker compose logs -f backend`.
+- Inspect attempted/delivered/failed messages in Admin Notifications and recipient-facing content in Mocks inboxes.
+- Use Admin Simulator to advance the persisted simulated clock; this runs reminder jobs and exposes quiet-hours behavior without waiting for real time.
+- Backend unit/controller tests: `npm test`.
+- Browser journeys against the running local apps: `npm run test:e2e`.
+- Isolated browser journeys against a real backend: `npm run test:e2e:integration`. The suite uses its own Docker project and Mongo volume; configurable project/port environment variables allow parallel isolated runs.
+- Mongo transaction, indexes, scheduler, and scope tests: `docker compose exec -T -e MONGODB_TEST_URI='mongodb://mongo:27017/?replicaSet=rs0' backend npm run test:integration`.
+- Extended uptime soak duration is controlled by `UPTIME_SOAK_MS`; see the coverage matrix for defaults and scope.
+
+## Security controls present today
+
+- Parent onboarding and app-access URLs use random opaque tokens; only token hashes are stored.
+- Onboarding links bind to a student and flow, and requests check expiry/status server-side. The parent verification OTP is bound to the link and the mobile from payment/trial data.
+- Client and CRO OTP challenges and staff/client sessions persist hashes rather than bearer secrets or OTP plaintext.
+- Sessions and access links have expiry checks in request handlers; Mongo TTL indexes provide eventual cleanup.
+- Client login requires the selected role and phone to match an existing eligible record. Parent and student sessions are separate roles.
+- CRO APIs enforce the active CRO role and assigned student scope in backend queries. Admin-only APIs use a separate role guard.
+- Notification content and completion guards are durable; completed onboarding/login/study actions suppress queued reminders.
+- Payment/onboarding writes and the main scheduler claims use Mongo transactions and conditional/unique writes.
+- The backend JSON request body limit is 1 MB. React API calls use same-origin relative paths through Nginx.
+
+## Security boundaries and gaps
+
+- **No live provider credentials or webhooks:** external payment notification, provider webhook signatures, and external email/SMS/WhatsApp adapter credentials are not implemented.
+- **Admin credential model:** Admin currently has one environment-backed username/password rather than individually managed Admin identities. Use a private deployment secret and strong password.
+- **Browser bearer storage:** Client and staff sessions use `sessionStorage`, not HttpOnly cookies. Protect the frontend origin from XSS and serve all public deployments over HTTPS.
+- **SSE availability:** event fan-out is process-local; persisted records are the fallback/history. Multi-replica live updates need shared pub/sub.
+- **Observability:** there is no metrics/tracing backend, structured audit trail for every admin mutation, centralized alerting, or automated backup test in this repository.
+- **Rate protection:** OTP issuance and OTP attempts are bounded in application logic, but global request throttling/WAF policy should be configured at the edge for public deployment.
+- **Schema enforcement:** Mongoose schemas are permissive. Validation is performed in controllers/services; new external integrations should add explicit request contracts and stronger schema validation.
+
+## Operational invariants
+
+1. Do not run production Mongo standalone: transaction-backed flows require a replica set.
+2. Do not set `SEED_SAMPLE_DATA=true` in a production environment unless demo records are explicitly desired.
+3. Keep one authoritative `CLIENT_URL` per deployed environment so links resolve to the correct Client domain.
+4. Review `APP_DOWNLOAD_URL` before sending app links; the default is a configurable redirect destination, not evidence that an APK was built or installed.
+5. Use a single backend scheduler leader or distributed coordination before scaling the backend to multiple replicas. Atomic Mongo claims reduce duplicate work but do not replace an explicit deployment leadership policy.
+6. Use the Admin needs-attention and notification workspaces to inspect failures; do not assume external message delivery from an HTTP 2xx alone.
