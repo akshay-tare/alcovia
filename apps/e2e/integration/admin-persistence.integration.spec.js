@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { runCompose } from './docker.js';
+import { seedActiveAdminStudent, seedAdminAttentionItems } from './admin-fixture.js';
 
 test('admin trial workflows and Mongo-backed sessions/data survive a backend container restart', async ({
   page,
@@ -17,6 +18,22 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   expect(staffSession?.token).toBeTruthy();
   const token = staffSession.token;
   const headers = { authorization: `Bearer ${token}` };
+  const activeStudent = {
+    _id: randomUUID(),
+    name: 'Admin UI Engagement Student',
+    parentName: 'Admin UI Parent',
+    parentEmail: `admin-ui-${randomUUID()}@example.test`,
+    parentPhone: '+919876543217',
+    studentPhone: '+919876543218',
+    stage: 'Active',
+    cro: 'Neha Iyer',
+    parentCro: 'Neha Iyer',
+    studentCro: 'Neha Iyer',
+    source: 'payment',
+    engagementMissedDays: 2,
+    failedNotificationId: randomUUID().replaceAll('-', '').slice(0, 24),
+  };
+  seedActiveAdminStudent(activeStudent);
 
   const templateName = `Browser Template ${randomUUID().slice(0, 8)}`;
   await page.getByRole('button', { name: 'Templates', exact: true }).click();
@@ -28,6 +45,36 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   await page.getByRole('button', { name: 'Save as New' }).click();
   await expect(page.getByText('Changes saved')).toBeVisible();
   await expect(page.locator('.template-list')).toContainText(templateName);
+
+  await page.getByRole('button', { name: 'Automation', exact: true }).click();
+  const reminderSelect = page.locator('.setting-row select').first();
+  await reminderSelect.selectOption('8');
+  const settingsSave = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/admin/settings') && response.request().method() === 'PATCH',
+  );
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  expect((await settingsSave).ok()).toBeTruthy();
+  await expect(page.getByText('Settings saved to MongoDB.')).toBeVisible();
+  await reminderSelect.selectOption('4');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Settings saved to MongoDB.')).toBeVisible();
+  const emailToggle = page.getByRole('button', { name: 'Toggle Email' });
+  await emailToggle.click();
+  await expect(page.getByText('Paused · messages held in queue')).toBeVisible();
+  await emailToggle.click();
+  await expect(page.getByText('Sending enabled · queue active').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Questions', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Question Builder' })).toBeVisible();
+  await page.getByRole('button', { name: /Add Question/ }).click();
+  const questionSave = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/admin/questions') && response.request().method() === 'PUT',
+  );
+  await page.getByLabel('Question text *').fill(`Real UI question ${randomUUID().slice(0, 6)}`);
+  expect((await questionSave).ok()).toBeTruthy();
+  await expect(page.getByText('All changes saved')).toBeVisible();
 
   await page.getByRole('button', { name: 'Simulator', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workflow simulator' })).toBeVisible();
@@ -56,7 +103,142 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   );
   await trialForm.getByRole('button', { name: /Create trial & start onboarding/ }).click();
   expect((await uiTrialResponse).status()).toBe(201);
+  const uiTrial = await uiTrialResponse;
+  const uiTrialResult = await uiTrial.json();
   await expect(trialForm).toBeHidden();
+  const linkRequestId = randomUUID();
+  const contactIssueId = randomUUID();
+  seedAdminAttentionItems({
+    linkRequestId,
+    studentId: uiTrialResult.studentId,
+    contactIssueId,
+  });
+
+  await page.getByRole('button', { name: 'Students', exact: true }).click();
+  const pendingStudentRow = page.getByRole('row').filter({ hasText: 'UI Trial Student' });
+  await expect(pendingStudentRow).toBeVisible();
+  await pendingStudentRow.click();
+  await expect(page.getByRole('heading', { name: 'UI Trial Student' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resend parent link' }).click();
+  await expect(
+    page.getByText('A fresh onboarding link has been queued for the parent.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Pause automation' }).click();
+  await expect(page.getByRole('button', { name: 'Resume automation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume automation' }).click();
+  await expect(page.getByRole('button', { name: 'Pause automation' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Parents', exact: true }).click();
+  await expect(page.getByText('UI Trial Parent', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Needs attention/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Needs attention' })).toBeVisible();
+  await expect(page.getByText(activeStudent.name)).toBeVisible();
+  const requestedLinkRow = page.getByRole('row').filter({ hasText: 'UI Trial Parent' });
+  await expect(requestedLinkRow).toContainText('pending');
+  await requestedLinkRow.getByRole('button', { name: 'Send link' }).click();
+  await expect(requestedLinkRow).toContainText('sent');
+  const contactReview = page
+    .locator('.attention-item')
+    .filter({ hasText: 'Admin UI Contact Review' });
+  await expect(contactReview).toBeVisible();
+  await contactReview.getByRole('button', { name: 'Mark reviewed' }).click();
+  await expect(contactReview).toHaveCount(0);
+  await page.getByRole('button', { name: 'Notifications', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Notification outbox' })).toBeVisible();
+  const failedRow = page
+    .getByRole('row')
+    .filter({ hasText: activeStudent.parentName })
+    .filter({ hasText: 'admin-browser-retry-check' });
+  await expect(failedRow).toBeVisible();
+  await failedRow.locator('details summary').click();
+  await expect(failedRow.getByRole('button', { name: 'Retry this' })).toBeVisible();
+  await page.getByRole('button', { name: 'Automation', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle Email' }).click();
+  await expect(page.getByText('Paused · messages held in queue')).toBeVisible();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).first().click();
+  const retryRow = page
+    .getByRole('row')
+    .filter({ hasText: activeStudent.parentName })
+    .filter({ hasText: 'admin-browser-retry-check' });
+  await retryRow.locator('details summary').click();
+  const retryResponsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/admin/notifications/') && response.url().endsWith('/retry'),
+  );
+  await retryRow.getByRole('button', { name: 'Retry this' }).click();
+  const retryResponse = await retryResponsePromise;
+  expect(
+    retryResponse.ok(),
+    `${retryResponse.status()} ${await retryResponse.text()}`,
+  ).toBeTruthy();
+  await expect(page.getByText('1 failed notification queued for retry.')).toBeVisible();
+  await page.getByRole('button', { name: 'Automation', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle Email' }).click();
+  await expect(page.getByText('Sending enabled · queue active').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Engagement', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Engagement watchlist' })).toBeVisible();
+  await expect(page.getByText(activeStudent.name, { exact: true })).toBeVisible();
+  const sessionStart = new Date(Date.now() + 2 * 86400000 - new Date().getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+  await page.getByLabel('Session title').fill('Admin browser session');
+  await page.getByLabel('Mentor / class lead').fill('Integration Mentor');
+  await page.getByLabel('Starts at (IST)').fill(sessionStart);
+  await page.getByRole('button', { name: 'Schedule session' }).click();
+  await expect(
+    page.getByText('Session scheduled. Reminders will follow the configured quiet hours.'),
+  ).toBeVisible();
+  const sessionRow = page
+    .locator('.stage6-session-row')
+    .filter({ hasText: 'Admin browser session' });
+  await expect(sessionRow).toBeVisible();
+  await sessionRow.getByRole('button', { name: 'Mark complete' }).click();
+  await expect(sessionRow).toHaveCount(0);
+
+  const newCroName = `Admin UI CRO ${randomUUID().slice(0, 6)}`;
+  await page.getByRole('button', { name: 'CROs', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'CRO Management' })).toBeVisible();
+  await expect(page.getByText('Neha Iyer', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Add CRO' }).click();
+  const croForm = page.locator('.cro-invite-modal');
+  await croForm.getByPlaceholder('e.g. Kavita Desai').fill(newCroName);
+  await croForm.getByPlaceholder('name@example.com').fill(`admin-${randomUUID()}@example.test`);
+  await croForm.getByPlaceholder('10-digit mobile number').fill('9876543211');
+  await croForm.locator('input[type="number"]').fill('24');
+  await croForm.getByRole('button', { name: 'Add CRO', exact: true }).click();
+  const newCroRow = page.getByRole('row').filter({ hasText: newCroName });
+  await expect(newCroRow).toBeVisible();
+  await newCroRow.getByRole('button', { name: `Toggle auto-assign for ${newCroName}` }).click();
+  await newCroRow.getByRole('button', { name: new RegExp(`Deactivate ${newCroName}`) }).click();
+  await expect(newCroRow).toContainText('Inactive');
+  await newCroRow.getByRole('button', { name: new RegExp(`Activate ${newCroName}`) }).click();
+  await expect(newCroRow).toContainText('Active');
+  await page.locator('.cro-person').filter({ hasText: 'Neha Iyer' }).click();
+  await expect(page.getByRole('heading', { name: 'CRO Profile' })).toBeVisible();
+  await expect(page.getByText(activeStudent.name, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Escalations/ }).click();
+  await expect(page.getByRole('heading', { name: /^Open escalations/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
+  await page.getByRole('button', { name: /^Assigned students/ }).click();
+  await page.getByPlaceholder('Search students...').fill(activeStudent.name);
+  await page.locator('.cro-select select').selectOption('Active');
+  await expect(page.getByText(activeStudent.name, { exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: `Select ${activeStudent.name}` }).check();
+  await page.getByRole('button', { name: 'Reassign students' }).click();
+  await page.getByLabel('Reassign target CRO').selectOption({ label: newCroName });
+  await page.getByRole('button', { name: 'Apply reassignment (1)' }).click();
+  await expect(page.getByText(activeStudent.name, { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to CROs' }).click();
+  await page.locator('.cro-person').filter({ hasText: newCroName }).click();
+  await page.getByRole('button', { name: 'Edit CRO' }).click();
+  const editCroForm = page.locator('.cro-invite-modal');
+  await editCroForm.locator('input[name="capacity"]').fill('42');
+  await editCroForm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText(/\d+ of 42 students/)).toBeVisible();
+  await page.getByRole('button', { name: 'Simulator', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Workflow simulator' })).toBeVisible();
 
   const idempotencyKey = `restart:${randomUUID()}`;
   const trialPayload = {
@@ -128,4 +310,5 @@ test('admin trial workflows and Mongo-backed sessions/data survive a backend con
   expect(demo.students.filter((student) => student.paymentId === created.payment._id)).toHaveLength(
     1,
   );
+  expect(demo.students.some((student) => student._id === uiTrialResult.studentId)).toBe(true);
 });

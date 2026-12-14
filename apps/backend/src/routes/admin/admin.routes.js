@@ -6,6 +6,7 @@ import { registerAdminTemplatesRoutes } from '../notifications/templates.routes.
 import { registerAdminQuestionsRoutes } from '../questions/questions.routes.js';
 import { registerAdminEngagementRoutes } from '../engagement/engagement.routes.js';
 import { registerAdminAutomationRoutes } from '../automation/automation.routes.js';
+import { registerCroManagementRoutes } from './cro-management.routes.js';
 export function registerAdminRoutes(app, dependencies) {
   const { requireAdmin } = dependencies;
   const controller = createAdminController(dependencies);
@@ -19,4 +20,5 @@ export function registerAdminRoutes(app, dependencies) {
   registerAdminQuestionsRoutes(app, dependencies);
   registerAdminEngagementRoutes(app, dependencies);
   registerAdminAutomationRoutes(app, dependencies);
+  registerCroManagementRoutes(app, dependencies);
 }

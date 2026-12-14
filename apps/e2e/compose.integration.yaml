@@ -43,6 +43,7 @@ services:
       CLIENT_URL: http://localhost:5273
       ADMIN_USERNAME: integration-admin
       ADMIN_PASSWORD: integration-test-password
+      REMINDER_SCHEDULER_INTERVAL_MS: '1000'
     depends_on:
       mongo:
         condition: service_healthy

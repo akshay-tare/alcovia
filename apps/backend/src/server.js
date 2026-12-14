@@ -619,20 +619,23 @@ const timer = setInterval(async () => {
 }, 1500);
 timer.unref();
 let reminderWorkerRunning = false;
-const reminderTimer = setInterval(async () => {
-  if (reminderWorkerRunning) return;
-  reminderWorkerRunning = true;
-  try {
-    await scheduleParentReminders();
-    await scheduleAppInstallReminders();
-    await scheduleEngagementNudges();
-    await scheduleMentorSessions();
-  } catch (error) {
-    console.error('Engagement scheduler:', error.message);
-  } finally {
-    reminderWorkerRunning = false;
-  }
-}, 15000);
+const reminderTimer = setInterval(
+  async () => {
+    if (reminderWorkerRunning) return;
+    reminderWorkerRunning = true;
+    try {
+      await scheduleParentReminders();
+      await scheduleAppInstallReminders();
+      await scheduleEngagementNudges();
+      await scheduleMentorSessions();
+    } catch (error) {
+      console.error('Engagement scheduler:', error.message);
+    } finally {
+      reminderWorkerRunning = false;
+    }
+  },
+  Math.max(1000, Number(process.env.REMINDER_SCHEDULER_INTERVAL_MS) || 15000),
+);
 reminderTimer.unref();
 scheduleParentReminders().catch((error) =>
   console.error('Parent reminder scheduler:', error.message),
