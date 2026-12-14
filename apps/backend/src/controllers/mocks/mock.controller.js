@@ -12,20 +12,32 @@ export function createMockController(dependencies) {
   });
   const getMockAccounts = asyncRoute(async (req, res) => {
     const channel = String(req.query.channel || '');
+    const accounts = await models.mockAccounts
+      .find(channel ? { channel } : {})
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .exec();
+    const accountIds = accounts.map((account) => account._id);
+    const unreadCounts = accountIds.length
+      ? await models.mockMessages
+          .aggregate([
+            {
+              $match: {
+                accountId: { $in: accountIds },
+                isRead: { $ne: true },
+                $or: [{ readAt: null }, { readAt: { $exists: false } }],
+              },
+            },
+            { $group: { _id: '$accountId', count: { $sum: 1 } } },
+          ])
+          .exec()
+      : [];
+    const unreadByAccount = new Map(unreadCounts.map(({ _id, count }) => [String(_id), count]));
     res.json(
-      await models.mockAccounts
-        .find(
-          channel
-            ? {
-                channel,
-              }
-            : {},
-        )
-        .sort({
-          createdAt: -1,
-        })
-        .limit(500)
-        .exec(),
+      accounts.map((account) => ({
+        ...account,
+        unreadCount: unreadByAccount.get(String(account._id)) || 0,
+      })),
     );
   });
   const getMockInboxBychannel = asyncRoute(async (req, res) => {
@@ -60,9 +72,30 @@ export function createMockController(dependencies) {
       messages,
     });
   });
+  const markInboxRead = asyncRoute(async (req, res) => {
+    const { channel } = req.params;
+    if (!channels.includes(channel)) return res.status(400).json({ error: 'Invalid channel.' });
+    const address = channelAddress(channel, req.query.address || '');
+    if (!address) return res.status(400).json({ error: 'An account address is required.' });
+    const account = await models.mockAccounts.findOne({ channel, addressKey: address });
+    if (!account) return res.status(404).json({ error: 'Mock account not found.' });
+    const filter = { accountId: account._id };
+    if (Array.isArray(req.body?.messageIds) && req.body.messageIds.length)
+      filter._id = { $in: req.body.messageIds };
+    const result = await models.mockMessages.updateMany(
+      {
+        ...filter,
+        isRead: { $ne: true },
+        $or: [{ readAt: null }, { readAt: { $exists: false } }],
+      },
+      { $set: { isRead: true, readAt: new Date() } },
+    );
+    res.json({ updated: result.modifiedCount || 0 });
+  });
   return {
     getMockServices,
     getMockAccounts,
     getMockInboxBychannel,
+    markInboxRead,
   };
 }

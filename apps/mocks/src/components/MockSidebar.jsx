@@ -6,7 +6,7 @@
 
 import { CreditCard, Mail, Smartphone, MessageCircle, ShieldCheck } from 'lucide-react';
 import { channels } from '../constants/channels.js';
-export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {
+export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
   return (
     <aside className="mock-nav">
       <div className="mock-brand">
@@ -24,19 +24,29 @@ export default function MockSidebar({ inboxes, openChannel, setTab, tab }) {
         <CreditCard size={18} />
         Payments
       </button>
-      {channels.map((name, Icon) => (
-        <button key={name} className={tab === name ? 'sel' : ''} onClick={() => openChannel(name)}>
-          {name === 'Email' ? (
-            <Mail size={18} />
-          ) : name === 'SMS' ? (
-            <Smartphone size={18} />
-          ) : (
-            <MessageCircle size={18} />
-          )}
-          {name}
-          {inboxes[name].length > 0 && <i>{inboxes[name].length}</i>}
-        </button>
-      ))}
+      {channels.map((name) => {
+        const unread = (accounts[name] || []).reduce(
+          (total, account) => total + (account.unreadCount || 0),
+          0,
+        );
+        return (
+          <button
+            key={name}
+            className={tab === name ? 'sel' : ''}
+            onClick={() => openChannel(name)}
+          >
+            {name === 'Email' ? (
+              <Mail size={18} />
+            ) : name === 'SMS' ? (
+              <Smartphone size={18} />
+            ) : (
+              <MessageCircle size={18} />
+            )}
+            {name}
+            {unread > 0 && <i aria-label={`${unread} unread messages`}>{unread}</i>}
+          </button>
+        );
+      })}
       <div className="mock-note">
         <ShieldCheck size={19} />
         <b>Safe demo mode</b>

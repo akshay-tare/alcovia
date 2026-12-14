@@ -20,14 +20,14 @@ export const templateSeed = [
     channels: ['whatsapp', 'sms', 'email'],
     content: {
       whatsapp: {
-        body: 'Hi {{parentName}}, complete {{studentName}}’s secure Alcovia parent setup: {{link}}',
+        body: 'Hello {{parentName}}! Thank you for choosing Alcovia for {{studentName}}. Please complete your secure parent setup here: {{link}}',
       },
       sms: {
-        body: 'Hi {{parentName}}, complete {{studentName}}’s Alcovia parent setup: {{link}}',
+        body: 'Hello {{parentName}}, thank you for choosing Alcovia for {{studentName}}. Complete your secure parent setup: {{link}}',
       },
       email: {
-        subject: 'Complete your Alcovia parent setup',
-        body: 'Hi {{parentName}}, complete {{studentName}}’s secure Alcovia parent setup: {{link}}',
+        subject: 'Welcome to Alcovia — let’s set up {{studentName}}’s learning journey',
+        body: 'Hello {{parentName}},\n\nThank you for choosing Alcovia to support {{studentName}}’s learning journey. The next step is to complete your parent setup using your personal, secure link:\n\n{{link}}\n\nFor your privacy, this link is intended for you and will expire. If it has expired, you can request a new one from Alcovia.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -38,14 +38,14 @@ export const templateSeed = [
     channels: ['whatsapp', 'sms', 'email'],
     content: {
       whatsapp: {
-        body: 'Hello {{parentName}}, a friendly reminder to complete {{studentName}}’s parent setup: {{link}}',
+        body: 'Hello {{parentName}}, this is a quick reminder to finish {{studentName}}’s Alcovia parent setup. It only takes a few minutes: {{link}} If you have already completed it, please ignore this message.',
       },
       sms: {
-        body: 'Hello {{parentName}}, please complete {{studentName}}’s parent setup: {{link}}',
+        body: 'Hello {{parentName}}, please finish {{studentName}}’s Alcovia parent setup when convenient: {{link}} If you have already completed it, please ignore this reminder.',
       },
       email: {
-        subject: 'Reminder: complete parent setup',
-        body: 'Hello {{parentName}}, a friendly reminder to complete {{studentName}}’s parent setup: {{link}}',
+        subject: 'A quick reminder to finish {{studentName}}’s Alcovia setup',
+        body: 'Hello {{parentName}},\n\nWe’re looking forward to welcoming {{studentName}} to Alcovia. Your parent setup is still awaiting completion. You can continue securely using your personal link:\n\n{{link}}\n\nIf you have already completed the setup, thank you — you can disregard this reminder.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -56,14 +56,14 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp', 'email'],
     content: {
       whatsapp: {
-        body: 'Hi {{parentName}}, {{studentName}} is ready to get started. Download the Alcovia app: {{link}}',
+        body: 'Great news, {{parentName}}! {{studentName}}’s Alcovia setup is complete. Download the app to continue the learning journey: {{link}}',
       },
       sms: {
-        body: 'Hi {{parentName}}, {{studentName}} is ready. Download Alcovia: {{link}}',
+        body: 'Good news, {{parentName}} — {{studentName}} is ready to get started with Alcovia. Download the app: {{link}}',
       },
       email: {
-        subject: 'Your Alcovia app is ready',
-        body: 'Hi {{parentName}}, {{studentName}} is ready to get started. Download the Alcovia app: {{link}}',
+        subject: '{{studentName}} is ready to get started with Alcovia',
+        body: 'Hello {{parentName}},\n\n{{studentName}}’s setup is complete and the Alcovia app is ready. Download the app to continue with learning activities, progress updates and support in one place:\n\n{{link}}\n\nYou can also continue on the web using the same link.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -74,14 +74,14 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp', 'email'],
     content: {
       sms: {
-        body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}',
+        body: 'Hello {{parentName}}, {{studentName}} has not signed in to Alcovia yet. Please help them get started here: {{link}} If they have already signed in, please ignore this message.',
       },
       whatsapp: {
-        body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}',
+        body: 'Hello {{parentName}}, a quick reminder that {{studentName}} can begin learning on Alcovia. Open the app or continue on the web: {{link}} If they have already signed in, you can ignore this reminder.',
       },
       email: {
-        subject: 'Reminder: finish your Alcovia app setup',
-        body: 'Hi {{parentName}}, remind {{studentName}} to install Alcovia and sign in: {{link}}',
+        subject: 'Help {{studentName}} get started on Alcovia',
+        body: 'Hello {{parentName}},\n\n{{studentName}}’s Alcovia account is ready, but the first sign-in is still pending. Please help them install the app or continue on the web using this link:\n\n{{link}}\n\nIf they have already signed in, thank you — no further action is needed.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -93,10 +93,10 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp'],
     content: {
       sms: {
-        body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.',
+        body: 'Your Alcovia sign-in code is {{code}}. It expires in 5 minutes. For your security, do not share this code.',
       },
       whatsapp: {
-        body: 'Your Alcovia verification code is {{code}}. It expires in 5 minutes.',
+        body: 'Your Alcovia sign-in code is {{code}}. It expires in 5 minutes. For your security, do not share this code.',
       },
     },
   },
@@ -109,7 +109,7 @@ export const templateSeed = [
     content: {
       email: {
         subject: 'Your Alcovia admin sign-in code',
-        body: 'Your Alcovia sign-in code is {{code}}. It expires in 5 minutes.',
+        body: 'Hello,\n\nUse this one-time code to sign in to the Alcovia Admin workspace:\n\n{{code}}\n\nThis code expires in 5 minutes. If you did not request it, you can ignore this email. Please do not share your code with anyone.\n\nAlcovia Support',
       },
     },
   },
@@ -120,10 +120,10 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp'],
     content: {
       sms: {
-        body: 'Hi {{studentName}}, remember to add your study log for today in Alcovia.',
+        body: 'Hi {{studentName}}, your learning progress grows one day at a time. Take a moment to add today’s study log in Alcovia when you finish your session.',
       },
       whatsapp: {
-        body: 'Hi {{studentName}}, remember to add your study log for today in Alcovia.',
+        body: 'Hi {{studentName}}, your learning progress grows one day at a time. Take a moment to add today’s study log in Alcovia when you finish your session.',
       },
     },
   },
@@ -134,14 +134,14 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp', 'email'],
     content: {
       sms: {
-        body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.',
+        body: 'Hello {{parentName}}, {{studentName}}’s study log for today has not been added yet. A gentle reminder from you can help them keep their learning routine on track. Please check in when convenient.',
       },
       whatsapp: {
-        body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.',
+        body: 'Hello {{parentName}}, {{studentName}}’s study log for today has not been added yet. A gentle reminder from you can help them keep their learning routine on track. Please check in when convenient.',
       },
       email: {
-        subject: 'Study log reminder for {{studentName}}',
-        body: 'Hi {{parentName}}, {{studentName}} has not added today’s study log yet. Please check in with them.',
+        subject: 'A quick check-in on {{studentName}}’s learning today',
+        body: 'Hello {{parentName}},\n\n{{studentName}}’s study log for today has not been added yet. A gentle reminder from you can help them keep their learning routine on track. Please check in when convenient.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -152,14 +152,14 @@ export const templateSeed = [
     channels: ['sms', 'whatsapp', 'email'],
     content: {
       sms: {
-        body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.',
+        body: 'Hello {{recipientName}}, a reminder that {{studentName}} has a {{sessionStatus}} session, “{{sessionTitle}},” with {{mentorName}} on {{sessionTime}}. We look forward to seeing you.',
       },
       whatsapp: {
-        body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.',
+        body: 'Hello {{recipientName}}, a reminder that {{studentName}} has a {{sessionStatus}} session, “{{sessionTitle}},” with {{mentorName}} on {{sessionTime}}. We look forward to seeing you.',
       },
       email: {
-        subject: '{{sessionStatus}} session: {{sessionTitle}}',
-        body: 'Hi {{recipientName}}, {{studentName}} has a {{sessionStatus}} session: {{sessionTitle}} with {{mentorName}} at {{sessionTime}}.',
+        subject: 'Session {{sessionStatus}}: {{sessionTitle}} for {{studentName}}',
+        body: 'Hello {{recipientName}},\n\nThis is a reminder that {{studentName}} has a {{sessionStatus}} session, “{{sessionTitle}},” with {{mentorName}} on {{sessionTime}}.\n\nWe look forward to seeing you. If you need to make a change, please contact your Alcovia coordinator.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },
@@ -170,7 +170,7 @@ export const templateSeed = [
       description: 'Friendly notice for an upcoming or overdue payment',
       preferred: 'email',
       subject: 'Fee payment due for {{studentName}}',
-      body: 'Hello {{parentName}}, the fee of ₹{{amount}} for {{studentName}} is due on {{date}}. Please review the payment details: {{link}}',
+      body: 'Hello {{parentName}}, a payment of ₹{{amount}} for {{studentName}} is due on {{date}}. You can review the details and available payment options here: {{link}} If you have already paid, please disregard this reminder. For assistance, contact the Alcovia team.',
     },
     {
       id: 'attendance-alert',
@@ -178,7 +178,7 @@ export const templateSeed = [
       description: 'Notify a parent about a student absence',
       preferred: 'sms',
       subject: 'Attendance update for {{studentName}}',
-      body: 'Hello {{parentName}}, {{studentName}} was marked absent on {{date}}. Please contact us if you need any help or would like to update us.',
+      body: 'Hello {{parentName}}, we recorded {{studentName}} as absent on {{date}}. We hope everything is well. Please reply or contact the Alcovia team if you would like to share an update.',
     },
     {
       id: 'event-announcement',
@@ -186,7 +186,7 @@ export const templateSeed = [
       description: 'Share upcoming school events and participation details',
       preferred: 'whatsapp',
       subject: 'Upcoming event: {{event}}',
-      body: 'Hello {{parentName}}, {{studentName}} is invited to {{event}} on {{date}} at {{time}}. {{message}} We look forward to seeing you!',
+      body: 'Hello {{parentName}}, {{studentName}} is invited to {{event}} on {{date}} at {{time}}. {{message}} We hope you can join us. Please contact the Alcovia team if you have any questions.',
     },
     {
       id: 'exam-schedule',
@@ -194,7 +194,7 @@ export const templateSeed = [
       description: 'Share examination dates and preparation instructions',
       preferred: 'email',
       subject: '{{event}} schedule for {{studentName}}',
-      body: 'Hello {{parentName}}, {{studentName}}’s {{event}} is scheduled for {{date}} at {{time}}. {{message}} Please review the schedule and help them prepare.',
+      body: 'Hello {{parentName}}, here are the details for {{studentName}}’s {{event}}:\n\nDate: {{date}}\nTime: {{time}}\n\n{{message}} Please review the schedule together and contact the Alcovia team if anything needs clarification.',
     },
     {
       id: 'result-update',
@@ -202,7 +202,7 @@ export const templateSeed = [
       description: 'Let a family know when exam results are available',
       preferred: 'sms',
       subject: 'Results are ready for {{studentName}}',
-      body: 'Hello {{parentName}}, {{studentName}}’s results for {{event}} are available. {{message}} View the update: {{link}}',
+      body: 'Hello {{parentName}}, {{studentName}}’s results for {{event}} are now available. {{message}} View the update securely here: {{link}} We’re here if you need help understanding the next steps.',
     },
     {
       id: 'general-update',
@@ -210,7 +210,7 @@ export const templateSeed = [
       description: 'Send an important school or program announcement',
       preferred: 'whatsapp',
       subject: 'An update from Alcovia',
-      body: 'Hello {{parentName}}, here is an update about {{studentName}}: {{message}} Please contact us if you have any questions.',
+      body: 'Hello {{parentName}}, we have an update about {{studentName}}: {{message}} Please reply or contact your Alcovia coordinator if you have any questions. We’re happy to help.',
     },
   ].map(({ id, name, description, preferred, subject, body }) => {
     const channels = [
@@ -979,6 +979,7 @@ export async function processQueue(models, { onFailed } = {}) {
             action: item.action,
             dedupeKey: `${item.dedupeKey}:fallback`,
             channel: fallbackChannel,
+            scheduledAt: automationNow(settings),
             status: 'queued',
             fallback: null,
             error: undefined,
