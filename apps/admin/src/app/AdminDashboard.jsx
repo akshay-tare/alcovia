@@ -38,6 +38,8 @@ import {
   RefreshCw,
   X,
   ClipboardList,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import {
   StudentsPage,
@@ -224,6 +226,7 @@ function AdminDashboard({ staff, onLogout }) {
     [simulator, setSimulator] = useState(null),
     [simulatorBusy, setSimulatorBusy] = useState(false),
     [trialSubmitting, setTrialSubmitting] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const trialRequestRef = useRef(null),
     trialSubmittingRef = useRef(false);
   useEffect(() => {
@@ -569,16 +572,29 @@ function AdminDashboard({ staff, onLogout }) {
     createTrial,
   };
   return (
-    <div className="admin-app">
-      <aside className="sidebar">
+    <div className={`admin-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <aside className="sidebar" aria-label="Admin navigation">
         <Brand />
-        <div className="workspace">
-          WORKSPACE <span>ALCOVIA LAUNCHPAD</span>
+        <div className="workspace-row">
+          <div className="workspace">
+            WORKSPACE <span>ALCOVIA LAUNCHPAD</span>
+          </div>
+          <button
+            className="sidebar-toggle"
+            type="button"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </button>
         </div>
         <nav>
           {visibleMenu.map(([n, I]) => (
             <button
               key={n}
+              title={n}
+              aria-label={n}
               className={page === n || (page === 'CRO profile' && n === 'CROs') ? 'active' : ''}
               onClick={() => setPage(n)}
             >
