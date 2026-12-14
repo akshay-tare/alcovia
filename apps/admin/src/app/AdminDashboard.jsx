@@ -776,58 +776,87 @@ function AdminDashboard({ staff, onLogout }) {
       </main>
       {modal && (
         <div className="overlay" onClick={closeTrial}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <form
+            className="modal trial-modal"
+            onSubmit={createTrial}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-head">
               <div>
-                <h2>Grant a trial</h2>
-                <p>Add a student to onboarding without a payment.</p>
+                <span className="trial-modal-eyebrow">TRIAL ONBOARDING</span>
+                <h2>Onboard a student</h2>
+                <p>Start a family’s onboarding without recording a payment.</p>
               </div>
-              <button type="button" onClick={closeTrial} disabled={trialSubmitting}>
-                ×
+              <button
+                type="button"
+                aria-label="Close onboarding form"
+                onClick={closeTrial}
+                disabled={trialSubmitting}
+              >
+                <X size={19} />
               </button>
             </div>
-            <label>
-              Student name
-              <input placeholder="e.g. Aarav Sharma" />
-            </label>
-            <label>
-              Parent name
-              <input placeholder="e.g. Meera Sharma" />
-            </label>
-            <label>
-              Parent email
-              <input type="email" placeholder="parent@example.com" />
-            </label>
-            <label>
-              Parent mobile
-              <input type="tel" placeholder="+91 98765 43210" />
-            </label>
-            <label>
-              Assign CRO
-              <select name="cro" required disabled={trialCroLoading || !trialCros.length}>
-                {trialCroLoading ? (
-                  <option value="">Loading active CROs…</option>
-                ) : trialCros.length ? (
-                  trialCros.map((cro) => (
-                    <option key={cro._id} value={cro.name}>
-                      {cro.name}
-                    </option>
-                  ))
-                ) : (
-                  <option value="">No active CROs available</option>
-                )}
-              </select>
-            </label>
+            <div className="trial-modal-fields">
+              <label>
+                Student name <span className="required-mark">*</span>
+                <input required name="studentName" autoComplete="off" placeholder="e.g. Aarav Sharma" />
+              </label>
+              <label>
+                Parent / guardian name <span className="required-mark">*</span>
+                <input required name="parentName" autoComplete="name" placeholder="e.g. Meera Sharma" />
+              </label>
+              <label>
+                Parent email <span className="required-mark">*</span>
+                <input required name="parentEmail" type="email" autoComplete="email" placeholder="parent@example.com" />
+              </label>
+              <label>
+                Parent mobile <span className="required-mark">*</span>
+                <input
+                  required
+                  name="parentPhone"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  pattern="(?:\\+91[\\s-]?)?[6-9][0-9]{9}"
+                  title="Enter a valid Indian mobile number."
+                  placeholder="+91 98765 43210"
+                />
+              </label>
+              <label className="trial-cro-field">
+                Assign CRO <span className="required-mark">*</span>
+                <select name="cro" required disabled={trialCroLoading || !trialCros.length}>
+                  {trialCroLoading ? (
+                    <option value="">Loading active CROs…</option>
+                  ) : trialCros.length ? (
+                    trialCros.map((cro) => (
+                      <option key={cro._id} value={cro.name}>
+                        {cro.name}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">No active CROs available</option>
+                  )}
+                </select>
+              </label>
+            </div>
             {trialCroError && <p className="form-error">{trialCroError}</p>}
-            <button
-              className="grant submit"
-              onClick={createTrial}
-              disabled={trialSubmitting || trialCroLoading || !trialCros.length}
-            >
-              <Plus size={17} />{' '}
-              {trialSubmitting ? 'Creating trial…' : 'Create trial & start onboarding'}
-            </button>
-          </div>
+            <div className="trial-modal-footer">
+              <span>Parent onboarding link will be sent after creation.</span>
+              <div>
+                <button type="button" className="filter" onClick={closeTrial} disabled={trialSubmitting}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="grant"
+                  disabled={trialSubmitting || trialCroLoading || !trialCros.length}
+                >
+                  <Plus size={16} />
+                  {trialSubmitting ? 'Creating…' : 'Create trial'}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
       {croModal && (
