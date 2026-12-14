@@ -37,9 +37,12 @@ import {
   CalendarClock,
   RefreshCw,
   X,
+  ClipboardList,
 } from 'lucide-react';
 import {
   StudentsPage,
+  OnboardingPage,
+  OnboardingDetailPage,
   EngagementPage,
   AttentionPage,
   QuestionsPage,
@@ -53,6 +56,7 @@ import {
 const menu = [
   ['Overview', House],
   ['Students', UsersRound],
+  ['Onboarding', ClipboardList],
   ['Parents', UserRound],
   ['CROs', UsersRound],
   ['Engagement', ChartNoAxesColumnIncreasing],
@@ -191,6 +195,7 @@ function AdminDashboard({ staff, onLogout }) {
     [croAutoAssignment, setCroAutoAssignment] = useState(true),
     [q, setQ] = useState(''),
     [selected, setSelected] = useState('Aarav Sharma'),
+    [selectedOnboarding, setSelectedOnboarding] = useState(null),
     [records, setRecords] = useState([]),
     [overview, setOverview] = useState(null),
     [notifications, setNotifications] = useState([]),
@@ -235,16 +240,7 @@ function AdminDashboard({ staff, onLogout }) {
     staffFetch('/api/demo')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (Array.isArray(d?.students))
-          setRecords(
-            d.students.map((s) => [
-              s.name,
-              s.email || s.parentEmail,
-              s.stage,
-              s.cro,
-              s.nextAction || 'Review onboarding',
-            ]),
-          );
+        if (Array.isArray(d?.students)) setRecords(d.students);
         if (d?.settings?.services)
           setServices({
             Email: d.settings.services.email.enabled,
@@ -303,7 +299,13 @@ function AdminDashboard({ staff, onLogout }) {
       clearInterval(timer);
     };
   }, [page, staff.role]);
-  let visible = records.filter((x) => (x[0] || '').toLowerCase().includes(q.toLowerCase()));
+  let visible = records.filter((student) =>
+    [student.name, student.email, student.parentName, student.parentEmail].some((value) =>
+      String(value || '')
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    ),
+  );
   const visibleMenu =
     staff.role === 'cro'
       ? menu.filter(([n]) =>
@@ -673,6 +675,18 @@ function AdminDashboard({ staff, onLogout }) {
                 setSelected(name);
                 setPage('Student details');
               }}
+            />
+          ) : page === 'Onboarding' ? (
+            <OnboardingPage
+              onSelect={(record) => {
+                setSelectedOnboarding(record);
+                setPage('Onboarding details');
+              }}
+            />
+          ) : page === 'Onboarding details' ? (
+            <OnboardingDetailPage
+              record={selectedOnboarding}
+              onBack={() => setPage('Onboarding')}
             />
           ) : page === 'Engagement' ? (
             <EngagementPage isCro={staff.role === 'cro'} />

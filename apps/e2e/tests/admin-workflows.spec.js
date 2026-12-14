@@ -152,6 +152,89 @@ test('admin can inspect a student, resend onboarding, and pause/resume automatio
   expect(pauseCalls).toEqual([{ paused: true }, { paused: false }]);
 });
 
+test('admin can open the onboarding directory and review saved student answers', async ({
+  page,
+}) => {
+  await signInAdmin(page);
+  await page.route('**/api/admin/onboarding', (route) =>
+    route.fulfill({
+      json: [
+        {
+          _id: 'onboarding-student-1',
+          name: 'Aarav Sharma',
+          email: 'aarav@example.test',
+          parentName: 'Meera Sharma',
+          parentEmail: 'meera@example.test',
+          stage: 'Active',
+          cro: 'Neha Iyer',
+          firstLoginAt: '2026-12-14T10:00:00.000Z',
+          setupCompletedAt: '2026-12-14T10:10:00.000Z',
+          responseCount: 2,
+          flowVersion: 4,
+        },
+        ...Array.from({ length: 10 }, (_, index) => ({
+          _id: `onboarding-student-${index + 2}`,
+          name: `Student ${index + 2}`,
+          parentName: `Parent ${index + 2}`,
+          stage: 'Active',
+          responseCount: index + 1,
+        })),
+      ],
+    }),
+  );
+  await page.route('**/api/admin/onboarding/onboarding-student-1', (route) =>
+    route.fulfill({
+      json: {
+        student: {
+          _id: 'onboarding-student-1',
+          name: 'Aarav Sharma',
+          email: 'aarav@example.test',
+          parentName: 'Meera Sharma',
+          parentEmail: 'meera@example.test',
+          parentPhone: '+919876543210',
+          studentPhone: '+919876543211',
+          stage: 'Active',
+          cro: 'Neha Iyer',
+          firstLoginAt: '2026-12-14T10:00:00.000Z',
+          setupCompletedAt: '2026-12-14T10:10:00.000Z',
+        },
+        flow: { id: 'student-onboarding', name: 'Published Journey', version: 4 },
+        responses: [
+          {
+            nodeId: 'q1',
+            questionId: 'Q1',
+            title: 'Preparing for an exam?',
+            answerLabels: ['No'],
+            answeredAt: '2026-12-14T10:02:00.000Z',
+          },
+          {
+            nodeId: 'q3',
+            questionId: 'Q3',
+            title: 'Choose interests.',
+            answerLabels: ['Coding', 'Business'],
+            answeredAt: '2026-12-14T10:10:00.000Z',
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.getByRole('button', { name: 'Onboarding', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Student onboarding' })).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: 'Aarav Sharma' });
+  await expect(row).toContainText('2');
+  await expect(page.getByText('Student 11')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Student 11')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'Question journey responses' })).toBeVisible();
+  await expect(page.getByText('Published Journey · Version 4')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Preparing for an exam?' })).toBeVisible();
+  await expect(page.getByText('Coding')).toBeVisible();
+  await expect(page.getByText('Business')).toBeVisible();
+});
+
 test('admin can edit and preview a branching question flow in the visual builder', async ({
   page,
 }) => {

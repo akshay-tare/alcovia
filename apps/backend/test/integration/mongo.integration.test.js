@@ -315,7 +315,7 @@ integrationTest('concurrent Mongo queue workers deliver one notification only on
   assert.equal(await models.mockMessages.countDocuments({ notificationId }), 1);
 });
 
-integrationTest('student branching answers persist and complete setup in Mongo', async () => {
+integrationTest('published student answers persist and appear in the Admin onboarding workspace', async () => {
   const studentId = randomUUID();
   const submittedAt = new Date('2026-12-14T10:00:00.000Z');
   await models.students.insertOne({
@@ -350,6 +350,9 @@ integrationTest('student branching answers persist and complete setup in Mongo',
   let savedStudent = await models.students.findOne({ _id: studentId });
   assert.equal(savedStudent.examPreparation, false);
   assert.equal(savedStudent.onboardingAnswers.q1, 'No');
+  assert.equal(savedStudent.onboardingResponses[0].title, 'Preparing for an exam?');
+  assert.deepEqual(savedStudent.onboardingResponses[0].answerLabels, ['No']);
+  assert.equal(savedStudent.onboardingFlowVersion, defaultQuestionFlow.version);
 
   const completionResponse = mockResponse();
   await controller.postStudentQuestionFlowAnswer(
@@ -360,7 +363,101 @@ integrationTest('student branching answers persist and complete setup in Mongo',
   savedStudent = await models.students.findOne({ _id: studentId });
   assert.deepEqual(savedStudent.interests, ['Coding', 'Business']);
   assert.deepEqual(savedStudent.onboardingAnswers.q3, ['Coding', 'Business']);
+  assert.deepEqual(savedStudent.onboardingResponses[1].answerLabels, ['Coding', 'Business']);
   assert.equal(savedStudent.setupCompletedAt.toISOString(), submittedAt.toISOString());
+
+  const admin = createAdminWorkspaceController({ asyncRoute, getSettings, models });
+  const directoryResponse = mockResponse();
+  await admin.getAdminOnboarding({}, directoryResponse);
+  assert.equal(directoryResponse.body.some((row) => row._id === studentId), true);
+  const studentRow = directoryResponse.body.find((row) => row._id === studentId);
+  assert.equal(studentRow.responseCount, 2);
+  const detailResponse = mockResponse();
+  await admin.getAdminOnboardingDetail({ params: { studentId } }, detailResponse);
+  assert.equal(detailResponse.body.responses.length, 2);
+  assert.equal(detailResponse.body.responses[0].title, 'Preparing for an exam?');
+  assert.deepEqual(detailResponse.body.responses[1].answerLabels, ['Coding', 'Business']);
+});
+
+integrationTest('admin overview metrics and chart series are computed from Mongo records', async () => {
+  const now = new Date();
+  const [activeId, onboardingId] = [randomUUID(), randomUUID()];
+  const lastSevenDays = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const [
+    beforeStudents,
+    beforeActive,
+    beforeLogins,
+    beforeCompleted,
+    beforeOnboarding,
+    beforePayments,
+    beforeDelivered,
+    beforeFailed,
+  ] = await Promise.all([
+    models.students.countDocuments(),
+    models.students.countDocuments({ stage: 'Active' }),
+    models.students.countDocuments({ firstLoginAt: { $type: 'date' } }),
+    models.students.countDocuments({ setupCompletedAt: { $type: 'date' } }),
+    models.students.countDocuments({ stage: { $in: ['Parent onboarding', 'Student details', 'App install'] } }),
+    models.payments.countDocuments({ status: 'captured' }),
+    models.notifications.countDocuments({ status: 'delivered', deliveredAt: { $gte: lastSevenDays } }),
+    models.notifications.countDocuments({ status: 'failed', updatedAt: { $gte: lastSevenDays } }),
+  ]);
+  await models.students.insertMany([
+    {
+      _id: activeId,
+      name: 'Overview Active Student',
+      stage: 'Active',
+      source: 'trial',
+      parentEmail: 'parent@example.test',
+      parentPhone: '+919876543210',
+      firstLoginAt: now,
+      setupCompletedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      _id: onboardingId,
+      name: 'Overview New Student',
+      stage: 'Parent onboarding',
+      source: 'trial',
+      parentEmail: 'new.parent@example.test',
+      parentPhone: '+919876543211',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ]);
+  await models.payments.insertOne({ _id: randomUUID(), status: 'captured', createdAt: now });
+  await models.notifications.insertMany([
+    { _id: randomUUID(), status: 'delivered', deliveredAt: now, createdAt: now },
+    { _id: randomUUID(), status: 'failed', updatedAt: now, createdAt: now },
+  ]);
+  await models.studyLogs.insertOne({
+    _id: randomUUID(),
+    studentId: activeId,
+    subject: 'Math',
+    activity: 'Practice',
+    minutes: 30,
+    createdAt: now,
+  });
+  const controller = createAdminWorkspaceController({ asyncRoute, getSettings, models });
+  const response = mockResponse();
+  await controller.getAdminOverview({}, response);
+  assert.equal(response.body.students, beforeStudents + 2);
+  assert.equal(response.body.activeStudents, beforeActive + 1);
+  assert.equal(response.body.studentsLoggedIn, beforeLogins + 1);
+  assert.equal(response.body.setupCompletedStudents, beforeCompleted + 1);
+  assert.equal(response.body.onboardingStudents, beforeOnboarding + 1);
+  assert.equal(response.body.capturedPayments, beforePayments + 1);
+  assert.deepEqual(response.body.notificationHealth, {
+    deliveredLast7Days: beforeDelivered + 1,
+    failedLast7Days: beforeFailed + 1,
+  });
+  assert.equal(
+    response.body.stages.reduce((sum, item) => sum + item.count, 0),
+    response.body.students,
+  );
+  assert.ok(response.body.activity.reduce((sum, week) => sum + week.logins, 0) >= 1);
+  assert.ok(response.body.activity.reduce((sum, week) => sum + week.studyLogs, 0) >= 1);
 });
 
 integrationTest(

@@ -74,7 +74,7 @@ Parent and student receive app-access links, with no student onboarding link. A 
 
 ### Stage 5 — Adaptive questions
 
-Yes/No branching, validation, draft/publish versions, and multi-select constraints are covered. Browser checks verify student branching and Admin edits/previews of the visual flow. Mongo checks answer persistence and setup completion.
+Yes/No branching, validation, draft/publish versions, and multi-select constraints are covered. Browser checks verify student branching and Admin edits/previews of the visual flow. Mongo checks answer persistence and setup completion. Controller coverage verifies that first access uses the Admin-published flow, pins that version for an in-progress student, and stores question/answer labels and timestamps for Admin review. The Admin Onboarding directory and response detail use the same persisted records.
 
 **Remaining coverage:** None for the listed branching and submission behavior.
 
@@ -86,9 +86,9 @@ Student nudges, parent follow-up, inactivity escalation, and upcoming/missed ses
 
 ### Admin operations
 
-Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, the parent directory, link-request sending, contact review, notification retry, and engagement scheduling/completion. Persistent CRO create/edit/status/auto-assignment/student-reassignment workflows are covered. CRO profile tabs use real escalation and notification activity data; API checks verify idempotency and state after backend restart.
+Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, the parent directory, link-request sending, contact review, notification retry, and engagement scheduling/completion. Persistent CRO create/edit/status/auto-assignment/student-reassignment workflows are covered. Overview metrics, stage totals, weekly login/study-log series, and notification health are verified against replica-set Mongo records. CRO profile tabs use real escalation and notification activity data; API checks verify idempotency and state after backend restart.
 
-All 14 Admin tables have browser coverage for initial row counts, next/previous navigation, page-size changes, filter resets, and empty results. Pagination is applied to the rows returned by the current list APIs; server-side pagination is not part of this UI change.
+The 14 existing Admin tables have browser coverage for initial row counts, next/previous navigation, page-size changes, filter resets, and empty results. The new onboarding directory has browser coverage for pagination, opening a row, and reviewing saved responses. Pagination is applied to the rows returned by the current list APIs; server-side pagination is not part of this UI change.
 
 **Remaining coverage:** No remaining browser coverage gap for the current Admin workflows.
 

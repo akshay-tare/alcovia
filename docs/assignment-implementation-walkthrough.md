@@ -69,11 +69,13 @@ The build cannot detect a native APK installation. It records the first student 
 
 ## Stage 5 — Adaptive in-app onboarding
 
-On first student login, the Client requests the current question from the published question flow. The backend calculates the next node from saved answers; it validates that a submission matches that current node and one of its configured answers before saving it. Admin edits a draft flow, previews it, and publishes only after graph validation. The flow is stored in MongoDB, so question wording and branches can change without deploying code.
+On first student login, the Client requests the published question flow from MongoDB. The backend pins that published graph and version to the student when the journey is opened, calculates the next node from saved answers, and validates each submission against the current node and its configured answers. It saves both the answer used for routing and a response record containing the displayed question, answer labels, timestamp, and flow version. Admin edits a draft flow, previews it, and publishes only after graph validation. New students receive the newly published version; students already in progress can finish the graph they started.
+
+Admins can review started journeys in the **Onboarding** workspace. The paginated table shows progress and response counts; opening a student shows the saved answers in order alongside family, CRO, login, and completion details. The protected Admin API reads the persisted records, including older answer records that predate response snapshots.
 
 The decision model is deliberately rule-based. It follows explicit answer edges, rejects loops and invalid routes, and can therefore avoid showing contradictory questions—for example, exam-preparation questions after a student answers “No.” An LLM is not used to choose branches; that decision needs to be predictable, testable, and explainable.
 
-**Code:** [Question-flow rules](../apps/backend/src/services/questions/question-flow.service.js) · [Admin draft and publish API](../apps/backend/src/controllers/questions/questions.controller.js) · [Student question API](../apps/backend/src/controllers/students/students.controller.js) · [Question editor](../apps/admin/src/pages/QuestionsPage.jsx)
+**Code:** [Question-flow rules](../apps/backend/src/services/questions/question-flow.service.js) · [Admin draft and publish API](../apps/backend/src/controllers/questions/questions.controller.js) · [Student question API](../apps/backend/src/controllers/students/students.controller.js) · [Admin response directory](../apps/admin/src/pages/OnboardingPage.jsx) · [Question editor](../apps/admin/src/pages/QuestionsPage.jsx)
 
 ## Stage 6 — Ongoing monitoring and nudges
 

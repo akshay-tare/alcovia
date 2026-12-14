@@ -12,3 +12,4 @@ export { TemplatesPage } from './pages/TemplatesPage.jsx';
 export { StudentDetail } from './pages/StudentDetail.jsx';
 export { CROManagementPage } from './pages/CROManagementPage.jsx';
 export { CROProfilePage } from './pages/CROProfilePage.jsx';
+export { OnboardingPage, OnboardingDetailPage } from './pages/OnboardingPage.jsx';

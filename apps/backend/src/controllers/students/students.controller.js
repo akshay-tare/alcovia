@@ -28,7 +28,7 @@ export function createStudentController(dependencies) {
     res.json(publicStudent(student));
   });
   const getStudentQuestionFlow = asyncRoute(async (req, res) => {
-    const [saved, student] = await Promise.all([
+    const [saved, studentRecord] = await Promise.all([
       models.questionFlows.findOne({
         _id: 'student-onboarding',
       }),
@@ -36,18 +36,31 @@ export function createStudentController(dependencies) {
         _id: req.studentId,
       }),
     ]);
-    if (!student)
+    if (!studentRecord)
       return res.status(404).json({
         error: 'Student account not found.',
       });
-    const flow = saved?.publishedFlow || defaultQuestionFlow,
+    // Pin each learner to the published version they first open. Publishing a
+    // new graph should affect new onboarding sessions, not strand students in
+    // the middle of an older graph.
+    const flow =
+      studentRecord.onboardingFlowSnapshot || saved?.publishedFlow || defaultQuestionFlow;
+    if (!studentRecord.onboardingFlowSnapshot) {
+      await models.students.updateOne(
+        { _id: studentRecord._id, onboardingFlowSnapshot: { $exists: false } },
+        { $set: { onboardingFlowSnapshot: flow, onboardingFlowVersion: flow.version || 1 } },
+      );
+    }
+    const student = studentRecord.onboardingFlowSnapshot
+        ? studentRecord
+        : { ...studentRecord, onboardingFlowSnapshot: flow },
       answers = student.onboardingAnswers || {};
     const question = currentQuestion(flow, answers);
     res.json({
       flow: {
         id: flow.id,
         name: flow.name,
-        version: flow.version,
+        version: student.onboardingFlowVersion || flow.version || 1,
       },
       question,
       answers,
@@ -67,7 +80,7 @@ export function createStudentController(dependencies) {
       return res.status(404).json({
         error: 'Student account not found.',
       });
-    const flow = saved?.publishedFlow || defaultQuestionFlow,
+    const flow = student.onboardingFlowSnapshot || saved?.publishedFlow || defaultQuestionFlow,
       answers = student.onboardingAnswers || {};
     const question = currentQuestion(flow, answers);
     if (!question || req.body?.nodeId !== question.id)
@@ -108,9 +121,32 @@ export function createStudentController(dependencies) {
           error: 'Choose a valid answer for this question.',
         });
     }
+    const answerLabels =
+      question.type === 'message'
+        ? ['Continue']
+        : answer == null
+          ? ['Skipped']
+          : (Array.isArray(answer) ? answer : [answer]).map(
+              (value) => question.options.find((option) => option.value === value)?.label || value,
+            );
+    const answeredAt = now();
+    const response = {
+      nodeId: question.id,
+      questionId: question.questionId || question.id,
+      key: question.key || '',
+      title: question.title,
+      description: question.description || '',
+      type: question.type,
+      answer,
+      answerLabels,
+      flowVersion: student.onboardingFlowVersion || flow.version || 1,
+      answeredAt,
+    };
     const updates = {
       [`onboardingAnswers.${question.id}`]: answer,
-      updatedAt: now(),
+      onboardingFlowSnapshot: flow,
+      onboardingFlowVersion: student.onboardingFlowVersion || flow.version || 1,
+      updatedAt: answeredAt,
     };
     if (question.key === 'examPreparation') {
       updates.examPreparation = answer === 'Yes';
@@ -123,7 +159,7 @@ export function createStudentController(dependencies) {
         [question.id]: answer,
       },
       nextQuestion = currentQuestion(flow, nextAnswers);
-    if (!nextQuestion) updates.setupCompletedAt = now();
+    if (!nextQuestion) updates.setupCompletedAt = answeredAt;
     const savedAnswer = await models.students.updateOne(
       {
         _id: student._id,
@@ -133,6 +169,7 @@ export function createStudentController(dependencies) {
       },
       {
         $set: updates,
+        $push: { onboardingResponses: response },
       },
     );
     if (!savedAnswer.matchedCount)

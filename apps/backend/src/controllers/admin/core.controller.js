@@ -65,6 +65,7 @@ export function createAdminWorkspaceController(dependencies) {
     };
     const currentWeek = weekStart(new Date());
     const firstWeek = new Date(currentWeek.getTime() - 7 * weekMs);
+    const lastSevenDays = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const buckets = Array.from({ length: 8 }, (_, index) => {
       const start = new Date(firstWeek.getTime() + index * weekMs);
       return {
@@ -83,9 +84,13 @@ export function createAdminWorkspaceController(dependencies) {
     const [
       students,
       activeStudents,
+      studentsLoggedIn,
+      setupCompletedStudents,
       onboardingStudents,
       payments,
       notifications,
+      notificationsDelivered,
+      notificationsFailed,
       settings,
       stages,
       firstLogins,
@@ -93,6 +98,8 @@ export function createAdminWorkspaceController(dependencies) {
     ] = await Promise.all([
       models.students.countDocuments(),
       models.students.countDocuments({ stage: 'Active' }),
+      models.students.countDocuments({ firstLoginAt: { $type: 'date' } }),
+      models.students.countDocuments({ setupCompletedAt: { $type: 'date' } }),
       models.students.countDocuments({
         stage: { $in: ['Parent onboarding', 'Student details', 'App install'] },
       }),
@@ -100,6 +107,14 @@ export function createAdminWorkspaceController(dependencies) {
         status: 'captured',
       }),
       getAttentionRows(models).then((rows) => rows.length),
+      models.notifications.countDocuments({
+        status: 'delivered',
+        deliveredAt: { $gte: lastSevenDays },
+      }),
+      models.notifications.countDocuments({
+        status: 'failed',
+        updatedAt: { $gte: lastSevenDays },
+      }),
       getSettings(models),
       models.students
         .aggregate([
@@ -132,15 +147,22 @@ export function createAdminWorkspaceController(dependencies) {
     res.json({
       students,
       activeStudents,
+      studentsLoggedIn,
+      setupCompletedStudents,
       onboardingStudents,
       capturedPayments: payments,
       attention: notifications,
+      notificationHealth: {
+        deliveredLast7Days: notificationsDelivered,
+        failedLast7Days: notificationsFailed,
+      },
       stages,
-      activity: buckets.map(({ label, firstLogins: logins, studyLogs: completions }) => ({
+      activity: buckets.map(({ label, firstLogins: logins, studyLogs }) => ({
         label,
         logins,
-        completions,
+        studyLogs,
       })),
+      generatedAt: new Date(),
       settings,
     });
   });
@@ -178,6 +200,93 @@ export function createAdminWorkspaceController(dependencies) {
       .limit(500)
       .exec();
     res.json(students);
+  });
+  const getAdminOnboarding = asyncRoute(async (_req, res) => {
+    const students = await models.students
+      .find({
+        $or: [
+          { firstLoginAt: { $exists: true } },
+          { setupCompletedAt: { $exists: true } },
+          { onboardingAnswers: { $exists: true } },
+        ],
+      })
+      .sort({ updatedAt: -1 })
+      .limit(500)
+      .exec();
+    res.json(
+      students.map((student) => ({
+        _id: student._id,
+        name: student.name,
+        email: student.email,
+        studentPhone: student.studentPhone,
+        parentName: student.parentName,
+        parentEmail: student.parentEmail,
+        parentPhone: student.parentPhone,
+        stage: student.stage,
+        cro: student.studentCro || student.cro,
+        firstLoginAt: student.firstLoginAt,
+        setupCompletedAt: student.setupCompletedAt,
+        updatedAt: student.updatedAt,
+        responseCount: Array.isArray(student.onboardingResponses)
+          ? student.onboardingResponses.length
+          : Object.keys(student.onboardingAnswers || {}).length,
+        flowVersion:
+          student.onboardingFlowVersion || student.onboardingFlowSnapshot?.version || null,
+      })),
+    );
+  });
+  const getAdminOnboardingDetail = asyncRoute(async (req, res) => {
+    const student = await models.students.findOne({ _id: req.params.studentId });
+    if (!student) return res.status(404).json({ error: 'Student onboarding record not found.' });
+    const savedFlow = await models.questionFlows.findOne({ _id: 'student-onboarding' });
+    const flow = student.onboardingFlowSnapshot || savedFlow?.publishedFlow;
+    const storedResponses = Array.isArray(student.onboardingResponses)
+      ? student.onboardingResponses
+      : [];
+    const responses = storedResponses.length
+      ? storedResponses
+      : Object.entries(student.onboardingAnswers || {}).map(([nodeId, answer]) => {
+          const node = flow?.nodes?.find((item) => item.id === nodeId);
+          const values = Array.isArray(answer) ? answer : [answer];
+          return {
+            nodeId,
+            questionId: node?.questionId || nodeId,
+            key: node?.key || '',
+            title: node?.title || 'Saved onboarding response',
+            description: node?.description || '',
+            answer,
+            answerLabels:
+              answer == null
+                ? ['Skipped']
+                : values.map(
+                    (value) =>
+                      node?.options?.find((option) => option.value === value)?.label || value,
+                  ),
+            flowVersion: student.onboardingFlowVersion || flow?.version || null,
+            answeredAt: null,
+          };
+        });
+    res.json({
+      student: {
+        _id: student._id,
+        name: student.name,
+        email: student.email,
+        studentPhone: student.studentPhone,
+        parentName: student.parentName,
+        parentEmail: student.parentEmail,
+        parentPhone: student.parentPhone,
+        stage: student.stage,
+        cro: student.studentCro || student.cro,
+        firstLoginAt: student.firstLoginAt,
+        setupCompletedAt: student.setupCompletedAt,
+        createdAt: student.createdAt,
+        updatedAt: student.updatedAt,
+      },
+      flow: flow
+        ? { id: flow.id, name: flow.name, version: student.onboardingFlowVersion || flow.version }
+        : null,
+      responses,
+    });
   });
   const getAdminParents = asyncRoute(async (req, res) => {
     const query = String(req.query.q || '').trim();
@@ -365,6 +474,8 @@ export function createAdminWorkspaceController(dependencies) {
     getDemo,
     getAdminOverview,
     getAdminStudents,
+    getAdminOnboarding,
+    getAdminOnboardingDetail,
     getAdminParents,
     getAdminPayments,
     getAdminNotifications,

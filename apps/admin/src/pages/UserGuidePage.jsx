@@ -61,6 +61,7 @@ const guideSections = [
     intro: 'The directories connect each student to their parent or guardian and assigned CRO.',
     steps: [
       'Search the Students directory by name and use a student row to open its detail view. The detail view includes the current onboarding stage and available contact or follow-up actions.',
+      'Use Onboarding to review students who have opened the published question journey. Select a row to see each saved response, answer, and completion status.',
       'Use Parents to search by parent name, email or mobile and review linked students and their stages.',
       'Admins can create a trial from Overview or Students to create a parent/student record and start the onboarding process. Successful payments also create or update the family record and assign a CRO.',
       'If a parent requests a new link after an onboarding link expires, review the request in Needs attention and send a fresh link.',
