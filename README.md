@@ -7,6 +7,7 @@
   <p>
     <a href="user-guide/README.md">User guide</a> ·
     <a href="system-design/README.md">System design</a> ·
+    <a href="docs/assignment-implementation-walkthrough.md">Assignment walkthrough</a> ·
     <a href="docs/requirements-test-matrix.md">Requirements and test coverage</a>
   </p>
 </div>

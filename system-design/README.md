@@ -14,7 +14,7 @@ This is an as-built guide to Alcovia’s application boundaries, data ownership,
 | [HTTP API](api.md)                                | Routes grouped by caller, authentication, and response conventions            |
 | [Operations and security](operations-security.md) | Local Docker setup, configuration, secrets, health, testing, and limitations  |
 
-For operating instructions, use the [user guide](../user-guide/README.md). For requirement-by-requirement automated coverage, see the [test matrix](../docs/requirements-test-matrix.md).
+For operating instructions, use the [user guide](../user-guide/README.md). For the implementation reasoning mapped to each assignment stage, see the [stage-by-stage walkthrough](../docs/assignment-implementation-walkthrough.md). For requirement-by-requirement automated coverage, see the [test matrix](../docs/requirements-test-matrix.md).
 
 ## Reading notes
 
