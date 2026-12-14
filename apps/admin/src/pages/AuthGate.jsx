@@ -15,6 +15,7 @@ import {
   Smartphone,
   BookOpen,
   ExternalLink,
+  CreditCard,
 } from 'lucide-react';
 import { saveStaffSession } from '../services/staffSession.js';
 export function AuthGate({ onLogin }) {
@@ -30,27 +31,33 @@ export function AuthGate({ onLogin }) {
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const appLinks = [
     {
-      title: 'Admin workspace',
-      description: 'Manage onboarding, CRO assignments, notifications, and settings.',
-      href: window.location.origin,
-      icon: ShieldCheck,
+      title: 'Sales page',
+      description: 'Open the shareable Razorpay-style course checkout experience.',
+      href: isLocal
+        ? 'http://localhost:5175/sales'
+        : 'https://alcovia-mock.passifle.com/sales',
+      variant: 'sales',
+      icon: CreditCard,
     },
     {
       title: 'Client app',
       description: 'Parent and student onboarding, learning, and family tools.',
       href: isLocal ? 'http://localhost:5173' : 'https://alcovia-app.passifle.com/',
+      variant: 'client',
       icon: Smartphone,
     },
     {
       title: 'Mock services',
       description: 'Explore simulated payments and email, SMS, and WhatsApp inboxes.',
       href: isLocal ? 'http://localhost:5175' : 'https://alcovia-mock.passifle.com/',
+      variant: 'mocks',
       icon: LayoutDashboard,
     },
     {
       title: 'User guide',
       description: 'Instructions for Admins, CROs, parents, students, and operators.',
       href: 'https://github.com/akshay-tare/alcovia/blob/main/user-guide/README.md',
+      variant: 'guide',
       icon: BookOpen,
     },
   ];
@@ -113,10 +120,10 @@ export function AuthGate({ onLogin }) {
             Coordinate onboarding and engagement across the Alcovia family of apps.
           </p>
           <nav className="staff-app-links" aria-label="Alcovia apps and resources">
-            {appLinks.map(({ title, description, href, icon: Icon }) => (
+            {appLinks.map(({ title, description, href, variant, icon: Icon }) => (
               <a
                 key={title}
-                className="staff-app-link"
+                className={`staff-app-link staff-app-link--${variant}`}
                 href={href}
                 target="_blank"
                 rel="noreferrer"
