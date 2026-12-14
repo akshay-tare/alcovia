@@ -6,6 +6,7 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
+import { ToastContext } from '../components/ToastContext.jsx';
 import {
   CheckCircle2,
   MessageCircle,
@@ -81,6 +82,7 @@ const freshQuestionFlow = () => ({
   ],
 });
 export function QuestionsPage() {
+  const showToast = React.useContext(ToastContext);
   // The canvas, selection, and draft all refer to one graph; flowRef keeps pointer handlers in sync.
   const [flow, setFlow] = React.useState(null),
     [selected, setSelected] = React.useState('q1'),
@@ -267,7 +269,10 @@ export function QuestionsPage() {
   };
   const publish = async () => {
     // Publishing asks the backend to validate reachability and branching before versioning the flow.
-    if (!(await saveDraft())) return;
+    if (!(await saveDraft())) {
+      showToast('Could not publish journey', 'Fix the unsaved changes before publishing.', 'error');
+      return;
+    }
     setSaving(true);
     setStatus('Publishing…');
     try {
@@ -278,8 +283,10 @@ export function QuestionsPage() {
       if (!response.ok) throw new Error(data.error || 'Could not publish the question flow.');
       setPublishedAt(data.publishedAt);
       setStatus('Published to student onboarding');
+      showToast('Journey published', 'The updated question flow is live for student onboarding.');
     } catch (error) {
       setStatus(error.message);
+      showToast('Could not publish journey', error.message, 'error');
     } finally {
       setSaving(false);
     }

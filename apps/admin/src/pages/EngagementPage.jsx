@@ -10,7 +10,9 @@ import React from 'react';
 import { CalendarClock, Plus, Search, Activity, Clock3, BookOpenCheck, TriangleAlert } from 'lucide-react';
 import { MetricCards } from '../components/MetricCards.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 function AdminEngagementPage() {
+  const showToast = React.useContext(ToastContext);
   // Admin sees the full student set; CRO engagement is rendered separately from scoped data.
   const [data, setData] = React.useState(null),
     [students, setStudents] = React.useState([]),
@@ -84,8 +86,10 @@ function AdminEngagementPage() {
       }));
       setNote('Session scheduled. Reminders will follow the configured quiet hours.');
       await refresh();
+      showToast('Session scheduled', 'Reminders will follow the configured quiet hours.');
     } catch (error) {
       setNote(error.message);
+      showToast('Could not schedule session', error.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -107,8 +111,10 @@ function AdminEngagementPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Could not update session.');
       await refresh();
+      showToast('Session updated', `The session was marked ${status.toLowerCase()}.`);
     } catch (error) {
       setNote(error.message);
+      showToast('Could not update session', error.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -137,8 +143,12 @@ function AdminEngagementPage() {
           : 'Automated engagement nudges resumed.',
       );
       await refresh();
+      showToast(paused ? 'Engagement paused' : 'Engagement resumed', paused
+        ? `Automated engagement nudges are paused for ${student.name}.`
+        : `Automated engagement nudges resumed for ${student.name}.`);
     } catch (error) {
       setNote(error.message);
+      showToast('Could not update engagement', error.message, 'error');
     } finally {
       setBusy(false);
     }

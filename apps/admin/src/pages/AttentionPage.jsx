@@ -11,7 +11,9 @@ import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 function AdminAttentionPage() {
+  const showToast = React.useContext(ToastContext);
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
     [error, setError] = React.useState(''),
@@ -50,16 +52,17 @@ function AdminAttentionPage() {
   }, []);
   const resolve = async (row) => {
     // Contact complaints and student contact reviews have different endpoints and record IDs.
-    if (row.kind === 'contact') {
-      await staffFetch(`/api/admin/contact-issues/${encodeURIComponent(row.issueId)}/resolve`, {
-        method: 'PATCH',
-      });
-    } else if (row.kind === 'student-contact') {
-      await staffFetch(`/api/admin/students/${encodeURIComponent(row.studentId)}/contact-review`, {
-        method: 'PATCH',
-      });
-    } else return;
-    await refresh();
+    if (row.kind !== 'contact' && row.kind !== 'student-contact') return;
+    try {
+      const response = row.kind === 'contact'
+        ? await staffFetch(`/api/admin/contact-issues/${encodeURIComponent(row.issueId)}/resolve`, { method: 'PATCH' })
+        : await staffFetch(`/api/admin/students/${encodeURIComponent(row.studentId)}/contact-review`, { method: 'PATCH' });
+      if (!response.ok) throw new Error('Unable to mark this contact issue as reviewed.');
+      await refresh();
+      showToast('Issue reviewed', 'The contact issue has been marked as reviewed.');
+    } catch (actionError) {
+      showToast('Could not review issue', actionError.message, 'error');
+    }
   };
   React.useEffect(() => {
     refresh();
@@ -83,8 +86,10 @@ function AdminAttentionPage() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Unable to send the link.');
       await refresh();
+      showToast('Onboarding link sent', 'A fresh secure link was dispatched to the parent.');
     } catch (e) {
       setError(e.message);
+      showToast('Could not send link', e.message, 'error');
     } finally {
       setSending('');
     }

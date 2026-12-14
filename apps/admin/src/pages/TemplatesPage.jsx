@@ -6,6 +6,7 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
+import { ToastContext } from '../components/ToastContext.jsx';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import {
   Archive,
@@ -111,6 +112,7 @@ const channelOrder = ['whatsapp', 'sms', 'email'];
 const orderedChannels = (channels = []) =>
   [...channels].sort((a, b) => channelOrder.indexOf(a) - channelOrder.indexOf(b));
 export function TemplatesPage() {
+  const showToast = React.useContext(ToastContext);
   // Keep the selected template and working draft separate so edits are not mistaken for saved data.
   const [templates, setTemplates] = React.useState([]),
     [selected, setSelected] = React.useState(''),
@@ -214,8 +216,10 @@ export function TemplatesPage() {
       setDraft(result);
       setDirty(false);
       setMessage('Changes saved');
+      showToast(asNew || !draft._id ? 'Template created' : 'Template saved', `${result.name} is ready to use.`);
     } catch (error) {
       setMessage(error.message);
+      showToast('Could not save template', error.message, 'error');
     } finally {
       setBusy(false);
     }

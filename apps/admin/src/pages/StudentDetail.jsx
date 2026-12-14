@@ -7,7 +7,9 @@
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
 import { Mail, Smartphone } from 'lucide-react';
+import { ToastContext } from '../components/ToastContext.jsx';
 export function StudentDetail({ student, onBack, isCro = false }) {
+  const showToast = React.useContext(ToastContext);
   // Detail actions use role-aware API paths so CROs can only manage assigned students.
   const [notifications, setNotifications] = React.useState([]),
     [busy, setBusy] = React.useState(false),
@@ -40,10 +42,12 @@ export function StudentDetail({ student, onBack, isCro = false }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not resend the onboarding link.');
       setNotice('A fresh onboarding link has been queued for the parent.');
+      showToast('Onboarding link sent', 'A fresh secure link has been sent to the parent.');
       const rows = await staffFetch(notificationUrl);
       if (rows.ok) setNotifications(await rows.json());
     } catch (error) {
       setNotice(error.message);
+      showToast('Could not resend onboarding link', error.message, 'error');
     } finally {
       setBusy(false);
     }
@@ -69,10 +73,14 @@ export function StudentDetail({ student, onBack, isCro = false }) {
           ? 'All automated notifications are paused.'
           : 'Automated notifications have resumed.',
       );
+      showToast(paused ? 'Notifications paused' : 'Notifications resumed', paused
+        ? 'Automated notifications are paused for this student.'
+        : 'Automated notifications have resumed for this student.');
       const rows = await staffFetch(notificationUrl);
       if (rows.ok) setNotifications(await rows.json());
     } catch (error) {
       setNotice(error.message);
+      showToast('Could not update notifications', error.message, 'error');
     } finally {
       setBusy(false);
     }

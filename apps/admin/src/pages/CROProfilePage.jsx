@@ -8,6 +8,7 @@ import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
+import { ToastContext } from '../components/ToastContext.jsx';
 import {
   TriangleAlert,
   Search,
@@ -18,6 +19,7 @@ import {
   Pencil,
 } from 'lucide-react';
 export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
+  const showToast = React.useContext(ToastContext);
   // This profile combines assigned-student data with the CRO's workload and escalation history.
   const [tab, setTab] = React.useState('Assigned students');
   const [profile, setProfile] = React.useState(initialCro);
@@ -80,18 +82,25 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   }, [refresh]);
   const toggleAuto = async () => {
     // Auto-assignment is persisted per CRO so workload balancing survives a page reload.
-    const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(profile._id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ autoAssignment: profile.autoAssignment === false }),
-    });
-    if (!response.ok) return setError('Unable to update auto-assignment.');
-    const updated = await response.json();
-    setProfile((current) => ({ ...current, ...updated }));
+    try {
+      const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(profile._id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoAssignment: profile.autoAssignment === false }),
+      });
+      if (!response.ok) throw new Error('Unable to update auto-assignment.');
+      const updated = await response.json();
+      setProfile((current) => ({ ...current, ...updated }));
+      showToast('Auto-assignment updated', `Auto-assignment is now ${updated.autoAssignment ? 'on' : 'off'}.`);
+    } catch (error) {
+      setError(error.message);
+      showToast('Could not update auto-assignment', error.message, 'error');
+    }
   };
   const reassign = async () => {
     // Reassign selected students and let the backend update both student and parent ownership.
-    const response = await staffFetch(
+    try {
+      const response = await staffFetch(
       `/api/admin/cros/${encodeURIComponent(profile._id)}/reassign`,
       {
         method: 'POST',
@@ -99,11 +108,17 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
         body: JSON.stringify({ studentIds: selectedIds, targetCroId: targetCroId || undefined }),
       },
     );
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) return setError(result.error || 'Unable to reassign students.');
-    setSelectedIds([]);
-    setShowReassign(false);
-    await refresh();
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to reassign students.');
+      const count = selectedIds.length;
+      setSelectedIds([]);
+      setShowReassign(false);
+      await refresh();
+      showToast('Students reassigned', `${count} student${count === 1 ? '' : 's'} reassigned successfully.`);
+    } catch (error) {
+      setError(error.message);
+      showToast('Could not reassign students', error.message, 'error');
+    }
   };
   const editCro = async (event) => {
     event.preventDefault();
@@ -122,10 +137,15 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
     });
     const result = await response.json().catch(() => ({}));
     setSaving(false);
-    if (!response.ok) return setError(result.error || 'Unable to save CRO details.');
+    if (!response.ok) {
+      setError(result.error || 'Unable to save CRO details.');
+      showToast('Could not save CRO', result.error || 'Unable to save CRO details.', 'error');
+      return;
+    }
     setProfile((current) => ({ ...current, ...result }));
     setShowEdit(false);
     await refresh();
+    showToast('CRO details saved', 'The CRO profile has been updated.');
   };
   if (!profile) return null;
   return (
