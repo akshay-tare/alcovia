@@ -6,7 +6,33 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
-import { Mail, MessageCircle, Search, Plus, MessageSquare } from 'lucide-react';
+import {
+  Archive,
+  BadgeCheck,
+  BatteryFull,
+  CheckCheck,
+  ChevronLeft,
+  Forward,
+  Inbox,
+  Info,
+  Mail,
+  Menu,
+  MessageCircle,
+  MessageSquare,
+  Mic,
+  MoreVertical,
+  Paperclip,
+  Phone,
+  Plus,
+  Reply,
+  Search,
+  Signal,
+  Smile,
+  Star,
+  Trash2,
+  Video,
+  Wifi,
+} from 'lucide-react';
 const templateSample = {
   parentName: 'Priya Mehta',
   studentName: 'Aarav Mehta',
@@ -18,6 +44,36 @@ const templateSample = {
   code: '482913',
   message: 'Please review the update',
 };
+
+function renderMessageWithLinks(value) {
+  const parts = String(value || '').split(/(https?:\/\/[^\s<>()]+)/gi);
+  return parts.map((part, index) => {
+    if (!/^https?:\/\//i.test(part)) return part;
+
+    const url = part.replace(/[.,!?;:]+$/, '');
+    const trailingText = part.slice(url.length);
+    return (
+      <React.Fragment key={`${index}-${url}`}>
+        <a className="template-preview-link" href={url} target="_blank" rel="noreferrer">{url}</a>
+        {trailingText}
+      </React.Fragment>
+    );
+  });
+}
+
+function GmailMark() {
+  return (
+    <svg className="gmail-mark-icon" viewBox="0 0 24 18" role="img" aria-label="Gmail">
+      <rect x="2.5" y="2.5" width="19" height="13" rx="1.8" fill="#fff" stroke="#dadce0" />
+      <path d="M3.2 4 12 10.2 20.8 4" fill="none" stroke="#EA4335" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M3.2 4v10.2" fill="none" stroke="#4285F4" strokeWidth="2.5" />
+      <path d="M20.8 4v10.2" fill="none" stroke="#34A853" strokeWidth="2.5" />
+      <path d="M3.2 14.2h3" fill="none" stroke="#FBBC04" strokeWidth="2.5" />
+      <path d="M17.8 14.2h3" fill="none" stroke="#EA4335" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
 const channelInfo = {
   whatsapp: {
     label: 'WhatsApp',
@@ -352,46 +408,37 @@ export function TemplatesPage() {
           <h2>Message Preview</h2>
           <span title="Preview uses sample parent and student details">ⓘ</span>
         </div>
-        <div className={'template-phone ' + (channel === 'email' ? 'email-preview' : '')}>
+        <div className={'template-phone preview-' + channel}>
           <div className="phone-status">
             <span>9:41</span>
-            <span>●●● ▰</span>
+            <span className="phone-status-icons"><Signal /><Wifi /><BatteryFull /></span>
           </div>
-          <div className="phone-chat-head">
-            <span className="phone-back">‹</span>
-            <span className="phone-brand">✦</span>
-            <span className="phone-brand-copy">
-              <b>
-                {channel === 'email' ? 'Alcovia' : 'Alcovia School'} <i>✓</i>
-              </b>
-              <small>{channel === 'email' ? 'To: Priya Mehta' : 'Business Account'}</small>
-            </span>
-            <span>⋮</span>
-          </div>
-          {channel === 'email' && draft?.content?.email?.subject && (
-            <div className="phone-email-subject">
-              {draft.content.email.subject.replace(
-                /{{\s*([\w.-]+)\s*}}/g,
-                (_all, key) => templateSample[key] ?? `{${key}}`,
-              )}
+          {channel === 'email' ? (
+            <div className="phone-gmail">
+              <div className="gmail-mobile-top"><Menu size={17} /><b><GmailMark /> Gmail</b><Search className="gmail-search-icon" size={19} /><em>P</em></div>
+              <div className="gmail-mobile-tools"><ChevronLeft /><Archive /><Trash2 /><MoreVertical /></div>
+              <div className="gmail-mobile-subject">
+                <h3>{(draft?.content?.email?.subject || 'Email subject preview').replace(/{{\s*([\w.-]+)\s*}}/g, (_all, key) => templateSample[key] ?? `{${key}}`)}</h3>
+                <span>Inbox</span><Star />
+              </div>
+              <div className="gmail-mobile-sender"><b>A</b><span><strong>Alcovia</strong><small>to Priya Mehta　⌄</small></span><time>10:30 AM</time><MoreVertical /></div>
+              <div className="gmail-mobile-body">{rendered ? renderMessageWithLinks(rendered) : <em>Your message preview appears here.</em>}</div>
+              <div className="gmail-mobile-actions"><button><Reply /> Reply</button><button><Forward /> Forward</button></div>
+              <div className="gmail-mobile-bottom"><Mail /><Inbox /><MoreVertical /></div>
+            </div>
+          ) : channel === 'whatsapp' ? (
+            <div className="phone-whatsapp">
+              <div className="wa-mobile-head"><ChevronLeft className="wa-mobile-back" /><b>A</b><span className="wa-mobile-contact"><strong>Alcovia <BadgeCheck /></strong><small>Business account</small></span><Video /><Phone /><MoreVertical /></div>
+              <div className="wa-mobile-wall"><span className="wa-mobile-date">TODAY</span><article className="wa-mobile-bubble">{rendered ? renderMessageWithLinks(rendered) : <em>Your message preview appears here.</em>}<small>10:30 AM <CheckCheck /></small></article></div>
+              <div className="wa-mobile-compose"><Smile /><span>Message</span><Paperclip /><Mic /></div>
+            </div>
+          ) : (
+            <div className="phone-imessage">
+              <div className="imessage-mobile-head"><span><ChevronLeft /><small>Messages</small></span><b>A</b><strong>Alcovia</strong><Info /></div>
+              <div className="imessage-mobile-wall"><span>Today 10:30 AM</span><article>{rendered ? renderMessageWithLinks(rendered) : <em>Your message preview appears here.</em>}</article><small>Text Message • SMS</small></div>
+              <div className="imessage-mobile-compose"><Plus /><span>Text Message • SMS</span><Mic /></div>
             </div>
           )}
-          <div className="phone-date">Today</div>
-          <div className="phone-bubble">
-            {rendered || (
-              <span className="phone-placeholder">Your message preview appears here.</span>
-            )}
-            <small>
-              10:30 AM <b>✓✓</b>
-            </small>
-          </div>
-          <div className="phone-input">
-            <span>☻</span>
-            <span>{channel === 'email' ? 'Reply' : 'Message'}</span>
-            <span>⌁</span>
-            <span>▣</span>
-            <i>●</i>
-          </div>
         </div>
         <div className="template-preview-caption">
           <Icon size={15} />
