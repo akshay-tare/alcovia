@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -173,6 +173,7 @@ const guideSections = [
 
 export default function UserGuidePage() {
   const [query, setQuery] = useState('');
+  const [activeSection, setActiveSection] = useState(guideSections[0].id);
   const filteredSections = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return guideSections;
@@ -186,15 +187,39 @@ export default function UserGuidePage() {
   }, [query]);
 
   const scrollToSection = (id) => {
+    setActiveSection(id);
     document.getElementById(`guide-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  useEffect(() => {
+    if (
+      filteredSections.length &&
+      !filteredSections.some((section) => section.id === activeSection)
+    ) {
+      setActiveSection(filteredSections[0].id);
+    }
+  }, [activeSection, filteredSections]);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible) setActiveSection(visible.target.dataset.guideSection);
+      },
+      { rootMargin: '-110px 0px -68% 0px', threshold: 0 },
+    );
+    filteredSections.forEach((section) => {
+      const node = document.getElementById(`guide-${section.id}`);
+      if (node) observer.observe(node);
+    });
+    return () => observer.disconnect();
+  }, [filteredSections]);
+
   return (
     <main className="admin-user-guide">
-      <section className="guide-intro card">
-        <div className="guide-intro-icon">
-          <BookOpen aria-hidden="true" />
-        </div>
+      <section className="guide-hero card">
         <div className="guide-intro-copy">
           <span className="guide-eyebrow">ADMIN HELP CENTER</span>
           <h2>Alcovia Admin user guide</h2>
@@ -203,70 +228,99 @@ export default function UserGuidePage() {
             and engagement.
           </p>
         </div>
-        <button className="filter guide-print" type="button" onClick={() => window.print()}>
-          Print guide
-        </button>
+        <div className="guide-hero-actions">
+          <span className="guide-topic-count">{guideSections.length} topics</span>
+          <button className="filter guide-print" type="button" onClick={() => window.print()}>
+            <FileText size={15} aria-hidden="true" /> Print guide
+          </button>
+        </div>
       </section>
 
-      <label className="guide-search">
-        <Search size={18} aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search this guide, e.g. resend link or quiet hours"
-          aria-label="Search the user guide"
-        />
-      </label>
-
-      {!query.trim() && (
-        <section className="guide-quick-links" aria-label="Guide sections">
-          {guideSections.map((section) => (
-            <button key={section.id} type="button" onClick={() => scrollToSection(section.id)}>
-              {section.title}
-            </button>
-          ))}
-        </section>
-      )}
-
-      <div className="guide-sections">
-        {filteredSections.map((section, index) => {
-          const Icon = section.icon;
-          return (
-            <article className="guide-section card" id={`guide-${section.id}`} key={section.id}>
-              <div className="guide-section-heading">
-                <span className="guide-section-icon">
-                  <Icon size={19} aria-hidden="true" />
-                </span>
-                <div>
-                  <span className="guide-section-index">{String(index + 1).padStart(2, '0')}</span>
-                  <h2>{section.title}</h2>
-                </div>
-              </div>
-              <p className="guide-section-intro">{section.intro}</p>
-              <ol>
-                {section.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              {section.note && (
-                <aside className="guide-note">
-                  <strong>Good to know</strong>
-                  <span>{section.note}</span>
-                </aside>
-              )}
-            </article>
-          );
-        })}
-        {!filteredSections.length && (
-          <div className="guide-no-results card" role="status">
-            <Search size={20} />
-            <div>
-              <b>No matching guide sections</b>
-              <p>Try a broader search such as “student”, “notification” or “settings”.</p>
-            </div>
+      <div className="guide-layout">
+        <aside className="guide-sidebar">
+          <label className="guide-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search topics"
+              aria-label="Search the user guide"
+            />
+          </label>
+          <div className="guide-nav-heading">
+            <span>IN THIS GUIDE</span>
+            <small>{filteredSections.length}</small>
           </div>
-        )}
+          <nav className="guide-navigation" aria-label="Guide topics">
+            {filteredSections.map((section, index) => {
+              const Icon = section.icon;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  className={activeSection === section.id ? 'active' : ''}
+                  aria-current={activeSection === section.id ? 'location' : undefined}
+                  onClick={() => scrollToSection(section.id)}
+                >
+                  <span className="guide-nav-index">{String(index + 1).padStart(2, '0')}</span>
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{section.title}</span>
+                </button>
+              );
+            })}
+          </nav>
+          {!filteredSections.length && (
+            <p className="guide-nav-empty">No topics match this search.</p>
+          )}
+        </aside>
+
+        <div className="guide-content">
+          {filteredSections.map((section, index) => {
+            const Icon = section.icon;
+            return (
+              <article
+                className="guide-section card"
+                id={`guide-${section.id}`}
+                data-guide-section={section.id}
+                key={section.id}
+              >
+                <div className="guide-section-heading">
+                  <span className="guide-section-icon">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span className="guide-section-index">
+                      TOPIC {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <h2>{section.title}</h2>
+                  </div>
+                </div>
+                <p className="guide-section-intro">{section.intro}</p>
+                <ol>
+                  {section.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                {section.note && (
+                  <aside className="guide-note">
+                    <strong>Good to know</strong>
+                    <span>{section.note}</span>
+                  </aside>
+                )}
+              </article>
+            );
+          })}
+          {!filteredSections.length && (
+            <div className="guide-no-results card" role="status">
+              <Search size={20} />
+              <div>
+                <b>No matching guide sections</b>
+                <p>Try a broader search such as “student”, “notification” or “settings”.</p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       <footer className="guide-footer">
         Alcovia Admin · User guide · Use the live workspace labels as the source of truth when
