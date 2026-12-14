@@ -465,6 +465,9 @@ body {
   font-size: 12px;
   text-align: left;
 }
+.recent > .card-head + .table-wrap {
+  margin-top: 12px;
+}
 .recent th {
   background: #eef2f5;
   color: #344757;
@@ -4446,6 +4449,20 @@ body {
 }
 .page-wrap .detail-metrics b {
   font-size: 25px;
+}
+.page-wrap .form-error,
+.modal .form-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f1d1d0;
+  border-radius: 9px;
+  background: #fff3f2;
+  color: #a43b3c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.page-wrap .recent > .form-error {
+  margin: 12px 0;
 }
 .admin-user-guide {
   display: grid;
