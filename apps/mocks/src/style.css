@@ -683,7 +683,7 @@ body {
   }
   .mock-brand b,
   .nav-label,
-  .mock-nav > button:not(.sel) {
+  .mock-nav > button {
     font-size: 0;
   }
   .mock-nav > button {
