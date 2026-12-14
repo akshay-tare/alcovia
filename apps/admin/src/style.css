@@ -20,6 +20,7 @@ body {
 .admin-app {
   display: flex;
   min-height: 100vh;
+  background-color: #edf2f6;
 }
 .sidebar {
   position: sticky;
@@ -140,6 +141,7 @@ body {
 .main {
   flex: 1;
   min-width: 0;
+  background-color: #edf2f6;
 }
 .topbar {
   height: 58px;
@@ -1014,6 +1016,10 @@ body {
   gap: 16px;
   margin-top: 16px;
 }
+.workspace-grid .card {
+  background: #fff;
+  border: 1px solid #dce4ea;
+}
 .workspace-grid .card h2 {
   font: 800 18px Manrope;
   margin: 0 0 5px;
@@ -1654,6 +1660,11 @@ body {
 .cro-profile-page {
   display: grid;
   gap: 18px;
+}
+.cro-profile-page > .card,
+.cro-management .cro-list-card {
+  background: #fff;
+  border: 1px solid #dce4ea;
 }
 .cro-back {
   margin: 0 0 -7px;
@@ -4258,6 +4269,8 @@ body {
 }
 .stage6-workspace .recent {
   min-width: 0;
+  background: #fff;
+  border: 1px solid #dce4ea;
 }
 @media (max-width: 760px) {
   .stage6-session-form {
@@ -4286,6 +4299,7 @@ body {
 .page-wrap {
   width: 100%;
   min-width: 0;
+  background-color: #edf2f6;
 }
 .table-tools {
   min-width: 0;
