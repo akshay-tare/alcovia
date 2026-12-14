@@ -122,36 +122,42 @@ const starterCros = [
     name: 'Neha Iyer',
     email: 'neha@example.com',
     status: 'Active',
+    capacity: 40,
   },
   {
     _id: 'cro-rohit',
     name: 'Rohit Mehta',
     email: 'rohit@example.com',
     status: 'Active',
+    capacity: 40,
   },
   {
     _id: 'cro-arjun',
     name: 'Arjun Nair',
     email: 'arjun@example.com',
     status: 'Active',
+    capacity: 40,
   },
   {
     _id: 'cro-sana',
     name: 'Sana Khan',
     email: 'sana@example.com',
     status: 'Active',
+    capacity: 40,
   },
   {
     _id: 'cro-dev',
     name: 'Dev Joshi',
     email: 'dev@example.com',
     status: 'Invited',
+    capacity: 40,
   },
   {
     _id: 'cro-riya',
     name: 'Riya Das',
     email: 'riya@example.com',
     status: 'Inactive',
+    capacity: 40,
   },
 ];
 for (const cro of starterCros)
@@ -170,6 +176,12 @@ for (const cro of starterCros)
       upsert: true,
     },
   );
+// Older starter records predate the capacity field. Persist the same default
+// used by the CRO invitation form so workload summaries read database values.
+await models.croUsers.updateMany(
+  { $or: [{ capacity: { $exists: false } }, { capacity: null }] },
+  { $set: { capacity: 40, updatedAt: now() } },
+);
 const app = express();
 app.use(
   cors({

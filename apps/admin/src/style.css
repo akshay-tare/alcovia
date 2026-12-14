@@ -800,28 +800,6 @@ body {
   color: #75838d;
   margin-top: 4px;
 }
-.placeholder-grid {
-  display: flex;
-  gap: 15px;
-  margin: 20px 0;
-}
-.placeholder-grid div {
-  background: #f4f7f8;
-  border-radius: 12px;
-  padding: 20px;
-  min-width: 180px;
-}
-.placeholder-grid b,
-.placeholder-grid span {
-  display: block;
-}
-.placeholder-grid b {
-  font: 800 28px Manrope;
-}
-.placeholder-grid span {
-  color: #71808a;
-  font-size: 12px;
-}
 .overlay {
   position: fixed;
   inset: 0;

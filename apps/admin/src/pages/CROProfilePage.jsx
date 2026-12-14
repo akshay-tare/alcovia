@@ -29,6 +29,11 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   const [studentQuery, setStudentQuery] = React.useState('');
   const [stageFilter, setStageFilter] = React.useState('All stages');
   const name = profile?.name || '';
+  const assignedCount = profile?.assigned ?? 0;
+  const studentCapacity = profile?.capacity;
+  const workloadPercent = studentCapacity
+    ? Math.round((assignedCount / studentCapacity) * 100)
+    : null;
   const allStudents = profile?.students || [];
   const stages = [...new Set(allStudents.map((student) => student.stage).filter(Boolean))].sort();
   const filteredStudents = allStudents.filter(
@@ -145,19 +150,17 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
             <span>
               <b>Workload</b>
               <small>
-                {profile.assigned || 0} of {profile.capacity || 40} students
+                {assignedCount} of {studentCapacity ?? '—'} students
               </small>
             </span>
             <i className="cro-meter">
               <b
                 style={{
-                  width: `${Math.min(100, ((profile.assigned || 0) / (profile.capacity || 40)) * 100)}%`,
+                  width: `${Math.min(100, workloadPercent ?? 0)}%`,
                 }}
               />
             </i>
-            <strong>
-              {Math.round(((profile.assigned || 0) / (profile.capacity || 40)) * 100)}%
-            </strong>
+            <strong>{workloadPercent === null ? '—' : `${workloadPercent}%`}</strong>
           </div>
           <div>
             <RefreshCw />
@@ -340,7 +343,18 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
                     {item.studentName} · {item.detail}
                   </span>
                 </div>
-                <button className="filter" onClick={() => onSelectStudent?.(item.studentName)}>
+                <button
+                  className="filter"
+                  onClick={() => {
+                    const student = allStudents.find(
+                      (record) => String(record._id) === String(item.studentId),
+                    );
+                    if (student) onSelectStudent?.(student);
+                  }}
+                  disabled={!allStudents.some(
+                    (record) => String(record._id) === String(item.studentId),
+                  )}
+                >
                   Review
                 </button>
               </div>
@@ -402,7 +416,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
                 type="number"
                 min="1"
                 max="500"
-                defaultValue={profile.capacity || 40}
+                defaultValue={profile.capacity ?? 40}
                 required
               />
             </label>

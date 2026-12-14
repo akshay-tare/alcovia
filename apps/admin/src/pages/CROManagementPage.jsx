@@ -155,12 +155,12 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
                       <i>
                         <b
                           style={{
-                            width: `${Math.min(100, ((x.assigned || 0) / (x.capacity || 40)) * 100)}%`,
+                            width: `${x.capacity ? Math.min(100, ((x.assigned ?? 0) / x.capacity) * 100) : 0}%`,
                           }}
                         />
                       </i>
                       <span>
-                        {x.assigned || 0}/{x.capacity || 40}
+                        {x.assigned ?? 0}/{x.capacity ?? '—'}
                       </span>
                     </div>
                   </td>

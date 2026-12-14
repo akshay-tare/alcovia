@@ -181,6 +181,7 @@ export function createCroManagementController(dependencies) {
     const escalationRows = [
       ...failures.map((item) => ({
         id: String(item._id),
+        studentId: String(item.studentId),
         title: `${item.channel || 'Notification'} delivery failed`,
         studentName: studentById.get(String(item.studentId))?.name || 'Unknown student',
         detail: item.error || 'Delivery failed after retry attempts.',
@@ -190,6 +191,7 @@ export function createCroManagementController(dependencies) {
         .filter((student) => student.stage === 'Needs attention')
         .map((student) => ({
           id: `student:${student._id}`,
+          studentId: String(student._id),
           title: 'Student needs attention',
           studentName: student.name,
           detail: student.nextAction || 'Review this student’s onboarding progress.',

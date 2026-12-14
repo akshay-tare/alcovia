@@ -192,9 +192,12 @@ function AdminDashboard({ staff, onLogout }) {
     [croRevision, setCroRevision] = useState(0),
     [croSaving, setCroSaving] = useState(false),
     [croError, setCroError] = useState(''),
+    [trialCros, setTrialCros] = useState([]),
+    [trialCroLoading, setTrialCroLoading] = useState(false),
+    [trialCroError, setTrialCroError] = useState(''),
     [croAutoAssignment, setCroAutoAssignment] = useState(true),
     [q, setQ] = useState(''),
-    [selected, setSelected] = useState('Aarav Sharma'),
+    [selected, setSelected] = useState(null),
     [selectedOnboarding, setSelectedOnboarding] = useState(null),
     [records, setRecords] = useState([]),
     [overview, setOverview] = useState(null),
@@ -222,6 +225,23 @@ function AdminDashboard({ staff, onLogout }) {
     [trialSubmitting, setTrialSubmitting] = useState(false);
   const trialRequestRef = useRef(null),
     trialSubmittingRef = useRef(false);
+  useEffect(() => {
+    if (!modal) return;
+    let active = true;
+    setTrialCroLoading(true);
+    setTrialCroError('');
+    staffFetch('/api/admin/cros')
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to load active CROs.');
+        if (active) setTrialCros((result.cros || []).filter((cro) => cro.status === 'Active'));
+      })
+      .catch((error) => active && setTrialCroError(error.message))
+      .finally(() => active && setTrialCroLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [modal]);
   useEffect(() => {
     if (staff.role === 'cro') {
       const load = () =>
@@ -663,8 +683,9 @@ function AdminDashboard({ staff, onLogout }) {
             <CROProfilePage
               cro={croSelected}
               onBack={() => setPage('CROs')}
-              onSelectStudent={(name) => {
-                setSelected(name);
+              onSelectStudent={(student) => {
+                if (!student?._id) return;
+                setSelected(student);
                 setPage('Student details');
               }}
             />
@@ -708,18 +729,8 @@ function AdminDashboard({ staff, onLogout }) {
             <div className="card settings-card">
               <div className="card-head">
                 <div>
-                  <h2>{page}</h2>
-                  <p>Operational workspace preview</p>
-                </div>
-              </div>
-              <div className="placeholder-grid">
-                <div>
-                  <b>{page === 'Students' ? '128' : '24'}</b>
-                  <span>{page === 'Students' ? 'students in pipeline' : 'items to review'}</span>
-                </div>
-                <div>
-                  <b>4</b>
-                  <span>visible in this preview</span>
+                  <h2>Page unavailable</h2>
+                  <p>This Admin page is not available in your workspace.</p>
                 </div>
               </div>
               <button className="filter" onClick={() => setPage('Overview')}>
@@ -759,14 +770,26 @@ function AdminDashboard({ staff, onLogout }) {
             </label>
             <label>
               Assign CRO
-              <select>
-                <option>Neha Iyer</option>
-                <option>Rohit Mehta</option>
-                <option>Arjun Nair</option>
-                <option>Sana Khan</option>
+              <select name="cro" required disabled={trialCroLoading || !trialCros.length}>
+                {trialCroLoading ? (
+                  <option value="">Loading active CROs…</option>
+                ) : trialCros.length ? (
+                  trialCros.map((cro) => (
+                    <option key={cro._id} value={cro.name}>
+                      {cro.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No active CROs available</option>
+                )}
               </select>
             </label>
-            <button className="grant submit" onClick={createTrial} disabled={trialSubmitting}>
+            {trialCroError && <p className="form-error">{trialCroError}</p>}
+            <button
+              className="grant submit"
+              onClick={createTrial}
+              disabled={trialSubmitting || trialCroLoading || !trialCros.length}
+            >
               <Plus size={17} />{' '}
               {trialSubmitting ? 'Creating trial…' : 'Create trial & start onboarding'}
             </button>
