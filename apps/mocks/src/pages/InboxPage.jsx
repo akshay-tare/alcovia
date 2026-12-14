@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCheck,
+  CheckCircle2,
   ChevronDown,
   CircleHelp,
   Mail,
@@ -288,7 +289,9 @@ function WhatsAppView({ messages, account }) {
     <section className="whatsapp-app" aria-label="WhatsApp inbox preview">
       <div className="wa-thread">
         <header className="wa-header">
-          <div className="wa-avatar">A</div>
+          <div className="wa-avatar">
+            <img src="/apple-touch-icon.png" alt="" />
+          </div>
           <div>
             <b>{sender}</b>
             <small>business account</small>
@@ -337,7 +340,9 @@ function MessagesView({ messages, account }) {
     <section className="imessage-app" aria-label="Messages inbox preview">
       <div className="imessage-thread">
         <header className="imessage-header">
-          <div className="imessage-avatar">A</div>
+          <div className="imessage-avatar">
+            <img src="/apple-touch-icon.png" alt="" />
+          </div>
           <b>{sender}</b>
           <small>{account}</small>
         </header>
@@ -368,21 +373,32 @@ function MessagesView({ messages, account }) {
   );
 }
 
-function EmptyInbox({ channel, setTab }) {
+function EmptyInbox({ channel, account, setTab }) {
   const Icon = channel === 'Email' ? Mail : channel === 'SMS' ? Smartphone : MessageCircle;
+  const hasAccount = Boolean(account);
   return (
-    <div className="empty-inbox">
-      <div className="empty-illustration">
-        <Icon />
+    <div className={`empty-inbox empty-inbox-${channel.toLowerCase()}`} role="status">
+      <div className="empty-state-content">
+        <div className="empty-state-art">
+          <div className="empty-illustration">
+            <Icon />
+          </div>
+        </div>
+        <span className="empty-state-kicker">{hasAccount ? `${channel} receiver` : 'Demo inbox'}</span>
+        <h2>{hasAccount ? 'No messages yet' : `${channel} inbox is ready`}</h2>
+        <p>
+          {hasAccount
+            ? `Notifications sent to ${account} will appear here automatically.`
+            : `Complete a checkout or trigger a ${channel} notification to create a receiver account.`}
+        </p>
+        <button onClick={() => setTab('Sales page')}>
+          Open Razorpay sales page <ArrowRight size={16} />
+        </button>
+        <div className="empty-state-hint">
+          <CheckCircle2 size={15} />
+          <span>Messages are delivered to this demo app automatically.</span>
+        </div>
       </div>
-      <h2>Your {channel} inbox is empty</h2>
-      <p>
-        Complete a successful checkout to create a demo account and receive the onboarding message
-        here.
-      </p>
-      <button onClick={() => setTab('Sales page')}>
-        Open Razorpay sales page <ArrowRight size={16} />
-      </button>
     </div>
   );
 }
@@ -435,7 +451,7 @@ export default function InboxPage({
             <MessagesView messages={messages} account={account} />
           )
         ) : (
-          <EmptyInbox channel={channel} setTab={setTab} />
+          <EmptyInbox channel={channel} account={account} setTab={setTab} />
         )}
       </div>
       <div className="inbox-foot">
