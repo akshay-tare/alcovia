@@ -5,6 +5,7 @@
  */
 
 export function createAdminEngagementController(dependencies) {
+  // Session and engagement writes also create notification work through the shared queue service.
   const { asyncRoute, getSettings, istDayKey, models, now, randomUUID } = dependencies;
   const getAdminEngagement = asyncRoute(async (_req, res) => {
     const settings = await getSettings(models),

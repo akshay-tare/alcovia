@@ -81,6 +81,7 @@ const freshQuestionFlow = () => ({
   ],
 });
 export function QuestionsPage() {
+  // The canvas, selection, and draft all refer to one graph; flowRef keeps pointer handlers in sync.
   const [flow, setFlow] = React.useState(null),
     [selected, setSelected] = React.useState('q1'),
     [loading, setLoading] = React.useState(true),
@@ -115,6 +116,7 @@ export function QuestionsPage() {
   }, []);
   const selectedNode = flow?.nodes.find((node) => node.id === selected) || null;
   const load = React.useCallback(async () => {
+    // Load the published journey and editable draft together so the editor can show publication state.
     try {
       const response = await staffFetch('/api/admin/questions');
       if (!response.ok) throw new Error('Could not load the question flow.');
@@ -169,6 +171,7 @@ export function QuestionsPage() {
       document.removeEventListener('keydown', exitFallbackOnEscape);
     };
   }, [fitCanvas, fullscreenFallback]);
+  // Every graph edit remains a draft until the user explicitly publishes it.
   const markFlow = (updater) =>
     setFlow((current) => {
       const next = typeof updater === 'function' ? updater(current) : updater;
@@ -222,6 +225,7 @@ export function QuestionsPage() {
       ),
     }));
   const addNode = (type) => {
+    // New nodes receive stable IDs and a default edge so they enter the journey predictably.
     const questions = flow.nodes.filter((node) => node.type === 'question'),
       number =
         questions.reduce(
@@ -262,6 +266,7 @@ export function QuestionsPage() {
     setSelected(id);
   };
   const publish = async () => {
+    // Publishing asks the backend to validate reachability and branching before versioning the flow.
     if (!(await saveDraft())) return;
     setSaving(true);
     setStatus('Publishing…');
@@ -280,6 +285,7 @@ export function QuestionsPage() {
     }
   };
   const toggleFullscreen = async () => {
+    // Use browser fullscreen when available and CSS fullscreen as a fallback for embedded previews.
     if (fullscreenFallback) {
       setFullscreenFallback(false);
       setIsFullscreen(false);
@@ -321,6 +327,7 @@ export function QuestionsPage() {
     setPreviewNode(next?.type === 'end' ? null : next || null);
   };
   const handlePointerDown = (event, node) => {
+    // Start a node drag only from its card; the hand tool uses the same pointer stream for panning.
     if (event.button !== 0 || panMode) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -345,6 +352,7 @@ export function QuestionsPage() {
     };
   };
   const handlePointerMove = (event) => {
+    // Convert screen-space pointer deltas into graph coordinates using the current zoom scale.
     if (panRef.current) {
       event.currentTarget.scrollLeft = panRef.current.left - (event.clientX - panRef.current.x);
       event.currentTarget.scrollTop = panRef.current.top - (event.clientY - panRef.current.y);

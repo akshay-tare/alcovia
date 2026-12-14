@@ -5,6 +5,7 @@
  */
 
 export function createCroController(dependencies) {
+  // All controller queries are filtered by the signed-in CRO before records are returned or changed.
   const {
     asyncRoute,
     clientBaseUrl,

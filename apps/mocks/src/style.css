@@ -17,6 +17,7 @@
 body {
   margin: 0;
 }
+/* The operator shell owns navigation; standalone payment pages deliberately bypass this frame. */
 .mock-app {
   min-height: 100vh;
   display: flex;
@@ -735,7 +736,7 @@ body {
   }
 }
 
-/* Keep each receiver screen focused on its actual app surface; Gmail starts with a tappable inbox. */
+/* Receiver views show provider-like app surfaces; Gmail starts with a tappable inbox list. */
 .gmail-app { min-height: 480px; display: flex; flex-direction: column; }
 .gmail-workspace { flex: 1; min-height: 418px; display: flex; flex-direction: column; padding: 0 12px 12px; }
 .gmail-toolbar { flex: 0 0 48px; height: 48px; margin: 0 5px; }

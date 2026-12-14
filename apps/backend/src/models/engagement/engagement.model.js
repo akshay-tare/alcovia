@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createEngagementModels() {
+  // Sessions and study logs are durable inputs for reminders, parent dashboards, and CRO review.
   return {
     studyLogs: defineCollectionModel(
       'StudyLog',

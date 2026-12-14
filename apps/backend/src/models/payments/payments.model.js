@@ -7,6 +7,7 @@
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createPaymentsModels() {
+  // The unique idempotency key is the database guard against duplicate payment callbacks.
   return {
     payments: defineCollectionModel(
       'Payment',

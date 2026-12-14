@@ -9,6 +9,7 @@ import React from 'react';
 import { Search, ChevronDown } from 'lucide-react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 export function StudentsPage({ onSelect, isCro = false }) {
+  // CRO and Admin use the same table but request different server-enforced scopes.
   const [students, setStudents] = React.useState([]),
     [query, setQuery] = React.useState(''),
     [stage, setStage] = React.useState('All stages');
@@ -42,6 +43,7 @@ export function StudentsPage({ onSelect, isCro = false }) {
   const pagination = useTablePagination(filtered, 10, `${query}|${stage}`);
   const dateValue = (s) => s.lastActivityAt || s.updatedAt || s.createdAt;
   const stageDuration = (s) => {
+    // Show time in the current stage, falling back to the best available activity timestamp.
     const start = s.stageEnteredAt || dateValue(s);
     if (!start) return '—';
     const minutes = Math.max(0, Math.floor((Date.now() - new Date(start).getTime()) / 60000));

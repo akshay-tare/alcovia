@@ -17,6 +17,7 @@
 body {
   margin: 0;
 }
+/* Main workspace frame: navigation stays fixed while the selected page owns its content area. */
 .admin-app {
   display: flex;
   min-height: 100vh;
@@ -3690,6 +3691,7 @@ body {
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* Template editor is a three-column workspace: library, composer, and provider preview. */
 .template-editor {
   border: 0;
   border-radius: 0;

@@ -48,6 +48,7 @@ import { registerAdminRoutes } from './routes/admin/admin.routes.js';
 import { registerPublicRoutes } from './routes/public.routes.js';
 import { registerMockRoutes } from './routes/mocks/mock.routes.js';
 loadEnvironment();
+// Startup remains fail-fast: connect data, register indexes, and recover queued work before serving requests.
 const { client } = await connectDatabase();
 const models = createModels();
 await ensureSystemData(models);
@@ -182,6 +183,7 @@ await models.croUsers.updateMany(
   { $or: [{ capacity: { $exists: false } }, { capacity: null }] },
   { $set: { capacity: 40, updatedAt: now() } },
 );
+// Authentication and role checks are shared by route groups; controllers focus on domain responses.
 const app = express();
 app.use(
   cors({
@@ -531,6 +533,7 @@ const {
   queueNotification,
   staffNotificationBus,
 });
+// Keep route registration grouped by domain so public, staff, client, and mock APIs stay auditable.
 registerAuthRoutes(app, {
   asyncRoute,
   hash,
@@ -622,6 +625,7 @@ registerMockRoutes(app, {
   getSettings,
   models,
 });
+// Background workers are independent of browser traffic and retry their own persisted queues.
 const timer = setInterval(async () => {
   if (workerRunning) return;
   workerRunning = true;
@@ -665,6 +669,7 @@ scheduleEngagementNudges().catch((error) => console.error('Study log scheduler:'
 scheduleMentorSessions().catch((error) =>
   console.error('Mentor session scheduler:', error.message),
 );
+// Do not leak database or provider internals through HTTP error responses.
 app.use((error, _req, res, _next) => {
   console.error('API request failed:', error.message);
   res.status(500).json({

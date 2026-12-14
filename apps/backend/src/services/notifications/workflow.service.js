@@ -315,6 +315,7 @@ export function isIndianPhone(phone) {
   return /^\+91[6-9]\d{9}$/.test(normalizePhone(phone));
 }
 export async function getSettings(models) {
+  // Seed new installations and backfill newly introduced fields without replacing Admin edits.
   await models.settings.updateOne(
     {
       _id: 'automation',
@@ -392,6 +393,7 @@ export async function getSettings(models) {
   };
 }
 export async function queueNotification(models, input, session) {
+  // Render from the current template once, then persist the exact content the recipient will see.
   const template = input.template
     ? await models.messageTemplates.findOne({
         _id: input.template,
@@ -496,6 +498,7 @@ export async function sendParentOnboardingLink(
   models,
   { studentId, parent, studentName, dedupePrefix = 'parent-onboarding', session, clientUrl },
 ) {
+  // One recipient gets the same token across channels; each channel has its own delivery and dedupe record.
   const token = await createToken(
     models,
     {
@@ -642,6 +645,7 @@ export async function beginParentOnboarding(
   };
 }
 export async function isQuietTime(settings, instant = now()) {
+  // Convert the instant to the configured local clock before comparing daily quiet-hour boundaries.
   const zone = settings.timezone || 'Asia/Kolkata';
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone,
@@ -680,6 +684,7 @@ function respectsQuietHours(notification) {
   );
 }
 async function accountFor(models, channel, address, displayName) {
+  // Upsert by normalized address so every delivered channel creates at most one mock receiver account.
   const addressKey = channel === 'email' ? normalizeEmail(address) : normalizePhone(address);
   const result = await models.mockAccounts.findOneAndUpdate(
     {
@@ -704,6 +709,7 @@ async function accountFor(models, channel, address, displayName) {
   return result;
 }
 async function actionAlreadyComplete(models, notification) {
+  // This late check removes stale reminders when the parent/student completed the requested action in the meantime.
   if (!notification.guard || !notification.studentId) return false;
   const student = await models.students.findOne({
     _id: notification.studentId,
@@ -737,6 +743,7 @@ async function actionAlreadyComplete(models, notification) {
   return false;
 }
 export async function processQueue(models, { onFailed } = {}) {
+  // A worker claims, validates, and delivers one queued item at a time so retries remain restart-safe.
   await recoverInterruptedNotifications(models);
   const settings = await getSettings(models);
   const currentTime = automationNow(settings);
@@ -1002,6 +1009,7 @@ export async function recoverInterruptedNotifications(
   recoveryTime = now(),
   staleAfterMs = 120000,
 ) {
+  // Release timed-out processing locks after a crash, preserving any message already written to the inbox.
   const staleBefore = new Date(recoveryTime.getTime() - staleAfterMs);
   return models.notifications.updateMany(
     {

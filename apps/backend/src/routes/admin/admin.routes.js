@@ -14,6 +14,7 @@ import { registerAdminEngagementRoutes } from '../engagement/engagement.routes.j
 import { registerAdminAutomationRoutes } from '../automation/automation.routes.js';
 import { registerCroManagementRoutes } from './cro-management.routes.js';
 export function registerAdminRoutes(app, dependencies) {
+  // Apply Admin authentication before registering workspace modules so every nested Admin route inherits it.
   const { requireAdmin } = dependencies;
   const controller = createAdminController(dependencies);
   app.use('/api/admin', requireAdmin);

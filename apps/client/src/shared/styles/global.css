@@ -21,6 +21,7 @@ body {
   place-items: center;
   padding: 24px;
 }
+/* The mobile-first shell keeps student and parent pages aligned on narrow screens. */
 .phone-shell {
   position: relative;
   width: min(430px, 100%);
@@ -799,7 +800,7 @@ h1 {
   width: 172px;
   height: 58px;
 }
-/* Full-page parent and student onboarding, based on the supplied mobile screens. */
+/* Onboarding uses full-page layouts and one shared visual scale across its multi-step forms. */
 body:has(.onboarding-page) {
   background: #fff;
   color: #20222a;
@@ -1351,7 +1352,7 @@ body:has(.onboarding-page) {
     height: 132px;
   }
 }
-/* The client is a full-screen app, not a phone mockup. */
+/* Authenticated client routes fill the browser viewport; the responsive layout is the real app UI. */
 body {
   display: block;
   place-items: unset;

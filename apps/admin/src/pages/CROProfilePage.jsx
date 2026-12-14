@@ -17,6 +17,7 @@ import {
   Pencil,
 } from 'lucide-react';
 export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
+  // This profile combines assigned-student data with the CRO's workload and escalation history.
   const [tab, setTab] = React.useState('Assigned students');
   const [profile, setProfile] = React.useState(initialCro);
   const [directory, setDirectory] = React.useState([]);
@@ -46,6 +47,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
   const pagination = useTablePagination(filteredStudents, 10, `${studentQuery}|${stageFilter}`);
   const visibleStudents = pagination.rows;
   const refresh = React.useCallback(async () => {
+    // The API response is already CRO-scoped; use its assignments for every profile tab.
     if (!initialCro?._id) return;
     const [profileResponse, directoryResponse] = await Promise.all([
       staffFetch(`/api/admin/cros/${encodeURIComponent(initialCro._id)}`),
@@ -66,6 +68,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
     refresh().catch((loadError) => setError(loadError.message));
   }, [refresh]);
   const toggleAuto = async () => {
+    // Auto-assignment is persisted per CRO so workload balancing survives a page reload.
     const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(profile._id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -76,6 +79,7 @@ export function CROProfilePage({ cro: initialCro, onBack, onSelectStudent }) {
     setProfile((current) => ({ ...current, ...updated }));
   };
   const reassign = async () => {
+    // Reassign selected students and let the backend update both student and parent ownership.
     const response = await staffFetch(
       `/api/admin/cros/${encodeURIComponent(profile._id)}/reassign`,
       {

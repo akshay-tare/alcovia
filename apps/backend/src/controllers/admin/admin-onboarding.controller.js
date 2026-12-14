@@ -10,6 +10,7 @@ import {
 } from '../../services/contacts/contact-issues.service.js';
 
 export function createAdminOnboardingController(dependencies) {
+  // Inject services and models so the controller stays testable without starting Express or Mongo.
   const {
     asyncRoute,
     clientBaseUrl,

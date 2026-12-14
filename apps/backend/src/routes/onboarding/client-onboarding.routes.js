@@ -6,6 +6,7 @@
 
 import { createOnboardingController } from '../../controllers/onboarding/client-onboarding.controller.js';
 export function registerOnboardingRoutes(app, dependencies) {
+  // Secure token endpoints are public entry points, but every mutation verifies the token and phone OTP in its controller.
   const controller = createOnboardingController(dependencies);
   app.get('/api/onboarding/:token', controller.getOnboardingBytoken);
   app.post('/api/onboarding/:token/otp/request', controller.postOnboardingBytokenOtpRequest);

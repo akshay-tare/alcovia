@@ -180,6 +180,7 @@ function CroOverview({ data }) {
   );
 }
 function AdminDashboard({ staff, onLogout }) {
+  // Keep page-level data here so navigation between workspaces doesn't discard live updates.
   const [page, setPage] = useState('Overview'),
     [services, setServices] = useState({
       Email: true,
@@ -227,6 +228,7 @@ function AdminDashboard({ staff, onLogout }) {
     trialSubmittingRef = useRef(false);
   useEffect(() => {
     if (!modal) return;
+    // The trial form offers only enabled CROs, and ignores a request finishing after it closes.
     let active = true;
     setTrialCroLoading(true);
     setTrialCroError('');
@@ -244,6 +246,7 @@ function AdminDashboard({ staff, onLogout }) {
   }, [modal]);
   useEffect(() => {
     if (staff.role === 'cro') {
+      // CROs load a scoped overview; admin-only workspaces are never requested from their session.
       const load = () =>
         staffFetch('/api/cro/dashboard')
           .then((r) => (r.ok ? r.json() : null))
@@ -281,6 +284,7 @@ function AdminDashboard({ staff, onLogout }) {
   }, [staff.role]);
   useEffect(() => {
     if (page !== 'Notifications') return;
+    // The outbox changes as delivery workers run, so refresh only while this workspace is visible.
     let active = true;
     const load = () =>
       staffFetch('/api/admin/notifications')
@@ -298,6 +302,7 @@ function AdminDashboard({ staff, onLogout }) {
   }, [page]);
   useEffect(() => {
     if (page === 'Parents') {
+      // Select the role-scoped endpoint before loading the directory.
       staffFetch(staff.role === 'cro' ? '/api/cro/parents' : '/api/admin/parents')
         .then((r) => (r.ok ? r.json() : []))
         .then(setParents)
@@ -306,6 +311,7 @@ function AdminDashboard({ staff, onLogout }) {
   }, [page]);
   useEffect(() => {
     if (page !== 'Simulator' || staff.role !== 'admin') return;
+    // The simulator clock is a test tool and must never be exposed to CRO workspaces.
     let alive = true;
     const load = () =>
       staffFetch('/api/admin/simulator')
@@ -333,6 +339,7 @@ function AdminDashboard({ staff, onLogout }) {
         )
       : menu;
   const openTrial = () => {
+    // Reuse one idempotency key if the network response is lost and the user retries.
     if (!trialRequestRef.current)
       trialRequestRef.current = {
         key: crypto.randomUUID(),
@@ -372,6 +379,7 @@ function AdminDashboard({ staff, onLogout }) {
     }
   };
   const saveAutomation = async () => {
+    // Send the complete settings document so the saved values stay consistent as one policy.
     setSettingsSaving(true);
     setSettingsMessage('');
     try {
@@ -403,6 +411,7 @@ function AdminDashboard({ staff, onLogout }) {
     }
   };
   const toggle = async (x) => {
+    // The backend owns queue pause/resume state; update the UI only from its confirmed response.
     const channel = x.toLowerCase();
     try {
       const r = await staffFetch(`/api/admin/services/${channel}`, {
@@ -428,6 +437,7 @@ function AdminDashboard({ staff, onLogout }) {
     if (trialSubmittingRef.current) return;
     trialSubmittingRef.current = true;
     setTrialSubmitting(true);
+    // Keep the same request key across a retry to prevent duplicate trial families.
     const request =
       trialRequestRef.current ||
       (trialRequestRef.current = {

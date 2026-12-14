@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { saveStaffSession } from '../services/staffSession.js';
 export function AuthGate({ onLogin }) {
+  // Admin uses environment-backed credentials; CROs use a separate email OTP challenge.
   const [role, setRole] = useState('admin'),
     [email, setEmail] = useState(''),
     [otp, setOtp] = useState(''),
@@ -62,6 +63,7 @@ export function AuthGate({ onLogin }) {
     },
   ];
   const submit = async (e) => {
+    // The first CRO submit requests a code; the next verifies it before a staff session is stored.
     e.preventDefault();
     setBusy(true);
     setError('');

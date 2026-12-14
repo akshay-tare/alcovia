@@ -6,6 +6,7 @@
 
 import { createAdminWorkspaceController } from '../../controllers/admin/core.controller.js';
 export function registerAdminWorkspaceRoutes(app, dependencies) {
+  // Core workspace reads cover operational summaries, directories, and attention actions.
   const controller = createAdminWorkspaceController(dependencies);
   app.get('/api/mock/payments', controller.getMockPayments);
   app.get('/api/demo', controller.getDemo);

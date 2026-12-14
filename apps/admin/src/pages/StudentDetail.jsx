@@ -8,6 +8,7 @@ import { staffFetch } from '../auth.jsx';
 import React from 'react';
 import { Mail, Smartphone } from 'lucide-react';
 export function StudentDetail({ student, onBack, isCro = false }) {
+  // Detail actions use role-aware API paths so CROs can only manage assigned students.
   const [notifications, setNotifications] = React.useState([]),
     [busy, setBusy] = React.useState(false),
     [notice, setNotice] = React.useState(''),

@@ -11,6 +11,8 @@ import StudyLogPage from '../features/student/pages/StudyLogPage.jsx';
 import OnboardingPages from '../features/onboarding/pages/OnboardingPages.jsx';
 
 export default function ClientScreens(props) {
+  // Route the current view into a role or flow-specific page while sharing state in the app shell.
+  // Parent/student views are checked before onboarding because they use the same app shell.
   if (props.view === 'Parent info' || props.view === 'Student details') return props.parent;
   if (
     props.view === 'Parent home' ||

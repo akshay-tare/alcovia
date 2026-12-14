@@ -41,6 +41,7 @@ import SalesPage from '../pages/SalesPage.jsx';
 import PaymentsPage from '../pages/PaymentsPage.jsx';
 import InboxPage from '../pages/InboxPage.jsx';
 function App() {
+  // This shell switches between simulated checkout, payment history, and channel-specific receivers.
   const [tab, setTab] = useState(window.location.pathname === '/sales' ? 'Sales page' : 'Payments');
   const [channel, setChannel] = useState('Email');
   const [email, setEmail] = useState('');
@@ -74,6 +75,7 @@ function App() {
   };
   const markMessagesRead = React.useCallback(
     async (messageIds) => {
+      // Persist read state so unread badges agree across refreshes and other open mock tabs.
       if (!account || !messageIds.length) return;
       try {
         await markMockInboxRead(channel.toLowerCase(), account, messageIds);
@@ -85,6 +87,7 @@ function App() {
     [account, channel],
   );
   const startPayment = () => {
+    // Validate before opening checkout so the backend receives complete contact data.
     if (!customerName.trim()) {
       setResult('Enter your name.');
       return;
@@ -106,6 +109,7 @@ function App() {
     setPaymentStatus('choosing');
   };
   const completePayment = async (success) => {
+    // The backend owns payment status and resulting notifications; the UI only selects the outcome.
     setPaymentBusy(true);
     try {
       const data = await createMockPayment({
@@ -148,6 +152,7 @@ function App() {
   }, [tab]);
   useEffect(() => {
     if (tab === 'Sales page') return;
+    // Delivery can create receiver accounts asynchronously, so poll while the operator workspace is open.
     let active = true;
     const refreshAccounts = async () => {
       const nextAccounts = await Promise.all(
@@ -165,6 +170,7 @@ function App() {
   }, [tab]);
   useEffect(() => {
     if (tab === 'Sales page' || tab === 'Payments') return;
+    // Refresh the selected inbox only and cancel its timer when the user changes screens.
     let active = true;
     const refresh = async () => {
       const channelKey = channel.toLowerCase();

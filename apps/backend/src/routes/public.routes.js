@@ -11,6 +11,7 @@ import { registerParentRoutes } from './parents/parents.routes.js';
 import { registerStudentRoutes } from './students/students.routes.js';
 
 export function registerPublicRoutes(app, dependencies) {
+  // These routes are intentionally mounted outside staff middleware; token and OTP checks protect onboarding actions.
   app.get('/health', (_req, res) => res.json({ status: 'ok', database: 'connected' }));
   app.get('/api/app/download', (_req, res) =>
     res.redirect(302, process.env.APP_DOWNLOAD_URL || 'https://alcovia.in/app'),

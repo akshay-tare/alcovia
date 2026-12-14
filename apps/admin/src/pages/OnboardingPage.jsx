@@ -16,11 +16,13 @@ const formatDate = (value, withTime = false) =>
     : '—';
 
 export function OnboardingPage({ onSelect }) {
+  // This directory reads saved response summaries, then passes one record to the detail view.
   const [rows, setRows] = React.useState([]);
   const [query, setQuery] = React.useState('');
   const [status, setStatus] = React.useState('All progress');
 
   React.useEffect(() => {
+    // Refresh periodically so submissions from the client app appear without a manual reload.
     let active = true;
     const load = () =>
       staffFetch('/api/admin/onboarding')

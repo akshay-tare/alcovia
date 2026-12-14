@@ -12,6 +12,7 @@ export function NotificationBell({ role }) {
     [items, setItems] = useState([]),
     [unread, setUnread] = useState(0),
     [loading, setLoading] = useState(false);
+  // Keep the same bell UI for both roles while letting the API enforce each role's data scope.
   const base = role === 'cro' ? '/api/cro/notifications' : '/api/admin/staff-notifications';
   const refresh = React.useCallback(async () => {
     setLoading(true);
@@ -33,6 +34,7 @@ export function NotificationBell({ role }) {
   React.useEffect(() => {
     let stopped = false,
       controller;
+    // Stream new notifications so the badge updates immediately, then reconnect after interruptions.
     const connect = async () => {
       try {
         controller = new AbortController();

@@ -6,6 +6,7 @@
 
 import { createAdminOnboardingController } from '../../controllers/admin/admin-onboarding.controller.js';
 export function registerAdminOnboardingRoutes(app, dependencies) {
+  // These actions let Admin create trials, pause student automation, and issue requested replacement links.
   const controller = createAdminOnboardingController(dependencies);
   app.post('/api/admin/students/trial', controller.postAdminStudentsTrial);
   app.patch('/api/admin/students/:studentId/automation', controller.patchAdminStudentAutomation);

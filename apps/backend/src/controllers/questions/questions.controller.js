@@ -5,6 +5,7 @@
  */
 
 export function createAdminQuestionsController(dependencies) {
+  // Drafts can be edited freely, but the publish handler validates the graph before changing live flow.
   const { asyncRoute, defaultQuestionFlow, models, now, validateQuestionFlow } = dependencies;
   const getAdminQuestions = asyncRoute(async (_req, res) => {
     const saved = await models.questionFlows.findOne({

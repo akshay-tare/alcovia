@@ -5,6 +5,7 @@
  */
 
 export const CLIENT_ROUTES = {
+  // Only login is a generally public entry; onboarding routes require a server-issued token.
   auth: {
     login: '/login/',
     appAccess: '/app-access/',
@@ -29,6 +30,7 @@ export const CLIENT_ROUTES = {
 };
 
 export const routeByView = {
+  // Several UI steps map to one URL so advancing a wizard never drops its secure token.
   Today: CLIENT_ROUTES.student.today,
   Progress: CLIENT_ROUTES.student.progress,
   Mentors: CLIENT_ROUTES.student.mentors,

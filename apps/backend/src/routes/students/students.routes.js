@@ -6,6 +6,7 @@
 
 import { createStudentController } from '../../controllers/students/students.controller.js';
 export function registerStudentRoutes(app, dependencies) {
+  // All student records and answer mutations require a verified student session.
   const { authenticateStudent } = dependencies;
   const controller = createStudentController(dependencies);
   app.get('/api/student/me', authenticateStudent, controller.getStudentMe);

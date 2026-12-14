@@ -8,6 +8,7 @@ import { defineCollectionModel } from '../../database/model.factory.js';
 import mongoose from 'mongoose';
 
 export function createStudentsModels() {
+  // Stage and reminder indexes make scheduler scans bounded and keep lifecycle queries predictable.
   const studentIndexes = [
     [{ parentEmail: 1 }],
     [{ email: 1 }],

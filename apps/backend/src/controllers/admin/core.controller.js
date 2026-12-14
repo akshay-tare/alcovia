@@ -5,6 +5,7 @@
  */
 
 export function createAdminWorkspaceController(dependencies) {
+  // Assemble Admin reads and operational actions from shared repositories and workflow services.
   const { asyncRoute, getSettings, models } = dependencies;
   const getMockPayments = asyncRoute(async (_req, res) =>
     res.json(

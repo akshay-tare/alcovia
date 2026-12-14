@@ -5,6 +5,7 @@
  */
 
 export function createClientAuthController(dependencies) {
+  // Client login validates the selected role against the phone attached to a real account.
   const {
     asyncRoute,
     enqueueOtp,

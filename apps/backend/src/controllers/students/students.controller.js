@@ -5,6 +5,7 @@
  */
 
 export function createStudentController(dependencies) {
+  // Student endpoints persist first-login answers, app setup, study activity, and the student dashboard.
   const {
     asyncRoute,
     automationNow,

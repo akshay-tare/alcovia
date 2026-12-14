@@ -1,3 +1,9 @@
+/**
+ * Mock controller tests.
+ *
+ * These checks protect the demo API contract used by the sales simulator and the
+ * email, SMS, and WhatsApp inboxes without relying on a running Mongo database.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createMockController } from '../../src/controllers/mocks/mock.controller.js';

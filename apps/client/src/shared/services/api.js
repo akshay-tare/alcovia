@@ -5,6 +5,7 @@
  */
 
 export const istDayKey = (value) => {
+  // Daily activity belongs to the student's India calendar day, independent of browser timezone.
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-CA', {
@@ -15,6 +16,7 @@ export const istDayKey = (value) => {
   }).format(date);
 };
 export async function apiRequest(path, options = {}) {
+  // Parent and student tokens are separate so a family account cannot cross-use another role's session.
   const token = sessionStorage.getItem(
     path.startsWith('/api/parent/') ? 'alcovia:parent-auth-token' : 'alcovia:auth-token',
   );

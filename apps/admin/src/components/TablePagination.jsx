@@ -1,3 +1,9 @@
+/**
+ * Shared table paging for Admin lists.
+ *
+ * Paging stays in the browser because each page currently loads its full list from the API.
+ * Keeping the state in this hook gives every table the same page reset, count, and bounds rules.
+ */
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -5,8 +11,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 export function useTablePagination(rows = [], initialPageSize = 10, resetKey = undefined) {
   const [page, setPage] = React.useState(0);
   const [pageSize, setPageSize] = React.useState(initialPageSize);
+  // Search and filter changes can shrink the result set, so start again at page one.
   React.useEffect(() => setPage(0), [resetKey]);
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  // Clamp the visible page immediately when a refresh removes rows from the last page.
   const currentPage = Math.min(page, pageCount - 1);
   const start = currentPage * pageSize;
 
@@ -29,6 +37,7 @@ export function TablePagination({ pagination, itemLabel = 'records' }) {
   const { page, pageCount, pageSize, setPage, setPageSize, total } = pagination;
   const first = total ? page * pageSize + 1 : 0;
   const last = Math.min((page + 1) * pageSize, total);
+  // Keep the footer compact while always exposing the first, current, and last pages.
   const pages = Array.from({ length: pageCount }, (_, index) => index).filter(
     (index) => index === 0 || index === pageCount - 1 || Math.abs(index - page) <= 1,
   );

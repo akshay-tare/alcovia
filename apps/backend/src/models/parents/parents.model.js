@@ -7,6 +7,7 @@
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createParentsModels() {
+  // Parent identity is indexed separately from student identity because families can have several student records.
   return {
     parents: defineCollectionModel('Parent', 'parents', {
       name: String,

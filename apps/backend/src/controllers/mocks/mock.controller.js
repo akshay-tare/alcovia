@@ -5,6 +5,7 @@
  */
 
 export function createMockController(dependencies) {
+  // Keep the Mocks UI read-only for receiver data except for marking a message as read.
   const { asyncRoute, channelAddress, channels, getSettings, models } = dependencies;
   const getMockServices = asyncRoute(async (_req, res) => {
     const settings = await getSettings(models);

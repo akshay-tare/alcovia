@@ -7,6 +7,7 @@
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createContactsModels() {
+  // Store contact issues separately so Admin resolution can be audited without changing the source record.
   return {
     contactIssues: defineCollectionModel(
       'ContactIssue',
