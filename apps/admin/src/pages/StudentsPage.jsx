@@ -9,6 +9,7 @@ import React from 'react';
 import { Search, ChevronDown, UsersRound, PlaySquare, Activity, TriangleAlert } from 'lucide-react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 export function StudentsPage({ onSelect, isCro = false }) {
   // CRO and Admin use the same table but request different server-enforced scopes.
   const [students, setStudents] = React.useState([]),
@@ -61,12 +62,19 @@ export function StudentsPage({ onSelect, isCro = false }) {
         { label: 'Needs attention', value: students.filter((s) => s.stage === 'Needs attention').length, icon: TriangleAlert, tone: 'rose' },
       ]} />
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Student pipeline</h2>
-            <p>Current stage and time since last activity.</p>
-          </div>
-          <label className="cro-select">
+        <TableSectionHeader
+          title="Student pipeline"
+          description="Current stage and time since last activity."
+          meta={<span className="badge onboard">{filtered.length} students</span>}
+          search={<label className="search">
+              <Search size={16} />
+              <input
+                placeholder="Search students or parent contacts…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>}
+          filters={<label className="cro-select">
             <select value={stage} onChange={(e) => setStage(e.target.value)}>
               <option>All stages</option>
               {[...new Set(students.map((s) => s.stage).filter(Boolean))].map((x) => (
@@ -74,18 +82,8 @@ export function StudentsPage({ onSelect, isCro = false }) {
               ))}
             </select>
             <ChevronDown />
-          </label>
-        </div>
-        <div className="table-tools">
-          <label className="search">
-            <Search size={16} />
-            <input
-              placeholder="Search students or parent contacts…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        </div>
+          </label>}
+        />
         <div className="table-wrap">
           <table>
             <thead>

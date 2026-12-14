@@ -8,6 +8,7 @@ import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import {
   CheckCircle2,
   TriangleAlert,
@@ -68,16 +69,20 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
       ]} />
       <section className="card cro-list-card">
         {error && <p className="form-error">{error}</p>}
-        <div className="cro-tools">
-          <label className="cro-search">
+        <TableSectionHeader
+          title="CRO directory"
+          description="Manage customer relations officers and their student assignments."
+          meta={<span className="badge onboard">{filtered.length} CROs</span>}
+          search={<label className="cro-search">
             <Search />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name or email..."
             />
-          </label>
-          <label>
+          </label>}
+          filters={<>
+          <label className="table-filter">
             Status
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option>All statuses</option>
@@ -85,18 +90,17 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
               <option>Invited</option>
               <option>Inactive</option>
             </select>
-            <ChevronDown />
           </label>
-          <label>
+          <label className="table-filter">
             Availability
             <select value={availability} onChange={(e) => setAvailability(e.target.value)}>
               <option>All availability</option>
               <option>Available</option>
               <option>At capacity</option>
             </select>
-            <ChevronDown />
           </label>
-        </div>
+          </>}
+        />
         <div className="cro-table-wrap">
           <table className="cro-table">
             <thead>

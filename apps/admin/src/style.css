@@ -299,6 +299,80 @@ body {
   justify-content: space-between;
   align-items: center;
 }
+.table-section-header {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.table-section-heading,
+.table-section-controls,
+.table-section-meta,
+.table-section-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.table-section-title {
+  min-width: 0;
+}
+.table-section-title h2 {
+  margin: 0 0 2px;
+  color: #17384c;
+  font: 800 19px Manrope, sans-serif;
+  letter-spacing: -0.4px;
+}
+.table-section-title p {
+  margin: 0;
+  color: #61717e;
+  font-size: 14px;
+}
+.table-section-meta {
+  justify-content: flex-end;
+  flex: 0 0 auto;
+}
+.table-section-meta > small {
+  color: #71808a;
+  white-space: nowrap;
+}
+.table-section-controls {
+  width: 100%;
+}
+.table-section-search {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.table-section-search > .search,
+.table-section-search > .cro-search {
+  width: min(100%, 360px);
+  max-width: 360px;
+}
+.table-section-filters select {
+  min-width: 150px;
+  height: 40px;
+  padding: 0 34px 0 11px;
+  color: #273a47;
+  background: #fff;
+  border: 1px solid #d5dfe5;
+  border-radius: 8px;
+  font: 500 13px 'DM Sans', sans-serif;
+}
+.table-section-filters .table-filter {
+  display: grid;
+  gap: 4px;
+  color: #61717e;
+  font-size: 11px;
+  font-weight: 650;
+}
+.table-section-filters {
+  justify-content: flex-end;
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+.table-section-filters select {
+  max-width: 240px;
+}
 .card-head h2 {
   font:
     800 19px Manrope,
@@ -4731,6 +4805,24 @@ body {
   }
 }
 @media (max-width: 680px) {
+  .table-section-heading,
+  .table-section-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .table-section-meta,
+  .table-section-filters {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  .table-section-search,
+  .table-section-search > .search,
+  .table-section-search > .cro-search {
+    width: 100%;
+    max-width: none;
+    flex-basis: auto;
+  }
   .table-tools .search {
     flex: 1 1 100%;
   }

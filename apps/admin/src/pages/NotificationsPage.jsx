@@ -8,6 +8,7 @@ import React from 'react';
 import { staffFetch } from '../auth.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import {
   House,
   UsersRound,
@@ -88,7 +89,19 @@ export default function NotificationsPage(props) {
   } = props;
   const [retrying, setRetrying] = React.useState('');
   const [retryNotice, setRetryNotice] = React.useState('');
-  const pagination = useTablePagination(notifications);
+  const [query, setQuery] = React.useState('');
+  const [channel, setChannel] = React.useState('All channels');
+  const [status, setStatus] = React.useState('All statuses');
+  const filteredNotifications = notifications.filter((notification) => {
+    const searchable = [notification.recipient?.name, notification.studentId, notification.channel,
+      notification.template, notification.action, notification.subject, notification.status];
+    return searchable.some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())) &&
+      (channel === 'All channels' || String(notification.channel || '').toLowerCase() === channel.toLowerCase()) &&
+      (status === 'All statuses' || String(notification.status || '').toLowerCase() === status.toLowerCase());
+  });
+  const pagination = useTablePagination(filteredNotifications, 10, `${query}|${channel}|${status}`);
+  const notificationChannels = [...new Set(notifications.map((item) => item.channel).filter(Boolean))];
+  const notificationStatuses = [...new Set(notifications.map((item) => item.status).filter(Boolean))];
   const deliveryCounts = notifications.reduce((counts, notification) => {
     const status = String(notification.status || 'queued').toLowerCase();
     if (['delivered', 'sent', 'success'].includes(status)) counts.delivered += 1;
@@ -134,15 +147,33 @@ export default function NotificationsPage(props) {
       { label: 'Failed', value: deliveryCounts.failed, icon: TriangleAlert, tone: 'rose' },
     ]} />
     <div className="card recent">
-      <div className="card-head">
-        <div>
-          <h2>Notification outbox</h2>
-          <p>Delivery status across channels.</p>
-        </div>
-        <button className="filter" onClick={() => retry()} disabled={!!retrying}>
+      <TableSectionHeader
+        title="Notification outbox"
+        description="Delivery status across channels."
+        meta={<span className="badge onboard">{filteredNotifications.length} messages</span>}
+        actions={<button className="filter" onClick={() => retry()} disabled={!!retrying}>
           <RefreshCw size={15} /> Retry failed
-        </button>
-      </div>
+        </button>}
+        search={<label className="search">
+          <Search size={16} />
+          <input
+            aria-label="Search notifications"
+            placeholder="Search recipient, channel or message…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>}
+        filters={<>
+          <select aria-label="Filter notifications by channel" value={channel} onChange={(event) => setChannel(event.target.value)}>
+            <option>All channels</option>
+            {notificationChannels.map((item) => <option key={item}>{item}</option>)}
+          </select>
+          <select aria-label="Filter notifications by status" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option>All statuses</option>
+            {notificationStatuses.map((item) => <option key={item}>{item}</option>)}
+          </select>
+        </>}
+      />
       {retryNotice && <p className="muted">{retryNotice}</p>}
       <table>
         <thead>

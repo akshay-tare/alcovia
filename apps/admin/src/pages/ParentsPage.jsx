@@ -8,6 +8,7 @@ import React from 'react';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 import {
   House,
   UsersRound,
@@ -86,12 +87,15 @@ export default function ParentsPage(props) {
     toggle,
     createTrial,
   } = props;
+  const [croFilter, setCroFilter] = React.useState('All CROs');
   const filteredParents = parents.filter((parent) =>
+    (croFilter === 'All CROs' || (parent.cro || 'Unassigned') === croFilter) &&
     [parent.name, parent.email, parent.phone].some((value) =>
       String(value || '').toLowerCase().includes(q.toLowerCase()),
     ),
   );
-  const pagination = useTablePagination(filteredParents, 10, q);
+  const parentCros = [...new Set(parents.map((parent) => parent.cro || 'Unassigned'))].sort();
+  const pagination = useTablePagination(filteredParents, 10, `${q}|${croFilter}`);
   const linkedStudents = parents.reduce((total, parent) => total + (parent.students?.length || 0), 0);
   const familiesWithStudents = parents.filter((parent) => parent.students?.length).length;
   const unassignedFamilies = parents.filter((parent) => !parent.cro || parent.cro === 'Unassigned').length;
@@ -104,23 +108,23 @@ export default function ParentsPage(props) {
       { label: 'Unassigned CRO', value: unassignedFamilies, icon: TriangleAlert, tone: 'rose' },
     ]} />
     <section className="card recent">
-      <div className="card-head">
-        <div>
-          <h2>Parent directory</h2>
-          <p>Parents and guardians connected to student onboarding records.</p>
-        </div>
-        <span className="badge onboard">{parents.length} families</span>
-      </div>
-      <div className="table-tools">
-        <label className="search">
+      <TableSectionHeader
+        title="Parent directory"
+        description="Parents and guardians connected to student onboarding records."
+        meta={<span className="badge onboard">{filteredParents.length} families</span>}
+        search={<label className="search">
           <Search size={16} />
           <input
             placeholder="Search parents by name, email or mobile…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-        </label>
-      </div>
+        </label>}
+        filters={<select aria-label="Filter parents by CRO" value={croFilter} onChange={(event) => setCroFilter(event.target.value)}>
+          <option>All CROs</option>
+          {parentCros.map((cro) => <option key={cro}>{cro}</option>)}
+        </select>}
+      />
       <div className="table-wrap">
         <table className="parent-directory-table">
           <thead>

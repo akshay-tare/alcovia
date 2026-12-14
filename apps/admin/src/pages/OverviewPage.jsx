@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 
 const stageColor = (name) => {
   // Match the same state colors used by tables and badges throughout Admin.
@@ -378,30 +379,26 @@ export default function OverviewPage({
       </section>
 
       <section className="card recent overview-recent-card">
-        <div className="card-head">
-          <div>
-            <h2>Recent students</h2>
-            <p>Latest student records and their current pipeline status.</p>
-          </div>
-          <div className="overview-recent-actions">
+        <TableSectionHeader
+          title="Recent students"
+          description="Latest student records and their current pipeline status."
+          meta={<div className="overview-recent-actions">
             {overview?.generatedAt && (
               <small>Updated {formatUpdatedAt(overview.generatedAt)} IST</small>
             )}
             <button className="text-link" onClick={() => setPage('Students')}>
               View students <ArrowUpRight size={15} />
             </button>
-          </div>
-        </div>
-        <div className="table-tools overview-table-tools">
-          <label className="search">
+          </div>}
+          search={<label className="search">
             <Search size={16} />
             <input
               placeholder="Search students or parents…"
               value={q}
               onChange={(event) => setQ(event.target.value)}
             />
-          </label>
-          <select
+          </label>}
+          filters={<select
             aria-label="Filter recent students by stage"
             value={stageFilter}
             onChange={(event) => setStageFilter(event.target.value)}
@@ -410,8 +407,8 @@ export default function OverviewPage({
             {visibleStages.map((stage) => (
               <option key={stage}>{stage}</option>
             ))}
-          </select>
-        </div>
+          </select>}
+        />
         <div className="table-wrap">
           <table>
             <thead>

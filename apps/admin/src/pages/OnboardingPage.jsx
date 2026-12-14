@@ -6,6 +6,7 @@ import { staffFetch } from '../auth.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { MetricCards } from '../components/MetricCards.jsx';
+import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
 
 const formatDate = (value, withTime = false) =>
   value
@@ -63,15 +64,11 @@ export function OnboardingPage({ onSelect }) {
       ]} />
 
       <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Student onboarding</h2>
-            <p>Review each learner’s saved answers to the published question journey.</p>
-          </div>
-          <span className="badge onboard">{rows.length} students</span>
-        </div>
-        <div className="table-tools onboarding-tools">
-          <label className="search">
+        <TableSectionHeader
+          title="Student onboarding"
+          description="Review each learner’s saved answers to the published question journey."
+          meta={<span className="badge onboard">{rows.length} students</span>}
+          search={<label className="search">
             <Search size={16} />
             <input
               aria-label="Search onboarding records"
@@ -79,8 +76,8 @@ export function OnboardingPage({ onSelect }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-          </label>
-          <select
+          </label>}
+          filters={<select
             aria-label="Filter onboarding progress"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
@@ -88,8 +85,8 @@ export function OnboardingPage({ onSelect }) {
             <option>All progress</option>
             <option>In progress</option>
             <option>Completed</option>
-          </select>
-        </div>
+          </select>}
+        />
         <div className="table-wrap">
           <table>
             <thead>
