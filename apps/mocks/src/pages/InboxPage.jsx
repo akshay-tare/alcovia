@@ -10,9 +10,31 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
-const formatTime = (value) => new Date(value).toLocaleTimeString([], {
-  hour: 'numeric', minute: '2-digit',
-});
+const formatterOptions = {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+};
+
+const formatDateTime = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : date.toLocaleString('en-IN', formatterOptions);
+};
+
+const formatDateHeading = (value) => {
+  if (!value) return 'No messages yet';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const messageDay = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return today === messageDay
+    ? 'TODAY'
+    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+};
 
 function AccountBar({ account, accounts, channel, setAccount, setTab }) {
   return (
@@ -94,7 +116,7 @@ function GmailView({ messages, account }) {
         {selected ? (
           <article className="gmail-message">
             <h2>{selected.subject || 'Alcovia notification'}</h2>
-            <div className="gmail-sender"><div className="gmail-avatar">{(selected.from || 'A')[0].toUpperCase()}</div><div className="gmail-sender-meta"><b>{selected.from || 'Alcovia'}</b><small>to {account} <ChevronDown size={13} /></small></div><time>{formatTime(selected.createdAt)}</time><Star size={17} /><MoreVertical size={17} /></div>
+            <div className="gmail-sender"><div className="gmail-avatar">{(selected.from || 'A')[0].toUpperCase()}</div><div className="gmail-sender-meta"><b>{selected.from || 'Alcovia'}</b><small>to {account} <ChevronDown size={13} /></small></div><time>{formatDateTime(selected.createdAt)}</time><Star size={17} /><MoreVertical size={17} /></div>
             <div className="gmail-body"><p><LinkedMessageText text={selected.body} /></p><MessageLink message={selected} /></div>
             <div className="gmail-reply"><button disabled>Reply</button><button disabled>Forward</button></div>
           </article>
@@ -105,7 +127,7 @@ function GmailView({ messages, account }) {
                 <Star size={15} aria-hidden="true" />
                 <b className="gmail-row-sender">{message.from || 'Alcovia'}</b>
                 <span className="gmail-row-copy"><strong>{message.subject || 'Alcovia notification'}</strong><small>{message.body}</small></span>
-                <time>{formatTime(message.createdAt)}</time>
+                <time>{formatDateTime(message.createdAt)}</time>
               </button>
             ))}
             {!ordered.length && <p className="gmail-empty-row">No messages in this inbox.</p>}
@@ -124,8 +146,8 @@ function WhatsAppView({ messages }) {
       <div className="wa-thread">
         <header className="wa-header"><div className="wa-avatar">A</div><div><b>{sender}</b><small>business account</small></div><div className="wa-actions"><Video /><Search /><MoreVertical /></div></header>
         <div className="wa-wall">
-          <div className="provider-date">TODAY</div>
-          {ordered.map((message) => <article className="wa-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><small>{formatTime(message.createdAt)} <CheckCheck size={14} /></small></article>)}
+          <div className="provider-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
+          {ordered.map((message) => <article className="wa-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><small>{formatDateTime(message.createdAt)} <CheckCheck size={14} /></small></article>)}
           {!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}
         </div>
         <div className="wa-compose"><Smile /><span>This is a read-only demo inbox</span><Paperclip /><span className="wa-mic">●</span></div>
@@ -139,7 +161,7 @@ function MessagesView({ messages, account }) {
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="imessage-app" aria-label="Messages inbox preview">
-      <div className="imessage-thread"><header className="imessage-header"><div className="imessage-avatar">A</div><b>{sender}</b><small>{account}</small></header><div className="imessage-wall"><div className="imessage-date">Today</div>{ordered.map((message) => <article className="imessage-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><time>{formatTime(message.createdAt)}</time></article>)}{!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}</div><div className="imessage-compose"><button disabled>＋</button><span>Text Message • SMS</span><button className="imessage-send" aria-label="Send" disabled>↑</button></div></div>
+      <div className="imessage-thread"><header className="imessage-header"><div className="imessage-avatar">A</div><b>{sender}</b><small>{account}</small></header><div className="imessage-wall"><div className="imessage-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>{ordered.map((message) => <article className="imessage-bubble" key={message._id}><p><LinkedMessageText text={message.body} /></p><MessageLink message={message} /><time>{formatDateTime(message.createdAt)}</time></article>)}{!ordered.length && <p className="provider-empty">Messages from Alcovia will appear here.</p>}</div><div className="imessage-compose"><button disabled>＋</button><span>Text Message • SMS</span><button className="imessage-send" aria-label="Send" disabled>↑</button></div></div>
     </section>
   );
 }

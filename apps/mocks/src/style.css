@@ -749,7 +749,7 @@ body {
 .gmail-row-copy { min-width: 0; flex: 1; display: flex; gap: 5px; overflow: hidden; font-size: 11px; }
 .gmail-row-copy strong { flex: 0 0 auto; max-width: 48%; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .gmail-row-copy small { min-width: 0; overflow: hidden; color: #68737b; text-overflow: ellipsis; white-space: nowrap; }
-.gmail-inbox-row time { flex: 0 0 auto; color: #5f6368; font-size: 10px; }
+.gmail-inbox-row time { flex: 0 0 auto; color: #5f6368; font-size: 10px; white-space: nowrap; }
 .gmail-empty-row { padding: 32px 15px; color: #697780; text-align: center; font-size: 12px; }
 .gmail-message { flex: 1; overflow: auto; padding: 0 14px 14px; }
 .gmail-message h2 { overflow-wrap: anywhere; }
@@ -823,7 +823,7 @@ body {
 .gmail-sender-meta { display: flex; flex-direction: column; gap: 4px; }
 .gmail-sender-meta b { color: #202124; font-size: 13px; }
 .gmail-sender-meta small { display: flex; align-items: center; gap: 3px; font-size: 11px; }
-.gmail-sender time { margin-left: auto; font-size: 11px; }
+.gmail-sender time { margin-left: auto; font-size: 10px; white-space: nowrap; }
 .gmail-sender > svg { width: 16px; }
 .gmail-body { max-width: 690px; padding: 19px 0 16px 49px; color: #202124; font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
 .gmail-body p { margin: 0 0 13px; }
@@ -859,7 +859,7 @@ body {
 .wa-bubble { max-width: min(78%, 480px); border-radius: 0 8px 8px; padding: 8px 10px 5px; background: #fff; box-shadow: 0 1px 1px #00000012; }
 .wa-bubble p, .imessage-bubble p { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 .wa-bubble .provider-link { margin-top: 7px; background: #f0f2f5; color: #128c7e; }
-.wa-bubble small { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; color: #667781; font-size: 9px; }
+.wa-bubble small { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; color: #667781; font-size: 9px; white-space: nowrap; }
 .wa-bubble small svg { color: #53bdeb; }
 .wa-compose { height: 53px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: #f0f2f5; color: #8696a0; }
 .wa-compose span:not(.wa-mic) { flex: 1; border-radius: 20px; padding: 11px 14px; background: #fff; font-size: 11px; }
@@ -889,7 +889,7 @@ body {
 .imessage-date { align-self: center; margin: 2px 0 7px; color: #8e8e93; font-size: 10px; }
 .imessage-bubble { max-width: min(78%, 470px); padding: 9px 12px; border-radius: 17px 17px 17px 5px; background: #e9e9eb; color: #161619; }
 .imessage-bubble .provider-link { margin-top: 7px; color: #087df1; background: #d8e9ff; }
-.imessage-bubble time { display: block; margin-top: 4px; color: #8e8e93; text-align: right; font-size: 9px; }
+.imessage-bubble time { display: block; margin-top: 4px; color: #8e8e93; text-align: right; font-size: 9px; white-space: nowrap; }
 .imessage-compose { min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 13px; border-top: 1px solid #ededf0; }
 .imessage-compose button { border: 0; background: none; color: #8e8e93; font-size: 20px; }
 .imessage-compose span { flex: 1; border: 1px solid #d1d1d6; border-radius: 18px; padding: 9px 13px; color: #8e8e93; font-size: 10px; }
