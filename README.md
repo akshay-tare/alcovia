@@ -1,5 +1,7 @@
 # Alcovia onboarding engine
 
+For step-by-step Admin, CRO, parent, student, and mock-app instructions, see the [comprehensive user guide](user-guide/README.md). For architecture, workflows, data model, API routes, and operating/security notes, see [system design](system-design/README.md).
+
 ## Run
 
 Install and start Docker Desktop, then run `docker compose up -d --build` from the repository root. Compose starts MongoDB, seeds the required app data, optionally seeds demo records, then starts the backend and all three React apps. Required app data (message templates, the default question flow, and automation settings) is independent from removable sample data. Sample seeding is controlled by `SEED_SAMPLE_DATA` in `compose.yaml` and defaults to `false`; set it to `true` in a root `.env` file when you want demo records locally. Docker is the only runtime dependency; no Node.js installation or launcher script is needed. Open Admin and Mocks at the URLs below. Stop the apps with `docker compose down`.
