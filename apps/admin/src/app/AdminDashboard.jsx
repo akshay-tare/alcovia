@@ -664,7 +664,7 @@ function AdminDashboard({ staff, onLogout }) {
                     onClick={() => (page === 'CROs' ? setCroModal(true) : openTrial())}
                   >
                     <Plus size={20} />
-                    {page === 'CROs' ? 'Add CRO' : 'Grant trial'}
+                    {page === 'CROs' ? 'Add CRO' : 'Onboard Student'}
                   </button>
                 )}
             </div>

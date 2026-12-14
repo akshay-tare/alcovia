@@ -1128,27 +1128,38 @@ body {
   margin-top: 3px;
 }
 .attention-list {
-  margin-top: 15px;
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
 }
 .attention-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  border-top: 1px solid #edf0f2;
-  padding: 15px 5px;
+  min-width: 0;
+  padding: 12px;
+  background: #fbfcfd;
+  border: 1px solid #e5ebef;
+  border-radius: 12px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.attention-item:hover {
+  background: #fff;
+  border-color: #d5e0e7;
 }
 .warning-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   background: #fff0ed;
   color: #a64637;
-  border-radius: 10px;
+  border-radius: 50%;
   flex: none;
 }
 .attention-copy {
-  flex: 1;
+  min-width: 0;
 }
 .attention-copy b {
   font-size: 12px;
@@ -1161,10 +1172,104 @@ body {
   margin: 4px 0;
   font-size: 11px;
   color: #536570;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .attention-copy small {
   font-size: 10px;
   color: #88949c;
+}
+.attention-summary-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.admin-attention-workspace {
+  display: grid;
+  gap: 16px;
+}
+.admin-attention-workspace > .card {
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: var(--admin-card-radius);
+}
+.admin-attention-workspace > .overview-metrics {
+  margin-bottom: 0;
+}
+.attention-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dce4ea;
+  border-radius: 12px;
+}
+.attention-tabs button {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 16px;
+  color: #526572;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 600 13px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.attention-tabs button + button {
+  border-left: 1px solid #e7edf1;
+}
+.attention-tabs button:hover {
+  color: #07394d;
+  background: #f7fafb;
+}
+.attention-tabs button:focus-visible {
+  z-index: 1;
+  outline: 2px solid #0b7086;
+  outline-offset: -3px;
+}
+.attention-tabs button.active {
+  color: #07394d;
+  background: #f5fafb;
+}
+.attention-tabs button.active::after {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  left: 14px;
+  height: 3px;
+  background: #07394d;
+  border-radius: 3px 3px 0 0;
+  content: '';
+}
+.attention-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attention-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  color: #405867;
+  background: #eaf0f3;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1;
+}
+.attention-tabs button.active .attention-tab-count {
+  color: #07394d;
+  background: #dcecf0;
 }
 .question-tree {
   margin-top: 23px;
@@ -1427,10 +1532,26 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
   .attention-item {
-    flex-wrap: wrap;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: start;
   }
   .attention-copy {
-    min-width: 200px;
+    min-width: 0;
+    grid-column: 2;
+  }
+  .attention-item .warning-icon {
+    grid-row: 1 / span 2;
+  }
+  .attention-item > .badge {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .attention-item > .filter {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .attention-summary-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .sidebar .brand {
