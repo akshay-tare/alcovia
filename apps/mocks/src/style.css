@@ -23,13 +23,20 @@ body {
   display: flex;
 }
 .mock-nav {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   width: 238px;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   background: white;
   border-right: 1px solid #dfe5e9;
   padding: 24px 15px;
   display: flex;
   flex-direction: column;
   flex: none;
+  z-index: 2;
 }
 .mock-brand {
   display: flex;
@@ -844,6 +851,8 @@ body {
 .wa-chat-row { height: 69px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
 .wa-chat-row.selected { background: #f0f2f5; }
 .wa-avatar { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #d9fdd3; color: #128c7e; font-weight: 700; }
+.wa-avatar img,
+.imessage-avatar img { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; }
 .wa-chat-summary { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
 .wa-chat-summary b { font-size: 13px; }
 .wa-chat-summary span { overflow: hidden; color: #667781; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
@@ -861,6 +870,7 @@ body {
 .wa-bubble p, .imessage-bubble p { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 .wa-bubble .provider-link { margin-top: 7px; background: #f0f2f5; color: #128c7e; }
 .wa-bubble small { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; color: #667781; font-size: 9px; white-space: nowrap; }
+.wa-bubble small .message-recipient { margin-right: auto; color: #839098; font-size: 8px; }
 .wa-bubble small svg { color: #53bdeb; }
 .wa-compose { height: 53px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: #f0f2f5; color: #8696a0; }
 .wa-compose span:not(.wa-mic) { flex: 1; border-radius: 20px; padding: 11px 14px; background: #fff; font-size: 11px; }
@@ -883,7 +893,7 @@ body {
 .imessage-row time { align-self: flex-start; padding-top: 4px; color: #8e8e93; font-size: 9px; }
 .imessage-thread { min-width: 0; display: flex; flex-direction: column; }
 .imessage-header { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-bottom: 1px solid #ededf0; }
-.imessage-header .imessage-avatar { width: 31px; height: 31px; }
+.imessage-header .imessage-avatar { width: 31px; height: 31px; flex-basis: 31px; overflow: hidden; }
 .imessage-header b { font-size: 11px; }
 .imessage-header small { color: #8e8e93; font-size: 9px; }
 .imessage-wall { flex: 1; min-height: 333px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; overflow: auto; padding: 16px 7%; background: #fff; }
@@ -991,4 +1001,142 @@ body {
 .inbox-foot { flex: 0 0 auto; }
 @media (max-width: 620px) {
   .inbox-layout { height: calc(100vh - 60px); padding: 12px 8px 6px; }
+}
+
+/* Keep long inboxes inside their app window so message history scrolls in place. */
+.mock-app-inbox {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .mock-main {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .inbox-layout {
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .inbox-card.provider-card { overflow: hidden; }
+.mock-app-inbox .gmail-workspace,
+.mock-app-inbox .gmail-inbox-table,
+.mock-app-inbox .gmail-message,
+.mock-app-inbox .wa-thread,
+.mock-app-inbox .imessage-thread { min-height: 0; }
+.mock-app-inbox .gmail-inbox-table,
+.mock-app-inbox .gmail-message,
+.mock-app-inbox .wa-wall,
+.mock-app-inbox .imessage-wall {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c2ccd2 transparent;
+}
+.mock-app-inbox .gmail-inbox-table::-webkit-scrollbar,
+.mock-app-inbox .gmail-message::-webkit-scrollbar,
+.mock-app-inbox .wa-wall::-webkit-scrollbar,
+.mock-app-inbox .imessage-wall::-webkit-scrollbar { width: 7px; }
+.mock-app-inbox .gmail-inbox-table::-webkit-scrollbar-thumb,
+.mock-app-inbox .gmail-message::-webkit-scrollbar-thumb,
+.mock-app-inbox .wa-wall::-webkit-scrollbar-thumb,
+.mock-app-inbox .imessage-wall::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #c2ccd2;
+  background-clip: padding-box;
+}
+.mock-app-inbox .provider-card .empty-inbox {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  flex: 1;
+  margin: 12px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #dce5ea;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #fff 15%, #f7fafb 100%);
+}
+.empty-state-content { width: min(100%, 440px); }
+.empty-state-art {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2f6f8;
+}
+.empty-state-art .empty-illustration {
+  width: 54px;
+  height: 54px;
+  margin: 0;
+  border: 1px solid #e7edf0;
+  background: #fff;
+  box-shadow: 0 5px 14px #18344912;
+}
+.empty-state-art .empty-illustration svg { width: 23px; height: 23px; }
+.empty-inbox-email .empty-state-art { background: #fcebee; }
+.empty-inbox-email .empty-state-art .empty-illustration { color: #b52448; }
+.empty-inbox-sms .empty-state-art { background: #eaf2fb; }
+.empty-inbox-sms .empty-state-art .empty-illustration { color: #3774ae; }
+.empty-inbox-whatsapp .empty-state-art { background: #e6f5ea; }
+.empty-inbox-whatsapp .empty-state-art .empty-illustration { color: #218b51; }
+.empty-state-kicker {
+  display: block;
+  color: #84919a;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.15px;
+  text-transform: uppercase;
+}
+.empty-state-content h2 {
+  margin: 7px 0 5px;
+  color: #17384b;
+  font: 700 17px Manrope, sans-serif;
+}
+.empty-state-content p {
+  max-width: 370px;
+  margin: 0 auto;
+  color: #71808a;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.empty-state-content button {
+  margin-top: 16px;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #07394d;
+  color: #fff;
+  font: 600 12px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+.empty-state-content button:hover { background: #0b5068; }
+.empty-state-hint {
+  margin-top: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #85929a;
+  font-size: 10px;
+}
+.empty-state-hint svg { flex: 0 0 auto; color: #30815b; }
+@media (max-width: 520px) {
+  .mock-app-inbox .provider-card .empty-inbox { margin: 8px; padding: 16px; }
+  .empty-state-hint { align-items: flex-start; line-height: 1.4; }
 }

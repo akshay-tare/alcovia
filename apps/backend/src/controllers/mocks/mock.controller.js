@@ -4,6 +4,9 @@
  * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
  */
 
+// Bound every inbox response so the receiver UI never loads an unbounded message history.
+const MAX_MOCK_INBOX_MESSAGES = 200;
+
 export function createMockController(dependencies) {
   // Keep the Mocks UI read-only for receiver data except for marking a message as read.
   const { asyncRoute, channelAddress, channels, getSettings, models } = dependencies;
@@ -48,17 +51,36 @@ export function createMockController(dependencies) {
       return res.status(400).json({
         error: 'Invalid channel.',
       });
-    const account = address
-      ? await models.mockAccounts.findOne({
-          channel,
-          addressKey: address,
-        })
-      : null;
-    if (!account)
+    // An omitted address represents the All accounts inbox. Resolve its recipient labels in one
+    // bounded query so the Mocks app does not need a separate request for every receiver account.
+    if (!address) {
+      const accounts = await models.mockAccounts.find({ channel }).limit(500).exec();
+      const accountsById = new Map(accounts.map((account) => [String(account._id), account]));
+      const messages = accounts.length
+        ? await models.mockMessages
+            .find({ accountId: { $in: accounts.map((account) => account._id) } })
+            .sort({ createdAt: -1 })
+            .limit(MAX_MOCK_INBOX_MESSAGES)
+            .exec()
+        : [];
       return res.json({
         account: null,
-        messages: [],
+        messages: messages.map((message) => {
+          const record = typeof message.toObject === 'function' ? message.toObject() : message;
+          const recipient = accountsById.get(String(record.accountId));
+          return {
+            ...record,
+            recipientAddress: recipient?.address || '',
+            recipientName: recipient?.displayName || recipient?.address || '',
+          };
+        }),
       });
+    }
+    const account = await models.mockAccounts.findOne({
+      channel,
+      addressKey: address,
+    });
+    if (!account) return res.json({ account: null, messages: [] });
     const messages = await models.mockMessages
       .find({
         accountId: account._id,
@@ -66,7 +88,7 @@ export function createMockController(dependencies) {
       .sort({
         createdAt: -1,
       })
-      .limit(100)
+      .limit(MAX_MOCK_INBOX_MESSAGES)
       .exec();
     res.json({
       account,

@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCheck,
+  CheckCircle2,
   ChevronDown,
   CircleHelp,
   Mail,
@@ -23,7 +24,8 @@ import {
   Trash2,
   Video,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ALL_ACCOUNTS } from '../constants/channels.js';
 
 const formatterOptions = {
   day: '2-digit',
@@ -59,24 +61,47 @@ const formatDateHeading = (value) => {
       });
 };
 
+function useAutoScrollToLatest(scrollContainerRef, messages, account) {
+  const isPinnedToLatest = useRef(true);
+  const previousAccount = useRef(account);
+  const latestMessageId = messages.at(-1)?._id;
+
+  // Position the thread after layout so opening an inbox starts at its newest message.
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (previousAccount.current !== account) {
+      previousAccount.current = account;
+      isPinnedToLatest.current = true;
+    }
+
+    if (isPinnedToLatest.current && messages.length) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [account, latestMessageId, messages.length, scrollContainerRef]);
+
+  // Follow newly delivered items only while the reader was already at the bottom.
+  return () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    isPinnedToLatest.current =
+      container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+  };
+}
+
 function AccountBar({ account, accounts, channel, setAccount, setTab }) {
   return (
     <div className="account-bar">
       <div className="account-label">RECEIVER ACCOUNT</div>
-      {accounts[channel].length ? (
-        <select value={account} onChange={(event) => setAccount(event.target.value)}>
-          {accounts[channel].map((item) => (
-            <option key={item._id} value={item.address}>
-              {item.displayName ? `${item.displayName} · ${item.address}` : item.address}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <div className="empty-account">
-          No {channel === 'Email' ? 'email' : channel === 'SMS' ? 'mobile' : 'WhatsApp'} accounts
-          yet <ChevronDown size={15} />
-        </div>
-      )}
+      <select value={account || ALL_ACCOUNTS} onChange={(event) => setAccount(event.target.value)}>
+        <option value={ALL_ACCOUNTS}>All accounts</option>
+        {(accounts[channel] || []).map((item) => (
+          <option key={item._id} value={item.address}>
+            {item.displayName ? `${item.displayName} · ${item.address}` : item.address}
+          </option>
+        ))}
+      </select>
       <button
         title="Open sales page to create a receiver account"
         onClick={() => setTab('Sales page')}
@@ -162,7 +187,9 @@ function GmailView({ messages, account, onMessageRead }) {
         <div className="gmail-tools">
           <CircleHelp />
           <Settings />
-          <span className="gmail-user">{account?.[0]?.toUpperCase() || 'A'}</span>
+          <span className="gmail-user">
+            {account === ALL_ACCOUNTS ? 'A' : account?.[0]?.toUpperCase() || 'A'}
+          </span>
         </div>
       </header>
       <div className="gmail-workspace">
@@ -201,7 +228,8 @@ function GmailView({ messages, account, onMessageRead }) {
               <div className="gmail-sender-meta">
                 <b>{selected.from || 'Alcovia'}</b>
                 <small>
-                  to {account} <ChevronDown size={13} />
+                  to {selected.recipientAddress || (account === ALL_ACCOUNTS ? 'All accounts' : account)}{' '}
+                  <ChevronDown size={13} />
                 </small>
               </div>
               <time>{formatDateTime(selected.createdAt)}</time>
@@ -228,7 +256,7 @@ function GmailView({ messages, account, onMessageRead }) {
                 role="listitem"
                 onClick={() => {
                   markRead(message._id);
-                  onMessageRead([message._id]);
+                  onMessageRead([message._id], message.recipientAddress || account);
                   setSelectedId(message._id);
                 }}
               >
@@ -236,7 +264,12 @@ function GmailView({ messages, account, onMessageRead }) {
                 <b className="gmail-row-sender">{message.from || 'Alcovia'}</b>
                 <span className="gmail-row-copy">
                   <strong>{message.subject || 'Alcovia notification'}</strong>
-                  <small>{message.body}</small>
+                  <small>
+                    {account === ALL_ACCOUNTS && message.recipientAddress
+                      ? `to ${message.recipientAddress} · `
+                      : ''}
+                    {message.body}
+                  </small>
                 </span>
                 <time>{formatDateTime(message.createdAt)}</time>
               </button>
@@ -249,15 +282,19 @@ function GmailView({ messages, account, onMessageRead }) {
   );
 }
 
-function WhatsAppView({ messages }) {
+function WhatsAppView({ messages, account }) {
   // The API returns newest-first records; reverse them for natural oldest-to-newest chat reading.
   const ordered = [...messages].reverse();
+  const wallRef = useRef(null);
+  const handleWallScroll = useAutoScrollToLatest(wallRef, ordered, account);
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="whatsapp-app" aria-label="WhatsApp inbox preview">
       <div className="wa-thread">
         <header className="wa-header">
-          <div className="wa-avatar">A</div>
+          <div className="wa-avatar">
+            <img src="/apple-touch-icon.png" alt="" />
+          </div>
           <div>
             <b>{sender}</b>
             <small>business account</small>
@@ -268,7 +305,7 @@ function WhatsAppView({ messages }) {
             <MoreVertical />
           </div>
         </header>
-        <div className="wa-wall">
+        <div className="wa-wall" ref={wallRef} onScroll={handleWallScroll}>
           <div className="provider-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
           {ordered.map((message) => (
             <article className="wa-bubble" key={message._id}>
@@ -277,6 +314,9 @@ function WhatsAppView({ messages }) {
               </p>
               <MessageLink message={message} />
               <small>
+                {account === ALL_ACCOUNTS && message.recipientAddress && (
+                  <span className="message-recipient">To {message.recipientAddress}</span>
+                )}
                 {formatDateTime(message.createdAt)} <CheckCheck size={14} />
               </small>
             </article>
@@ -299,16 +339,20 @@ function WhatsAppView({ messages }) {
 function MessagesView({ messages, account }) {
   // SMS uses the same chronological thread order with a provider-specific visual shell.
   const ordered = [...messages].reverse();
+  const wallRef = useRef(null);
+  const handleWallScroll = useAutoScrollToLatest(wallRef, ordered, account);
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="imessage-app" aria-label="Messages inbox preview">
       <div className="imessage-thread">
         <header className="imessage-header">
-          <div className="imessage-avatar">A</div>
+          <div className="imessage-avatar">
+            <img src="/apple-touch-icon.png" alt="" />
+          </div>
           <b>{sender}</b>
-          <small>{account}</small>
+          <small>{account === ALL_ACCOUNTS ? 'All accounts' : account}</small>
         </header>
-        <div className="imessage-wall">
+        <div className="imessage-wall" ref={wallRef} onScroll={handleWallScroll}>
           <div className="imessage-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
           {ordered.map((message) => (
             <article className="imessage-bubble" key={message._id}>
@@ -316,7 +360,12 @@ function MessagesView({ messages, account }) {
                 <LinkedMessageText text={message.body} />
               </p>
               <MessageLink message={message} />
-              <time>{formatDateTime(message.createdAt)}</time>
+              <time>
+                {formatDateTime(message.createdAt)}
+                {account === ALL_ACCOUNTS && message.recipientAddress
+                  ? ` · ${message.recipientAddress}`
+                  : ''}
+              </time>
             </article>
           ))}
           {!ordered.length && (
@@ -335,21 +384,32 @@ function MessagesView({ messages, account }) {
   );
 }
 
-function EmptyInbox({ channel, setTab }) {
+function EmptyInbox({ channel, account, setTab }) {
   const Icon = channel === 'Email' ? Mail : channel === 'SMS' ? Smartphone : MessageCircle;
+  const hasAccount = Boolean(account && account !== ALL_ACCOUNTS);
   return (
-    <div className="empty-inbox">
-      <div className="empty-illustration">
-        <Icon />
+    <div className={`empty-inbox empty-inbox-${channel.toLowerCase()}`} role="status">
+      <div className="empty-state-content">
+        <div className="empty-state-art">
+          <div className="empty-illustration">
+            <Icon />
+          </div>
+        </div>
+        <span className="empty-state-kicker">{hasAccount ? `${channel} receiver` : 'Demo inbox'}</span>
+        <h2>{hasAccount ? 'No messages yet' : `No ${channel} messages yet`}</h2>
+        <p>
+          {hasAccount
+            ? `Notifications sent to ${account} will appear here automatically.`
+            : `Notifications sent to any ${channel} account will appear here automatically.`}
+        </p>
+        <button onClick={() => setTab('Sales page')}>
+          Open Razorpay sales page <ArrowRight size={16} />
+        </button>
+        <div className="empty-state-hint">
+          <CheckCircle2 size={15} />
+          <span>Messages are delivered to this demo app automatically.</span>
+        </div>
       </div>
-      <h2>Your {channel} inbox is empty</h2>
-      <p>
-        Complete a successful checkout to create a demo account and receive the onboarding message
-        here.
-      </p>
-      <button onClick={() => setTab('Sales page')}>
-        Open Razorpay sales page <ArrowRight size={16} />
-      </button>
     </div>
   );
 }
@@ -366,12 +426,18 @@ export default function InboxPage({
 }) {
   const messages = inboxes[channel] || [];
   useEffect(() => {
-    if (channel === 'Email' || !account) return;
-    const unreadIds = messages
-      .filter((message) => !message.isRead && !message.readAt)
-      .map((message) => message._id);
-    if (unreadIds.length) markMessagesRead(unreadIds);
-  }, [account, channel, markMessagesRead, messages]);
+    if (channel === 'Email' || !messages.length) return;
+    const unreadByAccount = new Map();
+    messages.forEach((message) => {
+      if (message.isRead || message.readAt || !message.recipientAddress) return;
+      const accountMessages = unreadByAccount.get(message.recipientAddress) || [];
+      accountMessages.push(message._id);
+      unreadByAccount.set(message.recipientAddress, accountMessages);
+    });
+    unreadByAccount.forEach((messageIds, recipientAddress) =>
+      markMessagesRead(messageIds, recipientAddress),
+    );
+  }, [channel, markMessagesRead, messages]);
   return (
     <div className="inbox-layout">
       <div className="inbox-head">
@@ -397,12 +463,12 @@ export default function InboxPage({
               onMessageRead={markMessagesRead}
             />
           ) : channel === 'WhatsApp' ? (
-            <WhatsAppView messages={messages} />
+            <WhatsAppView messages={messages} account={account} />
           ) : (
             <MessagesView messages={messages} account={account} />
           )
         ) : (
-          <EmptyInbox channel={channel} setTab={setTab} />
+          <EmptyInbox channel={channel} account={account} setTab={setTab} />
         )}
       </div>
       <div className="inbox-foot">
