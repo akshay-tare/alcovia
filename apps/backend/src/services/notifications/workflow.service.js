@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 export const channels = ['email', 'sms', 'whatsapp'];
-const quietHoursExemptActions = ['parent-onboarding', 'app-download', 'otp'];
+const quietHoursExemptActions = ['parent-onboarding', 'app-download', 'otp', 'cro-login-otp'];
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 export const makeToken = () => randomBytes(32).toString('base64url');
 export const makeOtp = () => String(randomInt(100000, 1000000));
@@ -756,10 +756,7 @@ export async function processQueue(models, { onFailed } = {}) {
         },
         ...(quietTime
           ? {
-              $or: [
-                { respectQuietHours: false },
-                { action: { $in: quietHoursExemptActions } },
-              ],
+              $or: [{ respectQuietHours: false }, { action: { $in: quietHoursExemptActions } }],
             }
           : {}),
       };

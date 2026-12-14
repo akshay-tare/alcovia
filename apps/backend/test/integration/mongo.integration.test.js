@@ -160,7 +160,7 @@ integrationTest(
 );
 
 integrationTest(
-  'Mongo daily engagement scheduler claims and queues one nudge per student',
+  'Mongo daily engagement scheduler stays idempotent across 30 simulated days and repeated runs',
   async () => {
     const studentId = randomUUID();
     const currentTime = new Date('2026-12-14T13:00:00.000Z');
@@ -197,27 +197,21 @@ integrationTest(
       staffNotificationBus: { emit() {} },
     });
 
-    await scheduler.scheduleEngagementNudges();
-    await scheduler.scheduleEngagementNudges();
-    const dayKey = currentTime.toISOString().slice(0, 10);
-    const daily = await models.engagementDaily.findOne({ _id: `${studentId}:${dayKey}` });
-    assert.ok(daily.studentNudgeAt);
+    for (let day = 0; day < 30; day += 1) {
+      const simulatedAt = new Date(currentTime.getTime() + day * 86400000);
+      await models.settings.updateOne({ _id: 'automation' }, { $set: { simulatedAt } });
+      await scheduler.scheduleEngagementNudges();
+      await scheduler.scheduleEngagementNudges();
+      const dayKey = simulatedAt.toISOString().slice(0, 10);
+      const daily = await models.engagementDaily.findOne({ _id: `${studentId}:${dayKey}` });
+      assert.ok(daily.studentNudgeAt, `student nudge missing for simulated day ${day + 1}`);
+    }
+    assert.equal(await models.engagementDaily.countDocuments({ studentId }), 30);
     assert.equal(
       await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
-      2,
+      60,
     );
-    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 1);
-
-    const nextDay = new Date(currentTime.getTime() + 86400000);
-    await models.settings.updateOne({ _id: 'automation' }, { $set: { simulatedAt: nextDay } });
-    await scheduler.scheduleEngagementNudges();
-    const nextDayKey = nextDay.toISOString().slice(0, 10);
-    assert.ok(await models.engagementDaily.findOne({ _id: `${studentId}:${nextDayKey}` }));
-    assert.equal(
-      await models.notifications.countDocuments({ studentId, action: 'study-log-student' }),
-      4,
-    );
-    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 2);
+    assert.equal((await models.students.findOne({ _id: studentId })).engagementMissedDays, 30);
   },
 );
 

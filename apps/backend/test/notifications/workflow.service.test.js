@@ -198,6 +198,17 @@ test('initial onboarding sends despite quiet hours while reminders wait for the 
         body: 'Start',
       },
       {
+        _id: 'cro-otp',
+        dedupeKey: 'cro-otp',
+        channel: 'email',
+        status: 'queued',
+        scheduledAt: dueAt,
+        respectQuietHours: true,
+        action: 'cro-login-otp',
+        recipient: { name: 'CRO', address: 'cro@example.com' },
+        body: 'Your sign-in code is 123456.',
+      },
+      {
         _id: 'reminder',
         dedupeKey: 'reminder',
         channel: 'sms',
@@ -212,6 +223,7 @@ test('initial onboarding sends despite quiet hours while reminders wait for the 
   });
   await processQueue(models);
   assert.equal(state.notifications.get('initial').status, 'delivered');
+  assert.equal(state.notifications.get('cro-otp').status, 'delivered');
   assert.equal(state.notifications.get('reminder').status, 'queued');
   assert.equal(
     state.notifications.get('reminder').scheduledAt.toISOString(),
