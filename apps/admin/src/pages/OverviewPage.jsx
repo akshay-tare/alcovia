@@ -120,6 +120,18 @@ export default function OverviewPage({
     const y = 170 - (number(value) / chartMaximum) * 145;
     return [x, y];
   };
+  // Resolve the nearest plotted week from any horizontal position in the chart plot.
+  // This makes the whole date column interactive instead of requiring a precise point hover.
+  const handleChartPointerMove = (event) => {
+    if (!activity.length) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width) return;
+    const viewBoxX = ((event.clientX - bounds.left) / bounds.width) * 980;
+    const index = activity.length < 2
+      ? 0
+      : Math.max(0, Math.min(activity.length - 1, Math.round(((viewBoxX - 10) / 960) * (activity.length - 1))));
+    setActiveWeek(activity[index]);
+  };
   const chartLine = (key) =>
     activity.map((week, index) => chartPoint(week[key], index).join(',')).join(' ');
   const chartArea = (key) => {
@@ -206,6 +218,8 @@ export default function OverviewPage({
                 preserveAspectRatio="xMidYMid meet"
                 role="img"
                 aria-label="Weekly student first logins and study logs"
+                onMouseMove={handleChartPointerMove}
+                onMouseLeave={() => setActiveWeek(null)}
               >
                 <defs>
                   <linearGradient id="overview-login-area" x1="0" x2="0" y1="0" y2="1">
@@ -236,8 +250,6 @@ export default function OverviewPage({
                       strokeWidth="2.5"
                       tabIndex="0"
                       aria-label={`${week.label}: ${number(week.logins)} first logins and ${number(week.studyLogs)} study logs`}
-                      onMouseEnter={() => setActiveWeek(week)}
-                      onMouseLeave={() => setActiveWeek(null)}
                       onFocus={() => setActiveWeek(week)}
                       onBlur={() => setActiveWeek(null)}
                     >
@@ -266,8 +278,6 @@ export default function OverviewPage({
                       strokeWidth="2.5"
                       tabIndex="0"
                       aria-label={`${week.label}: ${number(week.logins)} first logins and ${number(week.studyLogs)} study logs`}
-                      onMouseEnter={() => setActiveWeek(week)}
-                      onMouseLeave={() => setActiveWeek(null)}
                       onFocus={() => setActiveWeek(week)}
                       onBlur={() => setActiveWeek(null)}
                     >
@@ -287,7 +297,18 @@ export default function OverviewPage({
               )}
               <div className="x-labels">
                 {activity.map((week) => (
-                  <span key={week.label}>{week.label}</span>
+                  <span
+                    key={week.label}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${week.label}: ${number(week.logins)} first logins and ${number(week.studyLogs)} study logs`}
+                    onMouseEnter={() => setActiveWeek(week)}
+                    onMouseLeave={() => setActiveWeek(null)}
+                    onFocus={() => setActiveWeek(week)}
+                    onBlur={() => setActiveWeek(null)}
+                  >
+                    {week.label}
+                  </span>
                 ))}
               </div>
             </div>
