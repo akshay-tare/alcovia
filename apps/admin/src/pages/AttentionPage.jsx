@@ -6,23 +6,37 @@
 
 import { staffFetch } from '../auth.jsx';
 import React from 'react';
-import { CircleCheck, TriangleAlert, Search } from 'lucide-react';
+import { CircleCheck, TriangleAlert, Search, Link2, MailWarning, UserRoundCheck } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 import { TableSectionHeader } from '../components/TableSectionHeader.jsx';
+import { MetricCards } from '../components/MetricCards.jsx';
 function AdminAttentionPage() {
   const [requests, setRequests] = React.useState([]),
     [sending, setSending] = React.useState(''),
     [error, setError] = React.useState(''),
     [attention, setAttention] = React.useState([]),
     [requestQuery, setRequestQuery] = React.useState(''),
-    [requestStatus, setRequestStatus] = React.useState('All statuses');
+    [requestStatus, setRequestStatus] = React.useState('All statuses'),
+    [attentionQuery, setAttentionQuery] = React.useState(''),
+    [severity, setSeverity] = React.useState('All severities'),
+    [activeTab, setActiveTab] = React.useState('issues');
   const filteredRequests = requests.filter((row) =>
     [row.parentName, row.parentEmail, row.parentPhone, row.status].some((value) =>
       String(value || '').toLowerCase().includes(requestQuery.toLowerCase()),
       ) && (requestStatus === 'All statuses' || String(row.status || '').toLowerCase() === requestStatus.toLowerCase()),
   );
   const requestPagination = useTablePagination(filteredRequests, 10, `${requestQuery}|${requestStatus}`);
+  const filteredAttention = attention.filter((row) => {
+    const searchable = [row.title, row.studentName, row.parentName, row.parentEmail,
+      row.parentPhone, row.detail, row.kind, row.severity];
+    return searchable.some((value) => String(value || '').toLowerCase().includes(attentionQuery.toLowerCase())) &&
+      (severity === 'All severities' || String(row.severity || '').toLowerCase() === severity.toLowerCase());
+  });
+  const attentionPagination = useTablePagination(filteredAttention, 10, `${attentionQuery}|${severity}`);
+  const pendingLinks = requests.filter((row) => row.status === 'pending').length;
+  const highPriority = attention.filter((row) => String(row.severity || '').toLowerCase() === 'high').length;
+  const contactReviews = attention.filter((row) => ['contact', 'student-contact'].includes(row.kind)).length;
   // Load link requests and operational issues together so both cards share one refresh cycle.
   const refresh = React.useCallback(async () => {
     try {
@@ -76,8 +90,48 @@ function AdminAttentionPage() {
     }
   };
   return (
-    <>
-      <section className="card recent">
+    <div className="admin-attention-workspace">
+      <MetricCards className="attention-summary-metrics" items={[
+        { label: 'Pending link requests', value: pendingLinks, icon: Link2, tone: 'gold' },
+        { label: 'Open issues', value: attention.length, icon: TriangleAlert, tone: 'rose' },
+        { label: 'High priority', value: highPriority, icon: MailWarning, tone: 'rose' },
+        { label: 'Contact reviews', value: contactReviews, icon: UserRoundCheck, tone: 'blue' },
+      ]} />
+      <div className="attention-tabs" role="tablist" aria-label="Needs attention views">
+        <button
+          id="attention-tab-issues"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'issues'}
+          aria-controls="attention-panel-issues"
+          className={activeTab === 'issues' ? 'active' : ''}
+          onClick={() => setActiveTab('issues')}
+        >
+          <TriangleAlert size={16} aria-hidden="true" />
+          <span className="attention-tab-label">Open issues</span>
+          <span className="attention-tab-count">{attention.length}</span>
+        </button>
+        <button
+          id="attention-tab-requests"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'requests'}
+          aria-controls="attention-panel-requests"
+          className={activeTab === 'requests' ? 'active' : ''}
+          onClick={() => setActiveTab('requests')}
+        >
+          <Link2 size={16} aria-hidden="true" />
+          <span className="attention-tab-label">Parent link requests</span>
+          <span className="attention-tab-count">{pendingLinks}</span>
+        </button>
+      </div>
+      {activeTab === 'requests' && <section
+        className="card recent"
+        id="attention-panel-requests"
+        role="tabpanel"
+        aria-labelledby="attention-tab-requests"
+        tabIndex={0}
+      >
         <TableSectionHeader
           title="Parent link requests"
           description="Expired onboarding links waiting for an admin to issue a fresh secure link."
@@ -149,18 +203,30 @@ function AdminAttentionPage() {
             Expired onboarding links will appear here when a parent requests a new one.
           </EmptyState>
         )}
-      </section>
-      <section className="card recent">
-        <div className="card-head">
-          <div>
-            <h2>Needs attention</h2>
-            <p>Failed sends, stalled onboarding and contact issues.</p>
-          </div>
-          <span className="badge attention">{attention.length} open</span>
-        </div>
-        {attention.length ? (
+      </section>}
+      {activeTab === 'issues' && <section
+        className="card recent"
+        id="attention-panel-issues"
+        role="tabpanel"
+        aria-labelledby="attention-tab-issues"
+        tabIndex={0}
+      >
+        <TableSectionHeader
+          title="Open issues"
+          description="Failed sends, stalled onboarding and contact issues."
+          meta={<span className="badge attention">{filteredAttention.length} open</span>}
+          search={<label className="search">
+            <Search size={16} />
+            <input placeholder="Search issue, student or contact…" value={attentionQuery} onChange={(event) => setAttentionQuery(event.target.value)} />
+          </label>}
+          filters={<select aria-label="Filter issues by severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
+            <option>All severities</option>
+            {[...new Set(attention.map((row) => row.severity).filter(Boolean))].map((item) => <option key={item}>{item}</option>)}
+          </select>}
+        />
+        {filteredAttention.length ? (
           <div className="attention-list">
-            {attention.map((x) => (
+            {attentionPagination.rows.map((x) => (
               <div className="attention-item" key={x._id}>
                 <div className="warning-icon">
                   <TriangleAlert size={19} />
@@ -188,8 +254,8 @@ function AdminAttentionPage() {
                       : ''}
                   </small>
                 </div>
-                <span className={'badge ' + (x.severity === 'High' ? 'attention' : 'onboard')}>
-                  {x.severity}
+                <span className={'badge ' + (String(x.severity || '').toLowerCase() === 'high' ? 'attention' : 'onboard')}>
+                  {x.severity || 'Needs review'}
                 </span>
                 {['contact', 'student-contact'].includes(x.kind) && (
                   <button className="filter" onClick={() => resolve(x)}>
@@ -199,13 +265,20 @@ function AdminAttentionPage() {
               </div>
             ))}
           </div>
+        ) : attention.length ? (
+          <EmptyState title="No issues match these filters">
+            Try another search or severity to see the remaining open issues.
+          </EmptyState>
         ) : (
           <EmptyState icon={CircleCheck} title="You're all caught up">
             Failed sends, stalled onboarding and contact issues will appear here.
           </EmptyState>
         )}
-      </section>
-    </>
+        {filteredAttention.length > 0 && (
+          <TablePagination pagination={attentionPagination} itemLabel="issues" />
+        )}
+      </section>}
+    </div>
   );
 }
 function CroAttentionPage() {
