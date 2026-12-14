@@ -1,4 +1,5 @@
 import React from 'react';
+import { staffFetch } from '../auth.jsx';
 import {
   CheckCircle2,
   TriangleAlert,
@@ -8,76 +9,10 @@ import {
   ChevronDown,
   MoreHorizontal,
 } from 'lucide-react';
-const croSeed = [
-  {
-    name: 'Neha Iyer',
-    email: 'neha@example.com',
-    status: 'Active',
-    assigned: 32,
-    capacity: 40,
-    escalations: 2,
-    auto: true,
-    initials: 'NI',
-    tone: 'rose',
-  },
-  {
-    name: 'Rohit Mehta',
-    email: 'rohit@example.com',
-    status: 'Active',
-    assigned: 40,
-    capacity: 40,
-    escalations: 3,
-    auto: false,
-    initials: 'RM',
-    tone: 'blue',
-  },
-  {
-    name: 'Arjun Nair',
-    email: 'arjun@example.com',
-    status: 'Active',
-    assigned: 28,
-    capacity: 40,
-    escalations: 1,
-    auto: true,
-    initials: 'AN',
-    tone: 'gold',
-  },
-  {
-    name: 'Sana Khan',
-    email: 'sana@example.com',
-    status: 'Active',
-    assigned: 28,
-    capacity: 40,
-    escalations: 1,
-    auto: true,
-    initials: 'SK',
-    tone: 'lilac',
-  },
-  {
-    name: 'Dev Joshi',
-    email: 'dev@example.com',
-    status: 'Invited',
-    assigned: 0,
-    capacity: 40,
-    escalations: 0,
-    auto: false,
-    initials: 'DJ',
-    tone: 'mint',
-  },
-  {
-    name: 'Riya Das',
-    email: 'riya@example.com',
-    status: 'Inactive',
-    assigned: 0,
-    capacity: 40,
-    escalations: 0,
-    auto: false,
-    initials: 'RD',
-    tone: 'rose',
-  },
-];
-export function CROManagementPage({ onSelect, onInvite }) {
-  const [rows, setRows] = React.useState(croSeed),
+export function CROManagementPage({ onSelect, onInvite, revision }) {
+  const [rows, setRows] = React.useState([]),
+    [stats, setStats] = React.useState({ total: 0, active: 0, assigned: 0, escalations: 0 }),
+    [error, setError] = React.useState(''),
     [query, setQuery] = React.useState(''),
     [status, setStatus] = React.useState('All statuses'),
     [availability, setAvailability] = React.useState('All availability');
@@ -88,42 +23,55 @@ export function CROManagementPage({ onSelect, onInvite }) {
       (availability === 'All availability' ||
         (availability === 'Available' ? x.assigned < x.capacity : x.assigned >= x.capacity)),
   );
-  const toggle = (name) =>
-    setRows(
-      rows.map((x) =>
-        x.name === name
-          ? {
-              ...x,
-              auto: !x.auto,
-            }
-          : x,
-      ),
-    );
+  const refresh = React.useCallback(async () => {
+    const response = await staffFetch('/api/admin/cros');
+    if (!response.ok) throw new Error('Unable to load CRO directory.');
+    const result = await response.json();
+    setRows(result.cros || []);
+    setStats(result.stats || { total: 0, active: 0, assigned: 0, escalations: 0 });
+  }, [revision]);
+  React.useEffect(() => {
+    refresh().catch((loadError) => setError(loadError.message));
+  }, [refresh]);
+  const updateCro = async (cro, update) => {
+    const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(cro._id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(update),
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      setError(result.error || 'Unable to update CRO.');
+      return;
+    }
+    await refresh();
+  };
   return (
     <div className="cro-management">
       <div className="cro-stats">
         <div>
           <UsersRound />
           <span>Total CROs</span>
-          <b>6</b>
+          <b>{stats.total}</b>
         </div>
         <div>
           <CheckCircle2 />
           <span>Active CROs</span>
-          <b>4</b>
+          <b>{stats.active}</b>
         </div>
         <div>
           <GraduationCap />
           <span>Assigned students</span>
-          <b>128</b>
+          <b>{stats.assigned}</b>
         </div>
         <div>
           <TriangleAlert />
           <span>Open escalations</span>
-          <b>7</b>
+          <b>{stats.escalations}</b>
         </div>
       </div>
       <section className="card cro-list-card">
+        {error && <p className="form-error">{error}</p>}
         <div className="cro-tools">
           <label className="cro-search">
             <Search />
@@ -166,11 +114,16 @@ export function CROManagementPage({ onSelect, onInvite }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((x) => (
-                <tr key={x.name}>
+              {filtered.map((x, index) => (
+                <tr key={x._id}>
                   <td>
-                    <button className="cro-person" onClick={() => onSelect(x.name)}>
-                      <i className={x.tone}>{x.initials}</i>
+                    <button className="cro-person" onClick={() => onSelect(x)}>
+                      <i className={['rose', 'blue', 'gold', 'lilac', 'mint'][index % 5]}>
+                        {x.name
+                          .split(' ')
+                          .map((part) => part[0])
+                          .join('')}
+                      </i>
                       <span>
                         <b>{x.name}</b>
                         <small>{x.email}</small>
@@ -188,28 +141,34 @@ export function CROManagementPage({ onSelect, onInvite }) {
                       <i>
                         <b
                           style={{
-                            width: `${Math.min(100, (x.assigned / x.capacity) * 100)}%`,
+                            width: `${Math.min(100, ((x.assigned || 0) / (x.capacity || 40)) * 100)}%`,
                           }}
                         />
                       </i>
                       <span>
-                        {x.assigned}/{x.capacity}
+                        {x.assigned || 0}/{x.capacity || 40}
                       </span>
                     </div>
                   </td>
                   <td className="cro-escalations">{x.escalations}</td>
                   <td>
                     <button
-                      className={'cro-toggle ' + (x.auto ? 'on' : '')}
-                      onClick={() => toggle(x.name)}
+                      className={'cro-toggle ' + (x.autoAssignment ? 'on' : '')}
+                      onClick={() => updateCro(x, { autoAssignment: !x.autoAssignment })}
                       aria-label={`Toggle auto-assign for ${x.name}`}
                     >
                       <i />
                     </button>
-                    <span>{x.auto ? 'On' : 'Off'}</span>
+                    <span>{x.autoAssignment ? 'On' : 'Off'}</span>
                   </td>
                   <td>
-                    <button className="more">
+                    <button
+                      className="more"
+                      aria-label={`${x.status === 'Active' ? 'Deactivate' : 'Activate'} ${x.name}`}
+                      onClick={() =>
+                        updateCro(x, { status: x.status === 'Active' ? 'Inactive' : 'Active' })
+                      }
+                    >
                       <MoreHorizontal />
                     </button>
                   </td>

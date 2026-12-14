@@ -14,6 +14,7 @@ export function createNotificationsModels() {
         createdAt: Date,
         updatedAt: Date,
         dedupeKey: String,
+        retryHistory: [mongoose.Schema.Types.Mixed],
       },
       [
         [

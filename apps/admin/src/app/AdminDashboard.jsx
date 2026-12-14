@@ -3,6 +3,7 @@ import OverviewPage from '../pages/OverviewPage.jsx';
 import AutomationPage from '../pages/AutomationPage.jsx';
 import NotificationsPage from '../pages/NotificationsPage.jsx';
 import SimulatorPage from '../pages/SimulatorPage.jsx';
+import UserGuidePage from '../pages/UserGuidePage.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { NotificationBell, staffFetch } from '../auth.jsx';
 import {
@@ -16,6 +17,7 @@ import {
   HelpCircle,
   Layers,
   PlaySquare,
+  BookOpen,
   Plus,
   Search,
   MoreHorizontal,
@@ -52,6 +54,7 @@ const menu = [
   ['Questions', HelpCircle],
   ['Templates', Layers],
   ['Simulator', PlaySquare],
+  ['User guide', BookOpen],
 ];
 function Brand() {
   return (
@@ -173,7 +176,11 @@ function AdminDashboard({ staff, onLogout }) {
     }),
     [modal, setModal] = useState(false),
     [croModal, setCroModal] = useState(false),
-    [croSelected, setCroSelected] = useState('Neha Iyer'),
+    [croSelected, setCroSelected] = useState(null),
+    [croRevision, setCroRevision] = useState(0),
+    [croSaving, setCroSaving] = useState(false),
+    [croError, setCroError] = useState(''),
+    [croAutoAssignment, setCroAutoAssignment] = useState(true),
     [q, setQ] = useState(''),
     [selected, setSelected] = useState('Aarav Sharma'),
     [records, setRecords] = useState([]),
@@ -447,6 +454,31 @@ function AdminDashboard({ staff, onLogout }) {
       setTrialSubmitting(false);
     }
   };
+  const createCro = async (event) => {
+    event.preventDefault();
+    setCroSaving(true);
+    setCroError('');
+    const [name, email, rawPhone, capacity] = [
+      ...event.currentTarget.querySelectorAll('input'),
+    ].map((input) => input.value.trim());
+    const phone = rawPhone.startsWith('+91') ? rawPhone : `+91${rawPhone}`;
+    try {
+      const response = await staffFetch('/api/admin/cros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone, capacity, autoAssignment: croAutoAssignment }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to add CRO.');
+      setCroModal(false);
+      setCroRevision((revision) => revision + 1);
+      setPage('CROs');
+    } catch (error) {
+      setCroError(error.message);
+    } finally {
+      setCroSaving(false);
+    }
+  };
   const pageProps = {
     staff,
     onLogout,
@@ -611,13 +643,21 @@ function AdminDashboard({ staff, onLogout }) {
             <SimulatorPage {...pageProps} />
           ) : page === 'CROs' ? (
             <CROManagementPage
-              onSelect={(name) => {
-                setCroSelected(name);
+              revision={croRevision}
+              onSelect={(cro) => {
+                setCroSelected(cro);
                 setPage('CRO profile');
               }}
             />
           ) : page === 'CRO profile' ? (
-            <CROProfilePage name={croSelected} onBack={() => setPage('CROs')} />
+            <CROProfilePage
+              cro={croSelected}
+              onBack={() => setPage('CROs')}
+              onSelectStudent={(name) => {
+                setSelected(name);
+                setPage('Student details');
+              }}
+            />
           ) : page === 'Students' ? (
             <StudentsPage
               isCro={staff.role === 'cro'}
@@ -634,6 +674,8 @@ function AdminDashboard({ staff, onLogout }) {
             <QuestionsPage />
           ) : page === 'Templates' ? (
             <TemplatesPage />
+          ) : page === 'User guide' ? (
+            <UserGuidePage />
           ) : page === 'Student details' ? (
             <StudentDetail
               isCro={staff.role === 'cro'}
@@ -714,10 +756,7 @@ function AdminDashboard({ staff, onLogout }) {
           <form
             className="modal cro-invite-modal"
             onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setCroModal(false);
-            }}
+            onSubmit={createCro}
           >
             <div className="modal-head">
               <div>
@@ -728,6 +767,7 @@ function AdminDashboard({ staff, onLogout }) {
                 <X size={20} />
               </button>
             </div>
+            {croError && <p className="form-error">{croError}</p>}
             <label>
               Full name
               <input required placeholder="e.g. Kavita Desai" />
@@ -756,19 +796,23 @@ function AdminDashboard({ staff, onLogout }) {
             </label>
             <label className="cro-auto-label">
               Enable auto-assignment
-              <button type="button" className="cro-toggle on">
+              <button
+                type="button"
+                className={'cro-toggle ' + (croAutoAssignment ? 'on' : '')}
+                onClick={() => setCroAutoAssignment((enabled) => !enabled)}
+              >
                 <i />
               </button>
             </label>
             <div className="cro-email-note">
-              <Mail /> We will email a secure link to set up their account.
+              <Mail /> CROs sign in with their work email and a one time code.
             </div>
             <div className="cro-modal-actions">
               <button type="button" className="filter" onClick={() => setCroModal(false)}>
                 Cancel
               </button>
-              <button className="grant" type="submit">
-                <Plus size={17} /> Send invitation
+              <button className="grant" type="submit" disabled={croSaving}>
+                <Plus size={17} /> {croSaving ? 'Saving…' : 'Add CRO'}
               </button>
             </div>
           </form>

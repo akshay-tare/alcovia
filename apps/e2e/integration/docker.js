@@ -1,0 +1,16 @@
+import { execFileSync } from 'node:child_process';
+
+export const composeArgs = [
+  'compose',
+  '--project-name',
+  'alcovia-e2e-integration',
+  '-f',
+  'apps/e2e/compose.integration.yaml',
+];
+
+export function runCompose(args) {
+  execFileSync('docker', [...composeArgs, ...args], {
+    cwd: process.cwd(),
+    stdio: 'inherit',
+  });
+}
