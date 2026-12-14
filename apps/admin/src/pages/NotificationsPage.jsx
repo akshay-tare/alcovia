@@ -86,10 +86,12 @@ export default function NotificationsPage(props) {
   const [retryNotice, setRetryNotice] = React.useState('');
   const pagination = useTablePagination(notifications);
   const refreshNotifications = async () => {
+    // Retry actions can change delivery state, so reload the persisted outbox after each attempt.
     const response = await staffFetch('/api/admin/notifications');
     if (response.ok) setNotifications(await response.json());
   };
   const retry = async (id) => {
+    // An ID retries one message; no ID retries every eligible failed message.
     setRetrying(id || 'all');
     setRetryNotice('');
     try {

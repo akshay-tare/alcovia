@@ -17,6 +17,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 export function CROManagementPage({ onSelect, onInvite, revision }) {
+  // CRO roster and workload counts are refreshed from the staff API, not local sample data.
   const [rows, setRows] = React.useState([]),
     [stats, setStats] = React.useState({ total: 0, active: 0, assigned: 0, escalations: 0 }),
     [error, setError] = React.useState(''),
@@ -32,6 +33,7 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
   );
   const pagination = useTablePagination(filtered, 10, `${query}|${status}|${availability}`);
   const refresh = React.useCallback(async () => {
+    // Keep list rows and summary cards based on the same roster response.
     const response = await staffFetch('/api/admin/cros');
     if (!response.ok) throw new Error('Unable to load CRO directory.');
     const result = await response.json();
@@ -42,6 +44,7 @@ export function CROManagementPage({ onSelect, onInvite, revision }) {
     refresh().catch((loadError) => setError(loadError.message));
   }, [refresh]);
   const updateCro = async (cro, update) => {
+    // Save status and assignment settings through the API before refreshing the visible roster.
     const response = await staffFetch(`/api/admin/cros/${encodeURIComponent(cro._id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

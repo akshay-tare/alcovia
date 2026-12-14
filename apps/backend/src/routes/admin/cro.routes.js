@@ -6,6 +6,7 @@
 
 import { createCroController } from '../../controllers/admin/cro.controller.js';
 export function registerCroRoutes(app, dependencies) {
+  // CRO endpoints are separated from Admin endpoints and scope each response to the signed-in officer.
   const { requireCro, requireRoles } = dependencies;
   const controller = createCroController(dependencies);
   app.use('/api/cro', requireCro);

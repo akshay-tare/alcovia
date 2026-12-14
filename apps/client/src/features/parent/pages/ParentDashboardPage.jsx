@@ -53,6 +53,7 @@ const stageTone = (stage = '') => {
 };
 
 function StudentCard({ student, logs, onOpen }) {
+  // Calculate recent activity per child so a sibling's study logs never appear on this card.
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 6);
   const weekMinutes = logs
@@ -80,6 +81,7 @@ function StudentCard({ student, logs, onOpen }) {
   );
 }
 
+// Build the family workspace from the authenticated parent response, including all linked students.
 export default function ParentDashboardPage({
   parentDashboard,
   signOutParent,

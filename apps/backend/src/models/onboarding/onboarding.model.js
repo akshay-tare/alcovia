@@ -7,6 +7,7 @@
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createOnboardingModels() {
+  // Store only token hashes so a database read cannot reveal a usable secure onboarding URL.
   return {
     onboardingTokens: defineCollectionModel(
       'OnboardingToken',

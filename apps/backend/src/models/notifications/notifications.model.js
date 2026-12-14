@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createNotificationsModels() {
+  // Delivery state and dedupe indexes let workers retry safely after a crash or provider failure.
   return {
     notifications: defineCollectionModel(
       'Notification',

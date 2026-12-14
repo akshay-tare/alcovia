@@ -5,6 +5,7 @@
  */
 
 export function createAuthController(dependencies) {
+  // Staff auth distinguishes environment-backed Admin credentials from invite-based CRO accounts.
   const {
     asyncRoute,
     hash,

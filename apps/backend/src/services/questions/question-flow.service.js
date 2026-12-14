@@ -123,6 +123,7 @@ export const defaultQuestionFlow = {
   ],
 };
 export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
+  // Validate graph structure before save/publish so a bad draft cannot strand a student mid-flow.
   if (
     !flow ||
     typeof flow !== 'object' ||
@@ -189,6 +190,7 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
     flow.nodes.some((node) => node.type === 'start' && node.id !== 'start')
   )
     throw new Error('A flow needs one Start node.');
+  // Normalize each node's outgoing edges for dangling-edge checks and reachability traversal.
   const nextIds = (node) =>
     node.type === 'question'
       ? [...(node.options || []).map((option) => option.nextNodeId), node.skipNodeId].filter(
@@ -216,6 +218,7 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
   // (visited) to avoid re-traversing shared branch targets.
   const visiting = new Set(),
     visited = new Set();
+  // A visited set safely handles converging branches and also detects unreachable nodes.
   function visit(id) {
     if (visiting.has(id)) throw new Error('Question routes cannot contain loops.');
     if (visited.has(id)) return;
@@ -241,6 +244,7 @@ export function validateQuestionFlow(flow, { requireReachable = false } = {}) {
   };
 }
 export function currentQuestion(flow, answers = {}) {
+  // Walk the published graph using saved answers until the next unanswered question is found.
   const byId = new Map(flow.nodes.map((node) => [node.id, node]));
   let node = byId.get(flow.startNodeId);
   const seen = new Set();

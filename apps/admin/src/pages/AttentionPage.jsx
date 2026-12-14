@@ -15,6 +15,7 @@ function AdminAttentionPage() {
     [error, setError] = React.useState(''),
     [attention, setAttention] = React.useState([]);
   const requestPagination = useTablePagination(requests);
+  // Load link requests and operational issues together so both cards share one refresh cycle.
   const refresh = React.useCallback(async () => {
     try {
       const [r, a] = await Promise.all([
@@ -26,6 +27,7 @@ function AdminAttentionPage() {
     } catch {}
   }, []);
   const resolve = async (row) => {
+    // Contact complaints and student contact reviews have different endpoints and record IDs.
     if (row.kind === 'contact') {
       await staffFetch(`/api/admin/contact-issues/${encodeURIComponent(row.issueId)}/resolve`, {
         method: 'PATCH',
@@ -43,6 +45,7 @@ function AdminAttentionPage() {
     return () => clearInterval(timer);
   }, [refresh]);
   const send = async (id) => {
+    // Only send after an explicit admin action; the API rotates and dispatches a fresh secure link.
     setSending(id);
     setError('');
     try {

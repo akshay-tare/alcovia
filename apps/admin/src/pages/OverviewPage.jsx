@@ -15,6 +15,7 @@ import {
 import { TablePagination, useTablePagination } from '../components/TablePagination.jsx';
 
 const stageColor = (name) => {
+  // Match the same state colors used by tables and badges throughout Admin.
   const stage = String(name || '').toLowerCase();
   if (stage === 'active') return '#16834a';
   if (stage.includes('attention') || stage.includes('failed')) return '#b4233e';
@@ -24,6 +25,7 @@ const stageColor = (name) => {
 };
 
 const nextAction = (stage) => {
+  // Translate backend lifecycle stages into a practical next step for the operator.
   if (stage === 'Parent onboarding') return 'Complete parent setup';
   if (stage === 'Student details') return 'Complete student details';
   if (stage === 'App install') return 'Sign in to the student app';
@@ -54,11 +56,13 @@ export default function OverviewPage({
   setPage,
   setSelected,
 }) {
+  // All metric inputs come from the API; the chart geometry below only formats those records.
   const [stageFilter, setStageFilter] = React.useState('All stages');
   const stages = overview?.stages || [];
   const totalByStage = stages.reduce((sum, item) => sum + number(item.count), 0);
   const nonEmptyStages = stages.filter((item) => number(item.count) > 0);
   let stageCursor = 0;
+  // Build the stage distribution as CSS segments so the chart stays dependency-free.
   const donutBackground = totalByStage
     ? `conic-gradient(${nonEmptyStages
         .map((item) => {
@@ -76,6 +80,7 @@ export default function OverviewPage({
   );
   const chartMaximum = Math.max(4, Math.ceil(rawChartMaximum / 4) * 4);
   const hasActivity = activity.some((week) => number(week.logins) || number(week.studyLogs));
+  // Map weekly counts into the SVG viewBox, keeping a single scale for both activity lines.
   const chartPoint = (value, index) => {
     const x = activity.length < 2 ? 350 : 5 + (index * 680) / (activity.length - 1);
     const y = 170 - (number(value) / chartMaximum) * 145;
@@ -102,6 +107,7 @@ export default function OverviewPage({
   const recentStudents = visible.filter(
     (student) => stageFilter === 'All stages' || student.stage === stageFilter,
   );
+  // Reset the table page when either search or stage filtering changes the visible records.
   const pagination = useTablePagination(recentStudents, 10, `${q}|${stageFilter}`);
   const openStudent = (student) => {
     setSelected(student);

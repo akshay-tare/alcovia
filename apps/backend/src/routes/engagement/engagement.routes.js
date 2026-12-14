@@ -6,6 +6,7 @@
 
 import { createAdminEngagementController } from '../../controllers/engagement/engagement.controller.js';
 export function registerAdminEngagementRoutes(app, dependencies) {
+  // Admin can schedule sessions and manage engagement; the read-only CRO view uses scoped CRO routes.
   const controller = createAdminEngagementController(dependencies);
   app.get('/api/admin/engagement', controller.getAdminEngagement);
   app.get('/api/admin/sessions', controller.getAdminSessions);

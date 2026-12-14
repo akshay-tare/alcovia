@@ -7,6 +7,7 @@
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createStaffModels() {
+  // CRO accounts, staff sessions, and staff notifications remain separate from client identities.
   return {
     croUsers: defineCollectionModel(
       'CroUser',

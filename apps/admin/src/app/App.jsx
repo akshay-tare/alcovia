@@ -36,6 +36,7 @@ export default function App() {
       active = false;
     };
   }, []);
+  // Clear the browser session before returning to login; API authorization remains authoritative.
   const logout = () => {
     clearStaffSession();
     setStaff(null);

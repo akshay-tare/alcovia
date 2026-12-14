@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import { defineCollectionModel } from '../../database/model.factory.js';
 
 export function createMockModels() {
+  // Mock accounts and inbox messages are persistent so receiver previews survive app restarts.
   return {
     mockAccounts: defineCollectionModel(
       'MockAccount',

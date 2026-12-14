@@ -5,6 +5,7 @@
  */
 
 export function createAdminNotificationsController(dependencies) {
+  // Retry requests enqueue existing failed messages instead of generating duplicate business actions.
   const { asyncRoute, models, now, processQueue, notifyQueueFailure } = dependencies;
   const retryItems = async (items) => {
     const results = [];

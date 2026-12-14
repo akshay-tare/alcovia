@@ -21,6 +21,7 @@ export default function AutomationPage({
   saveAutomation,
   toggle,
 }) {
+  // Treat each input as an immutable settings update so React sees nested configuration changes.
   const update = (key, value) =>
     setAutomation((current) => ({ ...current, [key]: value }));
   const updateQuietHours = (key, value) =>

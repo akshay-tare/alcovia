@@ -5,6 +5,7 @@
  */
 
 export function createParentController(dependencies) {
+  // Parent dashboard data is limited to students linked to the authenticated parent identity.
   const { asyncRoute, models } = dependencies;
   const getParentDashboard = asyncRoute(async (req, res) => {
     const linkedStudent = await models.students.findOne({

@@ -17,6 +17,7 @@ import { createEngagementModels } from './engagement/engagement.model.js';
 import { createContactsModels } from './contacts/contacts.model.js';
 
 export function createModels() {
+  // Each domain owns its schema file; this object is the shared model registry injected into services.
   return {
     ...createStudentsModels(),
     ...createParentsModels(),

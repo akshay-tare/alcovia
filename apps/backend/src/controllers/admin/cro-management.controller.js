@@ -9,6 +9,7 @@ function croAssignmentFilter(name) {
 }
 
 export function createCroManagementController(dependencies) {
+  // CRO roster changes are Admin-only; assignments are reflected back onto parent/student records.
   const { asyncRoute, isEmail, isIndianPhone, models, now, randomUUID } = dependencies;
 
   const getAdminCros = asyncRoute(async (_req, res) => {

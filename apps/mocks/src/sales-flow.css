@@ -3,7 +3,7 @@
 .mobile-payment-screen {
   display: none;
 }
-/* Desktop Razorpay reference composition */
+/* Desktop checkout composition follows the supplied Razorpay reference; responsive rules follow below. */
 .sales-shell {
   border-left: 8px solid #4c88ed;
   background: #f4f4f5;

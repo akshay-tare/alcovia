@@ -36,6 +36,7 @@ const formatterOptions = {
 };
 
 const formatDateTime = (value) => {
+  // Stored timestamps are UTC; receiver screens consistently display India local time.
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? 'Time unavailable'
@@ -134,6 +135,7 @@ function LinkedMessageText({ text }) {
 }
 
 function GmailView({ messages, account, onMessageRead }) {
+  // List/detail selection stays local, while the server persists unread state across inbox reloads.
   const [selectedId, setSelectedId] = useState('');
   const [readIds, setReadIds] = useState(() => new Set());
   const ordered = [...messages].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -248,6 +250,7 @@ function GmailView({ messages, account, onMessageRead }) {
 }
 
 function WhatsAppView({ messages }) {
+  // The API returns newest-first records; reverse them for natural oldest-to-newest chat reading.
   const ordered = [...messages].reverse();
   const sender = ordered[0]?.from || 'Alcovia';
   return (
@@ -294,6 +297,7 @@ function WhatsAppView({ messages }) {
 }
 
 function MessagesView({ messages, account }) {
+  // SMS uses the same chronological thread order with a provider-specific visual shell.
   const ordered = [...messages].reverse();
   const sender = ordered[0]?.from || 'Alcovia';
   return (

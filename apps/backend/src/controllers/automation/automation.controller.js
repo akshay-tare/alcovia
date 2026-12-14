@@ -5,6 +5,7 @@
  */
 
 export function createAdminAutomationController(dependencies) {
+  // Validate and persist automation policy before workers read it on their next scheduling pass.
   const {
     asyncRoute,
     automationNow,

@@ -27,6 +27,7 @@ export function createPaymentPipelineService(dependencies) {
     source = 'payment',
     clientUrl,
   }) {
+    // A caller-supplied key makes provider retries safe even when the first response was lost.
     const payments = models.payments;
     const existing = await payments.findOne({ idempotencyKey });
     if (existing)
@@ -58,6 +59,7 @@ export function createPaymentPipelineService(dependencies) {
           updatedAt: now(),
         };
         await payments.insertOne(payment, { session });
+        // Failed/cancelled payments are recorded, but do not start parent onboarding.
         if (status === 'captured' || status === 'trial') {
           const assignedCro =
             source === 'payment' ? await chooseCroForPayment(payment.customer, session) : cro;
@@ -99,6 +101,7 @@ export function createPaymentPipelineService(dependencies) {
       await session.endSession();
     }
 
+    // Send the CRO alert after commit so a notification never refers to rolled-back records.
     if (created?.studentId && (status === 'captured' || status === 'trial'))
       await notifyAssignedCro(created.studentId, {
         type: 'student_assigned',

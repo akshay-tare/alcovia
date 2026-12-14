@@ -33,10 +33,12 @@ import FlowProgress from '../shared/components/FlowProgress.jsx';
 import ParentOnboardingForm from '../features/onboarding/pages/ParentOnboardingForm.jsx';
 import ClientScreens from './ClientRouteView.jsx';
 const nationalMobile = (value) => {
+  // Compare national numbers consistently whether an API value includes India's country code or not.
   const digits = String(value || '').replace(/\D/g, '');
   return digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
 };
 function App() {
+  // The URL chooses the current screen; React state advances steps without changing secure-link URLs.
   const location = useLocation();
   const navigate = useNavigate();
   const pathname = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
@@ -72,6 +74,7 @@ function App() {
     sessionStorage.setItem('alcovia:saved', String(value));
   };
   const signOutStudent = () => {
+    // Clear only student credentials and return to the public login route.
     sessionStorage.removeItem('alcovia:auth-token');
     sessionStorage.removeItem('alcovia:app-access-token');
     setDashboard(null);
@@ -111,6 +114,7 @@ function App() {
     'Complete',
   ];
   const pick = (v) => {
+    // Multi-step onboarding and first-login journeys stay on their entry URL by design.
     if (parentFlow.includes(view) && parentFlow.includes(v)) {
       setView(v);
       return;
@@ -328,6 +332,7 @@ function App() {
     }));
   };
   const loadQuestionFlow = async () => {
+    // The backend selects the currently published flow and resumes from saved answers.
     const data = await apiRequest('/api/student/question-flow');
     setQuestionNode(data.question || null);
     setQuestionAnswer(
@@ -336,6 +341,7 @@ function App() {
     setView(data.completed ? 'Today' : 'Question flow');
   };
   const submitQuestionAnswer = async () => {
+    // Store each response immediately so a refresh or later login resumes at the correct branch.
     if (!questionNode) return;
     setError('');
     setBusy(true);
@@ -384,6 +390,7 @@ function App() {
     };
   }, [view]);
   const submitParent = async (e) => {
+    // Parent details are submitted before student details, matching the server's staged onboarding state.
     e.preventDefault();
     setError('');
     setBusy(true);
@@ -404,6 +411,7 @@ function App() {
     }
   };
   const submitStudent = async (e) => {
+    // Completing the parent form creates app-access links for both family members on the backend.
     e.preventDefault();
     setError('');
     setBusy(true);
@@ -499,6 +507,7 @@ function App() {
     }
   };
   const verifyStudentOtp = async (e) => {
+    // First login may return the student to the published question flow before opening the app home.
     e.preventDefault();
     setError('');
     setBusy(true);
@@ -592,6 +601,7 @@ function App() {
     </>
   );
   const continueOnWeb = async () => {
+    // Reuse a valid parent session on this device; otherwise carry role and phone into normal OTP login.
     const phone = stored('Login Mobile') || nationalMobile(parentPhone);
     sessionStorage.removeItem('alcovia:app-access-token');
     setLoginRole('parent');

@@ -6,6 +6,7 @@
 
 import { createAdminAutomationController } from '../../controllers/automation/automation.controller.js';
 export function registerAdminAutomationRoutes(app, dependencies) {
+  // Configuration and simulator routes are Admin-only and persist their state in MongoDB.
   const controller = createAdminAutomationController(dependencies);
   app.get('/api/admin/settings', controller.getAdminSettings);
   app.patch('/api/admin/settings', controller.patchAdminSettings);

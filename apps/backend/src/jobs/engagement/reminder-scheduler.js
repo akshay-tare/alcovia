@@ -22,6 +22,7 @@ export function createReminderScheduler(dependencies) {
     staffNotificationBus,
   } = dependencies;
   async function scheduleParentReminders() {
+    // Parent setup reminders use stage, pause, completion, interval, and quiet-hour state as eligibility rules.
     const settings = await getSettings(models),
       currentTime = automationNow(settings);
     const intervalHours = Math.max(1, Math.min(168, Number(settings.reminderIntervalHours) || 4));
@@ -303,6 +304,7 @@ export function createReminderScheduler(dependencies) {
     }
   }
   async function scheduleAppInstallReminders() {
+    // App install follow-ups stop at first login and share the same persisted dedupe protection as parent reminders.
     const settings = await getSettings(models),
       currentTime = automationNow(settings);
     const intervalHours = Math.max(1, Math.min(168, Number(settings.reminderIntervalHours) || 4));
@@ -659,6 +661,7 @@ export function createReminderScheduler(dependencies) {
       );
   }
   async function scheduleEngagementNudges() {
+    // Daily nudges use IST day keys so a second worker run cannot enqueue a duplicate for that student/day.
     const settings = await getSettings(models),
       currentTime = automationNow(settings),
       dayKey = istDayKey(currentTime),
@@ -1030,6 +1033,7 @@ export function createReminderScheduler(dependencies) {
     }
   }
   async function scheduleMentorSessions() {
+    // Upcoming and missed session alerts are keyed to session/status to stay idempotent across scheduler restarts.
     const settings = await getSettings(models),
       currentTime = automationNow(settings),
       configuredThreshold = Number(settings.sessionReminderHours),

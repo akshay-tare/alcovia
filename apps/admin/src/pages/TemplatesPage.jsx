@@ -46,6 +46,7 @@ const templateSample = {
 };
 
 function renderMessageWithLinks(value) {
+  // Render URL placeholders as real links in the preview while leaving template text untouched.
   const parts = String(value || '').split(/(https?:\/\/[^\s<>()]+)/gi);
   return parts.map((part, index) => {
     if (!/^https?:\/\//i.test(part)) return part;
@@ -89,6 +90,7 @@ const channelInfo = {
   },
 };
 export function TemplatesPage() {
+  // Keep the selected template and working draft separate so edits are not mistaken for saved data.
   const [templates, setTemplates] = React.useState([]),
     [selected, setSelected] = React.useState(''),
     [channel, setChannel] = React.useState('whatsapp'),
@@ -122,6 +124,7 @@ export function TemplatesPage() {
     if (current && !draft) setDraft(structuredClone(current));
   }, [current, draft]);
   const patchDraft = (update) => {
+    // Editing always creates a new local object; persistence happens only through Save.
     setDraft((value) => ({
       ...value,
       ...update,

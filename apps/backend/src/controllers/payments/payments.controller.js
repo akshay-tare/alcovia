@@ -10,6 +10,7 @@ import {
 } from '../../services/contacts/contact-issues.service.js';
 
 export function createPaymentController(dependencies) {
+  // Convert the simulated checkout payload into the same idempotent pipeline used by payment events.
   const {
     asyncRoute,
     clientBaseUrl,

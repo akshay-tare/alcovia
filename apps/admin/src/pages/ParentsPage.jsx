@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 
 export default function ParentsPage(props) {
+  // Parent rows include linked students; CRO sessions receive only their assigned families.
   const {
     staff,
     onLogout,

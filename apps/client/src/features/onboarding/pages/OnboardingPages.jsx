@@ -30,6 +30,7 @@ import Brand from '../../../shared/components/Brand.jsx';
 import { istDayKey } from '../../../shared/services/api.js';
 
 function pasteOtp(event, setOtp) {
+  // Mobile browsers often paste a full code into one box; fan its digits out across all six inputs.
   const pastedDigits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
   if (!pastedDigits) return;
 

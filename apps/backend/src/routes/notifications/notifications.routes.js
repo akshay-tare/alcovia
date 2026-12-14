@@ -6,6 +6,7 @@
 
 import { createAdminNotificationsController } from '../../controllers/notifications/notifications.controller.js';
 export function registerAdminNotificationsRoutes(app, dependencies) {
+  // Admin retry endpoints control outbound notification delivery; staff bell state has dedicated read routes.
   const controller = createAdminNotificationsController(dependencies);
   app.get('/api/admin/staff-notifications', controller.getAdminStaffNotifications);
   app.post('/api/admin/notifications/retry-failed', controller.postAdminNotificationsRetryFailed);

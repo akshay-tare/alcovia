@@ -5,6 +5,7 @@
  */
 
 export function createOnboardingController(dependencies) {
+  // Secure-link handlers advance one onboarding stage at a time and reject expired or already-completed links.
   const {
     asyncRoute,
     client,

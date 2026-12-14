@@ -9,6 +9,7 @@ import { TablePagination, useTablePagination } from '../components/TablePaginati
 import React from 'react';
 import { CalendarClock, Plus } from 'lucide-react';
 function AdminEngagementPage() {
+  // Admin sees the full student set; CRO engagement is rendered separately from scoped data.
   const [data, setData] = React.useState(null),
     [students, setStudents] = React.useState([]),
     [form, setForm] = React.useState({
@@ -47,6 +48,7 @@ function AdminEngagementPage() {
     return () => clearInterval(timer);
   }, [refresh]);
   const createSession = async (event) => {
+    // Session creation also schedules reminders server-side, so refresh from persisted records.
     event.preventDefault();
     setBusy(true);
     setNote('');
@@ -74,6 +76,7 @@ function AdminEngagementPage() {
     }
   };
   const updateSession = async (session, status) => {
+    // Resolving a missed session updates its lifecycle and clears the related escalation.
     setBusy(true);
     setNote('');
     try {

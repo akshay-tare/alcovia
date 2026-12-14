@@ -5,6 +5,7 @@
  */
 
 export function createAdminTemplatesController(dependencies) {
+  // Protect built-in system templates while allowing Admin-managed communication templates to be edited.
   const { asyncRoute, models, now, randomUUID } = dependencies;
   const getAdminTemplates = asyncRoute(async (_req, res) => {
     const templates = await models.messageTemplates.find({ systemOnly: { $ne: true } }).exec();

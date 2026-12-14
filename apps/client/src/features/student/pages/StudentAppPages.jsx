@@ -64,6 +64,7 @@ export default function StudentAppPages(props) {
     verifyStudentOtp,
     view,
   } = props;
+  // Compute charts and streaks from saved logs, using IST day keys to match the backend schedule.
   const logs = dashboard?.logs || [];
   const week = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
@@ -81,6 +82,7 @@ export default function StudentAppPages(props) {
     };
   });
   const weekMinutes = week.reduce((total, day) => total + day.minutes, 0);
+  // Avoid a zero-height graph when the student has not logged any study time this week.
   const weekMaximum = Math.max(1, ...week.map((day) => day.minutes));
   const loggedDays = new Set(logs.map((log) => istDayKey(log.createdAt)));
   const shiftDay = (dayKey, offset) => {

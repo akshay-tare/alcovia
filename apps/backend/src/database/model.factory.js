@@ -9,6 +9,7 @@ import mongoose from 'mongoose';
 const { Schema } = mongoose;
 
 export function defineCollectionModel(modelName, collectionName, fields = {}, indexes = []) {
+  // Keep the Mongo collection names stable while giving each domain a typed Mongoose model.
   const schema = new Schema(
     {
       _id: { type: Schema.Types.Mixed, required: true },
@@ -28,6 +29,7 @@ export function defineCollectionModel(modelName, collectionName, fields = {}, in
 
   for (const [keys, options = {}] of indexes) schema.index(keys, options);
 
+  // These small wrappers keep the existing service API while using Mongoose sessions and lean reads.
   schema.statics.insertOne = async function insertOne(document, options = {}) {
     const created = await new this(document).save(options);
     return { acknowledged: true, insertedId: created._id };

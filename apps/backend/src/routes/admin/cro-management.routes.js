@@ -7,6 +7,7 @@
 import { createCroManagementController } from '../../controllers/admin/cro-management.controller.js';
 
 export function registerCroManagementRoutes(app, dependencies) {
+  // CRO roster mutations stay under Admin authentication; CRO self-service routes live in cro.routes.js.
   const controller = createCroManagementController(dependencies);
   app.get('/api/admin/cros', controller.getAdminCros);
   app.post('/api/admin/cros', controller.postAdminCros);
