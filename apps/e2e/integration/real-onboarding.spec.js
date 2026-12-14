@@ -31,6 +31,9 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   const inbox = await page.context().newPage();
   await inbox.goto('/');
   await inbox.getByRole('button', { name: 'SMS', exact: true }).click();
+  // All accounts is the default receiver view; scope this journey to the
+  // account created by this checkout so seeded messages cannot match its link.
+  await inbox.locator('.account-bar select').selectOption(parentPhone);
   const secureLink = inbox.getByRole('link', { name: 'Continue securely' });
   await expect(secureLink).toBeVisible();
   const onboardingUrl = await secureLink.getAttribute('href');
