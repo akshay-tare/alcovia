@@ -23,7 +23,7 @@ import {
   Trash2,
   Video,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const formatterOptions = {
   day: '2-digit',
@@ -58,6 +58,35 @@ const formatDateHeading = (value) => {
         timeZone: 'Asia/Kolkata',
       });
 };
+
+function useAutoScrollToLatest(scrollContainerRef, messages, account) {
+  const isPinnedToLatest = useRef(true);
+  const previousAccount = useRef(account);
+  const latestMessageId = messages.at(-1)?._id;
+
+  // Position the thread after layout so opening an inbox starts at its newest message.
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (previousAccount.current !== account) {
+      previousAccount.current = account;
+      isPinnedToLatest.current = true;
+    }
+
+    if (isPinnedToLatest.current && messages.length) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [account, latestMessageId, messages.length, scrollContainerRef]);
+
+  // Follow newly delivered items only while the reader was already at the bottom.
+  return () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    isPinnedToLatest.current =
+      container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+  };
+}
 
 function AccountBar({ account, accounts, channel, setAccount, setTab }) {
   return (
@@ -249,9 +278,11 @@ function GmailView({ messages, account, onMessageRead }) {
   );
 }
 
-function WhatsAppView({ messages }) {
+function WhatsAppView({ messages, account }) {
   // The API returns newest-first records; reverse them for natural oldest-to-newest chat reading.
   const ordered = [...messages].reverse();
+  const wallRef = useRef(null);
+  const handleWallScroll = useAutoScrollToLatest(wallRef, ordered, account);
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="whatsapp-app" aria-label="WhatsApp inbox preview">
@@ -268,7 +299,7 @@ function WhatsAppView({ messages }) {
             <MoreVertical />
           </div>
         </header>
-        <div className="wa-wall">
+        <div className="wa-wall" ref={wallRef} onScroll={handleWallScroll}>
           <div className="provider-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
           {ordered.map((message) => (
             <article className="wa-bubble" key={message._id}>
@@ -299,6 +330,8 @@ function WhatsAppView({ messages }) {
 function MessagesView({ messages, account }) {
   // SMS uses the same chronological thread order with a provider-specific visual shell.
   const ordered = [...messages].reverse();
+  const wallRef = useRef(null);
+  const handleWallScroll = useAutoScrollToLatest(wallRef, ordered, account);
   const sender = ordered[0]?.from || 'Alcovia';
   return (
     <section className="imessage-app" aria-label="Messages inbox preview">
@@ -308,7 +341,7 @@ function MessagesView({ messages, account }) {
           <b>{sender}</b>
           <small>{account}</small>
         </header>
-        <div className="imessage-wall">
+        <div className="imessage-wall" ref={wallRef} onScroll={handleWallScroll}>
           <div className="imessage-date">{formatDateHeading(ordered.at(-1)?.createdAt)}</div>
           {ordered.map((message) => (
             <article className="imessage-bubble" key={message._id}>
@@ -397,7 +430,7 @@ export default function InboxPage({
               onMessageRead={markMessagesRead}
             />
           ) : channel === 'WhatsApp' ? (
-            <WhatsAppView messages={messages} />
+            <WhatsAppView messages={messages} account={account} />
           ) : (
             <MessagesView messages={messages} account={account} />
           )

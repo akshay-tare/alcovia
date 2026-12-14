@@ -999,3 +999,53 @@ body {
 @media (max-width: 620px) {
   .inbox-layout { height: calc(100vh - 60px); padding: 12px 8px 6px; }
 }
+
+/* Keep long inboxes inside their app window so message history scrolls in place. */
+.mock-app-inbox {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .mock-main {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .inbox-layout {
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.mock-app-inbox .inbox-card.provider-card { overflow: hidden; }
+.mock-app-inbox .gmail-workspace,
+.mock-app-inbox .gmail-inbox-table,
+.mock-app-inbox .gmail-message,
+.mock-app-inbox .wa-thread,
+.mock-app-inbox .imessage-thread { min-height: 0; }
+.mock-app-inbox .gmail-inbox-table,
+.mock-app-inbox .gmail-message,
+.mock-app-inbox .wa-wall,
+.mock-app-inbox .imessage-wall {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c2ccd2 transparent;
+}
+.mock-app-inbox .gmail-inbox-table::-webkit-scrollbar,
+.mock-app-inbox .gmail-message::-webkit-scrollbar,
+.mock-app-inbox .wa-wall::-webkit-scrollbar,
+.mock-app-inbox .imessage-wall::-webkit-scrollbar { width: 7px; }
+.mock-app-inbox .gmail-inbox-table::-webkit-scrollbar-thumb,
+.mock-app-inbox .gmail-message::-webkit-scrollbar-thumb,
+.mock-app-inbox .wa-wall::-webkit-scrollbar-thumb,
+.mock-app-inbox .imessage-wall::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #c2ccd2;
+  background-clip: padding-box;
+}

@@ -275,7 +275,7 @@ function App() {
   return tab === 'Sales page' ? (
     salesPage
   ) : (
-    <div className="mock-app">
+    <div className={`mock-app ${tab !== 'Payments' ? 'mock-app-inbox' : ''}`}>
       {nav}
       <main className="mock-main">
         <header className="mock-top">
