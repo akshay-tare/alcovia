@@ -23,7 +23,8 @@
   object-position: left center;
 }
 .payments-layout {
-  max-width: 1200px;
+  width: min(1260px, 100%);
+  max-width: none;
   margin: 28px auto;
   padding: 0 24px 40px;
 }
@@ -70,11 +71,37 @@
   margin-bottom: 17px;
 }
 .payment-stats > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   background: #fff;
   border: 1px solid #dce4e9;
   border-radius: 13px;
   padding: 16px;
 }
+.payment-stats .payment-stat-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  line-height: 0;
+}
+.payment-stat-icon svg { display: block; flex: 0 0 auto; }
+.payment-stat-icon.collected {
+  color: #087b55;
+  background: #e8f6ef;
+}
+.payment-stat-icon.pending {
+  color: #a96800;
+  background: #fff3d7;
+}
+.payment-stat-icon.failed {
+  color: #bd2944;
+  background: #fde9ed;
+}
+.payment-stat-copy { min-width: 0; }
 .payment-stats small,
 .payment-stats b,
 .payment-stats span {
@@ -179,6 +206,62 @@
   background: #fbe9e9;
   color: #a63d42;
 }
+.payments-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid #e9eef1;
+  color: #77858e;
+  font-size: 11px;
+}
+.payments-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.payments-pagination-controls > label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 5px;
+}
+.payments-pagination-controls select,
+.payments-pagination-controls button {
+  height: 32px;
+  min-width: 32px;
+  border: 1px solid #d5e0e6;
+  border-radius: 8px;
+  background: #fff;
+  color: #385466;
+  font: 600 11px 'DM Sans';
+}
+.payments-pagination-controls select {
+  padding: 0 7px;
+}
+.payments-pagination-controls button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.payments-pagination-controls button:disabled {
+  color: #aebbc2;
+  cursor: not-allowed;
+}
+.payments-pagination-controls button.active {
+  border-color: #06394d;
+  background: #06394d;
+  color: #fff;
+}
+.payments-page-number {
+  display: contents;
+}
+.payments-pagination-ellipsis {
+  padding: 0 3px;
+  color: #82919a;
+}
 .sales-main .pay-intro {
   display: block;
 }
@@ -205,6 +288,10 @@
   }
   .payment-stats {
     grid-template-columns: 1fr;
+  }
+  .payments-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
   .sales-main .payment-layout {
     grid-template-columns: 1fr;

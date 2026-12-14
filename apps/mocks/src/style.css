@@ -23,13 +23,20 @@ body {
   display: flex;
 }
 .mock-nav {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   width: 238px;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   background: white;
   border-right: 1px solid #dfe5e9;
   padding: 24px 15px;
   display: flex;
   flex-direction: column;
   flex: none;
+  z-index: 2;
 }
 .mock-brand {
   display: flex;
