@@ -77,6 +77,9 @@ body {
   background: #edf4f6;
   color: #06465c;
 }
+.mock-nav > button.mock-nav-payments > svg { color: #5977d5; }
+.mock-nav > button.mock-nav-email > svg { color: #e44b4b; }
+.mock-nav > button.mock-nav-sms > svg { color: #3478d4; }
 .mock-nav > button i {
   margin-left: auto;
   width: 19px;
@@ -403,6 +406,38 @@ body {
 .channel-logo.whatsapp {
   background: #e6f5ea;
   color: #218b51;
+}
+.mock-whatsapp-icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.mock-whatsapp-icon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  transform: scale(0.642857);
+  transform-origin: top left;
+  background-image: url('/social-icons.png');
+  background-repeat: no-repeat;
+  background-size: 60px 86px;
+  background-position: 0 -57px;
+}
+.channel-logo.whatsapp .mock-whatsapp-icon {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+}
+.channel-logo.whatsapp .mock-whatsapp-icon::before {
+  width: 30px;
+  height: 30px;
+  transform: none;
+  background-size: 62.86px 90px;
+  background-position: 0 -60px;
 }
 .inbox-head h1 {
   font: 800 22px Manrope;
