@@ -37,6 +37,54 @@ body {
   padding: 24px 14px 18px;
   display: flex;
   flex-direction: column;
+  transition: width 180ms ease, padding 180ms ease;
+}
+.workspace-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.sidebar-collapsed .sidebar {
+  width: 68px;
+  padding-right: 9px;
+  padding-left: 9px;
+}
+.sidebar-collapsed .sidebar .brand {
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  margin: 0 auto 38px;
+  flex: none;
+}
+.sidebar-collapsed .sidebar .brand img {
+  width: 140px !important;
+  height: 47px !important;
+  display: block;
+  flex: none;
+  max-width: none;
+  object-fit: contain;
+  object-position: left center;
+}
+.sidebar-collapsed .sidebar .workspace,
+.sidebar-collapsed .sidebar nav button em,
+.sidebar-collapsed .sidebar-foot > div:nth-child(2) {
+  display: none;
+}
+.sidebar-collapsed .workspace-row {
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.sidebar-collapsed .sidebar nav button {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  font-size: 0;
+}
+.sidebar-collapsed .sidebar nav button svg {
+  flex: none;
 }
 .brand {
   display: flex;
@@ -152,6 +200,39 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 30px;
+}
+.sidebar-toggle {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5ea;
+  border-radius: 9px;
+  background: #fff;
+  color: #345064;
+  cursor: pointer;
+}
+.workspace-row .workspace {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 0 2px 0 6px;
+}
+.workspace-row .workspace span {
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sidebar-toggle:hover {
+  background: #f1f6f8;
+  color: #06374a;
+}
+.sidebar-toggle:focus-visible {
+  outline: 3px solid #0b768844;
+  outline-offset: 2px;
 }
 .crumb {
   font-size: 14px;
@@ -1108,7 +1189,29 @@ body {
     padding: 16px 7px;
   }
   .sidebar .brand {
-    margin: 0 0 25px;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    margin: 0 auto 25px;
+    display: block;
+    flex: none;
+  }
+  .sidebar .brand img {
+    width: 140px !important;
+    height: 47px !important;
+    display: block;
+    flex: none;
+    max-width: none;
+    object-fit: contain;
+    object-position: left center;
+  }
+  .workspace-row {
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .sidebar-toggle {
+    width: 34px;
+    padding: 0;
   }
   .brand span,
   .workspace,
