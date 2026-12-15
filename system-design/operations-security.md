@@ -62,6 +62,12 @@ The backend reads `apps/backend/.env` (see `.env.example`). Compose overrides th
 
 Keep real credentials in the deployment secret/environment UI, not in Git or documentation. Use a long random Admin password in any shared environment. Rotate it by updating the deployment environment and restarting the backend.
 
+### Production client links
+
+In Coolify, set `CLIENT_URL` to the public Client origin (for this deployment, `https://alcovia-app.passifle.com`) and redeploy the Compose service. Compose defaults to `http://localhost:5173` for local use. The backend uses this origin for new onboarding and app-access links.
+
+Previously sent messages keep the URL saved when they were created. After redeploying, send a fresh onboarding link from Admin for any affected pending family.
+
 ## Startup and health
 
 Startup sequence:
