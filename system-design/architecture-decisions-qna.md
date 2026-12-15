@@ -1,6 +1,6 @@
-# Architecture decisions and interview Q&A
+# Architecture decisions and Q&A
 
-Use this guide to explain the Alcovia build in a review or Loom. Start with the short answer, then use the trade-off and implementation details if asked. The current build simulates payments and message delivery. Future changes below are proposals, not deployed features.
+This is a reference for understanding the Alcovia architecture: why we chose each approach, how it works, its trade-offs, and how it could evolve. Use it during development, onboarding, design reviews or operational planning. The current build simulates payments and message delivery. Future changes below are proposals, not deployed features.
 
 **Read alongside:** [Architecture](architecture.md) · [Workflows](workflows.md) · [Data model](data-model.md) · [Operations](operations-security.md) · [Assignment walkthrough](../docs/assignment-implementation-walkthrough.md)
 
@@ -13,7 +13,7 @@ Use this guide to explain the Alcovia build in a review or Loom. Start with the 
 5. [Adaptive onboarding and AI](#5-adaptive-onboarding-and-ai)
 6. [Scale and live changes](#6-scale-and-live-changes)
 7. [Product and operations](#7-product-and-operations)
-8. [Assignment coverage and Loom](#8-assignment-coverage-and-loom)
+8. [Appendix: Assignment coverage and Loom](#8-appendix-assignment-coverage-and-loom)
 
 ## 1. Stack and boundaries
 
@@ -331,9 +331,9 @@ Measure captured payment to parent submission, first student login and question 
 
 Mocks and the Simulator make the end to end behavior reviewable. A real launch needs provider contracts, consent and retention policies, production monitoring, backups, security review and load testing.
 
-## 8. Assignment coverage and Loom
+## 8. Appendix: Assignment coverage and Loom
 
-The [assignment PDF](../assets/Founding%20Engineer%20Alcovia%20Take%20Home%20Assignment.pdf) asks for a working build and a 10–15 minute Loom. It emphasizes reliability, system design, product judgment, operability and the choice of rules versus AI. The Q&A is supplementary interview preparation; the assignment does not require a separate design document.
+The [assignment PDF](../assets/Founding%20Engineer%20Alcovia%20Take%20Home%20Assignment.pdf) asks for a working build and a 10–15 minute Loom. It emphasizes reliability, system design, product judgment, operability and the choice of rules versus AI. This appendix maps the general architecture reference to the original assignment.
 
 | Assignment stage      | What to demonstrate                                                        | Decision to explain                                      |
 | --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
