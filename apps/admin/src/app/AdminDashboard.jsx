@@ -384,11 +384,21 @@ function AdminDashboard({ staff, onLogout }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not update the simulator clock.');
       setSimulator(data);
-      const latest = await staffFetch('/api/admin/simulator');
-      if (latest.ok) setSimulator(await latest.json());
+      // A refresh failure must not turn a successful clock update into an error.
+      try {
+        const latest = await staffFetch('/api/admin/simulator');
+        if (latest.ok) setSimulator(await latest.json());
+      } catch {}
       showToast('Simulator updated', 'The simulation clock has been updated.');
+      return true;
     } catch (error) {
+      // The clock may have moved before a downstream scheduler failed.
+      try {
+        const latest = await staffFetch('/api/admin/simulator');
+        if (latest.ok) setSimulator(await latest.json());
+      } catch {}
       showToast('Could not update simulator', error.message, 'error');
+      return false;
     } finally {
       setSimulatorBusy(false);
     }

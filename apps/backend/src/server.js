@@ -303,14 +303,23 @@ async function notifyAssignedCro(studentId, { type, title, message }, { session,
       read: false,
       createdAt,
     });
-  await models.staffNotifications.insertMany(notifications, options);
+  // A scheduler can revisit an event after a restart or clock reset. Preserve
+  // the original read state and emit only notifications actually created now.
+  const inserted = [];
+  for (const notification of notifications) {
+    const { _id, ...fields } = notification;
+    const result = await models.staffNotifications.updateOne(
+      { _id }, { $setOnInsert: fields }, { ...options, upsert: true },
+    );
+    if (result.upsertedCount) inserted.push(notification);
+  }
   if (!session)
-    for (const notification of notifications)
+    for (const notification of inserted)
       staffNotificationBus.emit(
         notification.audience === 'admin' ? 'admin' : `cro:${notification.croId}`,
         notification,
       );
-  return notifications;
+  return inserted;
 }
 const notifyQueueFailure = (item) =>
   item.studentId

@@ -83,10 +83,13 @@ export default function SimulatorPage(props) {
     createTrial,
   } = props;
   const [tableQueries, setTableQueries] = React.useState({});
-  const [customTime, setCustomTime] = React.useState('');
+  const [customTime, setCustomTime] = React.useState(null);
   // The picker uses wall time in India regardless of the browser's timezone.
   const nextMinute = Math.floor(Math.max(Date.now(), Date.parse(simulator?.currentTime) || 0) / 60000) * 60000 + 60000;
   const minimumTime = new Date(nextMinute + 330 * 60000).toISOString().slice(0, 16);
+  // Until edited, follow the next available IST minute instead of reopening
+  // the native picker on a previously selected (possibly past) time.
+  const selectedTime = customTime ?? minimumTime;
   const filterRows = (rows, key, fields) => (rows || []).filter((item) =>
     fields.some((field) => String(field.split('.').reduce((value, part) => value?.[part], item) || '')
       .toLowerCase().includes(String(tableQueries[key] || '').toLowerCase())),
@@ -156,16 +159,18 @@ export default function SimulatorPage(props) {
             <Pause size={14} /> Reset clock
           </button>
         </div>
-        <form className="simulator-custom-time" onSubmit={(event) => {
+        <form className="simulator-custom-time" onSubmit={async (event) => {
           event.preventDefault();
-          if (customTime) simulatorAction('set', { dateTime: customTime });
+          if (selectedTime >= minimumTime && await simulatorAction('set', { dateTime: selectedTime })) {
+            setCustomTime(null);
+          }
         }}>
           <label>
             Custom date and time (IST)
-            <input type="datetime-local" required min={minimumTime} value={customTime}
+            <input type="datetime-local" required min={minimumTime} value={selectedTime}
               onChange={(event) => setCustomTime(event.target.value)} />
           </label>
-          <button className="filter" disabled={simulatorBusy || !customTime || customTime < minimumTime} type="submit">
+          <button className="filter" disabled={simulatorBusy || !selectedTime || selectedTime < minimumTime} type="submit">
             <CalendarClock size={14} /> Set time
           </button>
         </form>
