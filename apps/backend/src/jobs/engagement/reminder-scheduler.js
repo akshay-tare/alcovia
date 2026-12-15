@@ -44,6 +44,7 @@ export function createReminderScheduler(dependencies) {
       })
       .limit(500)
       .exec();
+    let quietSchedule;
     // This initial query limits work to plausible candidates. The transaction
     // below checks each record again because parent submission, pause, or another
     // scheduler tick can change eligibility after this snapshot was read.
@@ -53,28 +54,15 @@ export function createReminderScheduler(dependencies) {
         candidate.lastReminderAt || candidate.onboardingStartedAt || candidate.createdAt;
       if (!origin) continue;
       const intervalDue = new Date(new Date(origin).getTime() + intervalHours * 3600000);
-      const dueAt =
-        candidate.reminderNotBefore && candidate.reminderNotBefore > intervalDue
-          ? candidate.reminderNotBefore
-          : intervalDue;
-      if (currentTime < dueAt) continue;
-      if (await isQuietTime(settings, currentTime)) {
-        const allowedAt = await nextAllowedTime(settings, currentTime);
-        await models.students.updateOne(
-          {
-            _id: candidate._id,
-            stage: 'Parent onboarding',
-            parentSubmittedAt: null,
-            reminderCount: count,
-          },
-          {
-            $max: {
-              reminderNotBefore: allowedAt,
-            },
-          },
-        );
-        continue;
-      }
+      // Older records may have a deferred time from before outbox holds were
+      // supported. Queue at the interval and apply the window to delivery.
+      if (currentTime < intervalDue) continue;
+      // Create the outbox entry as soon as the reminder is due. Quiet hours
+      // delay delivery until the next window, while keeping it visible in Admin.
+      const quietTime = await isQuietTime(settings, currentTime);
+      const scheduledAt = quietTime
+        ? (quietSchedule ??= await nextAllowedTime(settings, currentTime))
+        : currentTime;
       const session = client.startSession();
       let emitted = [];
       try {
@@ -106,11 +94,7 @@ export function createReminderScheduler(dependencies) {
           const studentIntervalDue = new Date(
             new Date(studentOrigin).getTime() + intervalHours * 3600000,
           );
-          const studentDueAt =
-            student.reminderNotBefore && student.reminderNotBefore > studentIntervalDue
-              ? student.reminderNotBefore
-              : studentIntervalDue;
-          if (currentTime < studentDueAt || (await isQuietTime(settings, currentTime))) return;
+          if (currentTime < studentIntervalDue) return;
           if (count >= maxReminders) {
             // Claim escalation with a conditional update; only the transaction
             // that still sees the expected count creates the CRO notification.
@@ -202,7 +186,9 @@ export function createReminderScheduler(dependencies) {
             finalReminder = reminderNumber >= maxReminders;
           const update = {
             $set: {
-              lastReminderAt: currentTime,
+              // Anchor the next interval to the planned delivery, avoiding a
+              // burst of follow-ups while this one waits overnight.
+              lastReminderAt: scheduledAt,
               updatedAt: now(),
             },
             $inc: {
@@ -271,7 +257,8 @@ export function createReminderScheduler(dependencies) {
                         },
                       }
                     : null,
-                scheduledAt: currentTime,
+                scheduledAt,
+                ...(quietTime ? { holdReason: 'Outside allowed notification window' } : {}),
               },
               session,
             );
@@ -326,33 +313,18 @@ export function createReminderScheduler(dependencies) {
       })
       .limit(500)
       .exec();
+    let quietSchedule;
     for (const candidate of candidates) {
       const count = Number(candidate.appReminderCount || 0);
       const origin =
         candidate.lastAppReminderAt || candidate.appInstallStartedAt || candidate.updatedAt;
       if (!origin) continue;
       const intervalDue = new Date(new Date(origin).getTime() + intervalHours * 3600000);
-      const dueAt =
-        candidate.appReminderNotBefore && candidate.appReminderNotBefore > intervalDue
-          ? candidate.appReminderNotBefore
-          : intervalDue;
-      if (currentTime < dueAt) continue;
-      if (await isQuietTime(settings, currentTime)) {
-        await models.students.updateOne(
-          {
-            _id: candidate._id,
-            stage: 'App install',
-            firstLoginAt: null,
-            appReminderCount: count,
-          },
-          {
-            $max: {
-              appReminderNotBefore: await nextAllowedTime(settings, currentTime),
-            },
-          },
-        );
-        continue;
-      }
+      if (currentTime < intervalDue) continue;
+      const quietTime = await isQuietTime(settings, currentTime);
+      const scheduledAt = quietTime
+        ? (quietSchedule ??= await nextAllowedTime(settings, currentTime))
+        : currentTime;
       const session = client.startSession();
       let emitted = [];
       try {
@@ -380,11 +352,7 @@ export function createReminderScheduler(dependencies) {
           const installOrigin =
             student.lastAppReminderAt || student.appInstallStartedAt || student.updatedAt;
           const installDue = new Date(new Date(installOrigin).getTime() + intervalHours * 3600000);
-          const allowedDue =
-            student.appReminderNotBefore && student.appReminderNotBefore > installDue
-              ? student.appReminderNotBefore
-              : installDue;
-          if (currentTime < allowedDue || (await isQuietTime(settings, currentTime))) return;
+          if (currentTime < installDue) return;
           const parent = {
             name: student.parentName || 'Parent',
             email: normalizeEmail(student.parentEmail),
@@ -462,7 +430,7 @@ export function createReminderScheduler(dependencies) {
           const reminderNumber = count + 1,
             finalReminder = reminderNumber >= maxReminders;
           const set = {
-            lastAppReminderAt: currentTime,
+            lastAppReminderAt: scheduledAt,
             updatedAt: now(),
           };
           if (finalReminder) set.appReminderEscalatedAt = currentTime;
@@ -535,7 +503,8 @@ export function createReminderScheduler(dependencies) {
                         },
                       }
                     : null,
-                scheduledAt: currentTime,
+                scheduledAt,
+                ...(quietTime ? { holdReason: 'Outside allowed notification window' } : {}),
               },
               session,
             );

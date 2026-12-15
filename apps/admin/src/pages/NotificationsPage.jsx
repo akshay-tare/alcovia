@@ -103,12 +103,16 @@ export default function NotificationsPage(props) {
   });
   const pagination = useTablePagination(filteredNotifications, 10, `${query}|${channel}|${status}`);
   const notificationChannels = [...new Set(notifications.map((item) => item.channel).filter(Boolean))];
-  const notificationStatuses = [...new Set(notifications.map((item) => item.status).filter(Boolean))];
+  // Keep queue states available even when the current outbox has no rows in them.
+  const notificationStatuses = [...new Set([
+    'queued', 'processing', 'delivered', 'failed', 'paused', 'skipped',
+    ...notifications.map((item) => String(item.status || '').toLowerCase()).filter(Boolean),
+  ])];
   const deliveryCounts = notifications.reduce((counts, notification) => {
     const status = String(notification.status || 'queued').toLowerCase();
     if (['delivered', 'sent', 'success'].includes(status)) counts.delivered += 1;
     else if (['failed', 'error', 'bounced'].includes(status)) counts.failed += 1;
-    else counts.queued += 1;
+    else if (status === 'queued') counts.queued += 1;
     return counts;
   }, { delivered: 0, failed: 0, queued: 0 });
   const refreshNotifications = async () => {
@@ -174,7 +178,9 @@ export default function NotificationsPage(props) {
           </select>
           <select aria-label="Filter notifications by status" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option>All statuses</option>
-            {notificationStatuses.map((item) => <option key={item}>{item}</option>)}
+            {notificationStatuses.map((item) => <option key={item} value={item}>
+              {item[0].toUpperCase() + item.slice(1)}
+            </option>)}
           </select>
         </>}
       />
@@ -186,7 +192,7 @@ export default function NotificationsPage(props) {
             <th>Channel</th>
             <th>Notification</th>
             <th>Status</th>
-            <th>Sent</th>
+            <th>Scheduled / sent</th>
             <th>Attempts</th>
             <th>Details</th>
           </tr>
@@ -273,10 +279,10 @@ export default function NotificationsPage(props) {
               </td>
             </tr>
           ))}
-          {!notifications.length && (
+          {!pagination.rows.length && (
             <tr>
               <td colSpan={7} className="muted">
-                No notifications have been recorded yet.
+                {notifications.length ? 'No notifications match these filters.' : 'No notifications have been recorded yet.'}
               </td>
             </tr>
           )}

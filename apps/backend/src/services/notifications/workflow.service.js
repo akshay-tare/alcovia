@@ -654,12 +654,15 @@ export async function beginParentOnboarding(
 ) {
   const students = models.students;
   const timestamp = now();
+  // Business intervals follow the simulator clock; audit timestamps remain real.
+  const settings = await models.settings?.findOne?.({ _id: 'automation' }, session ? { session } : undefined);
+  const workflowTime = automationNow(settings, timestamp);
   await students.insertOne(
     {
       _id: studentId,
       name: studentName || 'New student',
       stage: 'Parent onboarding',
-      stageEnteredAt: timestamp,
+      stageEnteredAt: workflowTime,
       parentName: parent.name,
       parentEmail: normalizeEmail(parent.email),
       parentPhone: normalizePhone(parent.phone),
@@ -675,7 +678,7 @@ export async function beginParentOnboarding(
       appInstalledAt: null,
       firstLoginAt: null,
       reminderCount: 0,
-      onboardingStartedAt: timestamp,
+      onboardingStartedAt: workflowTime,
       createdAt: timestamp,
       updatedAt: timestamp,
     },
@@ -871,7 +874,7 @@ export async function processQueue(models, { onFailed } = {}) {
                 mockMessageId: priorMessage._id,
                 updatedAt: now(),
               },
-              $unset: { lockedAt: '' },
+              $unset: { lockedAt: '', holdReason: '' },
             },
           );
           continue;
@@ -1004,6 +1007,7 @@ export async function processQueue(models, { onFailed } = {}) {
               mockMessageId: message._id,
               updatedAt: now(),
             },
+            $unset: { lockedAt: '', holdReason: '' },
           },
         );
       } catch (error) {

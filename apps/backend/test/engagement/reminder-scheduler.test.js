@@ -101,7 +101,7 @@ test('parent reminder interval, channel delivery and max-reminder escalation use
   assert.equal(croEvents[0].type, 'parent_reminder_escalation');
 });
 
-test('parent reminders due in quiet hours are deferred instead of skipped or sent at night', async () => {
+test('parent reminders due in quiet hours are queued for the next allowed window', async () => {
   const now = new Date('2026-12-14T16:30:00.000Z'); // 10:00 PM IST
   const allowedAt = new Date('2026-12-15T02:30:00.000Z');
   const student = {
@@ -116,8 +116,8 @@ test('parent reminders due in quiet hours are deferred instead of skipped or sen
     onboardingStartedAt: new Date(now.getTime() - 8 * 3600000),
     parentSubmittedAt: null,
   };
-  let deferral;
-  let queueCalls = 0;
+  let studentUpdate;
+  const queued = [];
   const scheduler = createReminderScheduler({
     automationNow: (value) => value.simulatedAt,
     client: transactionClient,
@@ -128,10 +128,14 @@ test('parent reminders due in quiet hours are deferred instead of skipped or sen
     models: {
       students: {
         find: () => queryRows([student]),
+        async findOne() { return structuredClone(student); },
         async updateOne(filter, update) {
-          deferral = { filter, update };
+          studentUpdate = { filter, update };
           return { matchedCount: 1 };
         },
+      },
+      notifications: {
+        async findOne() { return { actionUrl: 'https://client.example.com/parent-onboarding/?token=secure' }; },
       },
     },
     nextAllowedTime: async () => allowedAt,
@@ -139,15 +143,55 @@ test('parent reminders due in quiet hours are deferred instead of skipped or sen
     normalizePhone,
     notifyAssignedCro: async () => [],
     now: () => now,
-    queueNotification: async () => {
-      queueCalls++;
-    },
+    queueNotification: async (_models, item) => queued.push(item),
     staffNotificationBus: { emit() {} },
   });
   await scheduler.scheduleParentReminders();
-  assert.equal(queueCalls, 0);
-  assert.equal(deferral.update.$max.reminderNotBefore, allowedAt);
-  assert.equal(deferral.filter.reminderCount, 0);
+  assert.equal(queued.length, 3);
+  assert.ok(queued.every((item) => item.scheduledAt === allowedAt && item.holdReason));
+  assert.equal(studentUpdate.update.$set.lastReminderAt, allowedAt);
+  assert.equal(studentUpdate.update.$inc.reminderCount, 1);
+});
+
+test('app login reminders wait in the outbox during quiet hours', async () => {
+  const currentTime = new Date('2026-12-14T16:30:00.000Z');
+  const allowedAt = new Date('2026-12-15T02:30:00.000Z');
+  const student = {
+    _id: 'student-install', name: 'Riya', parentName: 'Asha',
+    parentEmail: 'asha@example.com', parentPhone: '+919876543210',
+    studentPhone: '+919876501234', stage: 'App install', source: 'payment',
+    firstLoginAt: null, appReminderCount: 0,
+    appInstallStartedAt: new Date(currentTime.getTime() - 4 * 3600000),
+  };
+  const queued = [];
+  let update;
+  const scheduler = createReminderScheduler({
+    automationNow: () => currentTime,
+    client: transactionClient,
+    getSettings: async () => ({ reminderIntervalHours: 4, maxReminders: 3 }),
+    isEmail, isIndianPhone, normalizeEmail, normalizePhone,
+    isQuietTime: async () => true,
+    nextAllowedTime: async () => allowedAt,
+    now: () => currentTime,
+    models: {
+      students: {
+        find: () => queryRows([student]),
+        async findOne() { return structuredClone(student); },
+        async updateOne(_filter, patch) { update = patch; return { matchedCount: 1 }; },
+      },
+      notifications: {
+        async findOne() { return { actionUrl: 'https://client.example.com/app-access/?token=secure' }; },
+      },
+    },
+    queueNotification: async (_models, item) => queued.push(item),
+    notifyAssignedCro: async () => [],
+    staffNotificationBus: { emit() {} },
+  });
+  await scheduler.scheduleAppInstallReminders();
+  assert.equal(queued.length, 5);
+  assert.ok(queued.every((item) => item.scheduledAt === allowedAt && item.holdReason));
+  assert.ok(queued.every((item) => item.guard === 'first-login-not-complete'));
+  assert.equal(update.$set.lastAppReminderAt, allowedAt);
 });
 
 test('missing daily study logs trigger a student nudge and escalate at the configured inactivity limit', async () => {

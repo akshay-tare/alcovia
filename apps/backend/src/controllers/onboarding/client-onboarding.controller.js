@@ -10,9 +10,11 @@ export function createOnboardingController(dependencies) {
   // Secure-link handlers advance one onboarding stage at a time and reject expired or already-completed links.
   const {
     asyncRoute,
+    automationNow,
     client,
     clientBaseUrl,
     enqueueOtp,
+    getSettings,
     hash,
     isEmail,
     isIndianPhone,
@@ -395,7 +397,9 @@ export function createOnboardingController(dependencies) {
           error:
             'This mobile number is already linked to another account. Enter a different student mobile number.',
         });
-    const installStartedAt = now();
+    const installStartedAt = automationNow && getSettings
+      ? automationNow(await getSettings(models))
+      : now();
     const parentSessionToken = makeToken();
     const parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
     const recipients = [
@@ -432,7 +436,7 @@ export function createOnboardingController(dependencies) {
               stageEnteredAt: installStartedAt,
               appInstallStartedAt: installStartedAt,
               appReminderCount: 0,
-              updatedAt: installStartedAt,
+              updatedAt: now(),
             },
           },
           {
