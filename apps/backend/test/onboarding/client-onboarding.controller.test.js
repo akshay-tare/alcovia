@@ -158,6 +158,40 @@ test('a verified link alone cannot submit from another browser', async () => {
   assert.equal(res.statusCode, 403);
 });
 
+test('student onboarding rejects missing, invalid and already registered mobile numbers', async () => {
+  const student = { _id: 'child', parentPhone: '+919876543210', parentSubmittedAt: new Date() };
+  const controller = createOnboardingController({
+    asyncRoute,
+    hash,
+    isIndianPhone,
+    normalizePhone,
+    now: () => new Date(),
+    validToken: async () => ({ _id: 'token', studentId: 'child', verifiedAt: new Date() }),
+    models: {
+      sessions: { findOne: async () => ({ _id: 'grant' }) },
+      students: { findOne: async (filter) => (filter._id?.$ne ? { _id: 'other' } : student) },
+    },
+  });
+  for (const [phone, status] of [
+    [undefined, 400],
+    ['', 400],
+    ['1234567890', 400],
+    ['9876543210', 409],
+    ['9876501234', 409],
+  ]) {
+    const res = mockResponse();
+    await controller.postOnboardingBytokenStudent(
+      {
+        params: { token: 'token' },
+        get: () => 'Bearer grant',
+        body: { name: 'Riya', grade: 'Grade 8', consent: true, phone },
+      },
+      res,
+    );
+    assert.equal(res.statusCode, status, `phone ${String(phone)}`);
+  }
+});
+
 test('parent onboarding cannot be submitted before phone verification', async () => {
   const controller = createOnboardingController({
     asyncRoute,
