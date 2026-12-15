@@ -360,7 +360,6 @@ const validToken = async (raw, flow) => {
 const tokenFromRequest = (req) => req.params.token || req.body?.token || req.query.token;
 const channelAddress = (channel, value) =>
   channel === 'email' ? normalizeEmail(value) : normalizePhone(value);
-const autoAssignCros = ['Neha Iyer', 'Rohit Mehta', 'Arjun Nair', 'Sana Khan'];
 async function chooseCroForPayment(parent, session) {
   const normalizedPhone = normalizePhone(parent.phone),
     normalizedEmail = normalizeEmail(parent.email);
@@ -384,8 +383,14 @@ async function chooseCroForPayment(parent, session) {
   );
   const assigned = (value) =>
     typeof value === 'string' && value.trim() !== '' && value !== 'Unassigned';
-  if (assigned(existing?.parentCro)) return existing.parentCro;
-  if (assigned(existing?.cro)) return existing.cro;
+  const familyCro = assigned(existing?.parentCro) ? existing.parentCro : existing?.cro;
+  // Keep a family with its existing active CRO, even when new assignments are paused.
+  if (assigned(familyCro)) {
+    const active = await models.croUsers.findOne({ name: familyCro, status: 'Active' }, { session });
+    if (active) return active.name;
+  }
+  // The counter write serializes concurrent payment transactions. Read the roster
+  // and workload in that transaction so the Admin controls govern new assignments.
   const counter = await models.settings.findOneAndUpdate(
     {
       _id: 'automation',
@@ -400,7 +405,19 @@ async function chooseCroForPayment(parent, session) {
       returnDocument: 'before',
     },
   );
-  return autoAssignCros[(Number(counter?.autoCroCounter) || 0) % autoAssignCros.length];
+  const roster = await models.croUsers.find({
+    status: 'Active',
+    autoAssignment: { $ne: false },
+  }).sort({ createdAt: 1, _id: 1 }).session(session || null).exec();
+  const available = [];
+  for (const cro of roster) {
+    const workload = await models.students.countDocuments({
+      $or: [{ cro: cro.name }, { parentCro: cro.name }, { studentCro: cro.name }],
+    }).session(session || null);
+    if (workload < (Number(cro.capacity) || 40)) available.push(cro);
+  }
+  if (!available.length) return 'Unassigned';
+  return available[(Number(counter?.autoCroCounter) || 0) % available.length].name;
 }
 async function syncPaidCroAssignments() {
   const paidStudents = await models.students
