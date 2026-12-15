@@ -1,23 +1,52 @@
-# System design
+# Alcovia system design
 
-This is an as-built guide to Alcovia’s application boundaries, data ownership, workflows, and operating limits. It is intended for engineers, operators, and reviewers.
+A guide to how the apps work together, where data lives, and what happens from payment to learning. Start with the overview if you are new to the project.
 
-> **System status:** Payments and message delivery are simulated. The backend is a single Node.js process; MongoDB is the durable store; each frontend uses its own host and proxies `/api` to the shared backend.
+## The system in one picture
 
-## Browse the design
+```mermaid
+flowchart LR
+  C[Client app] --> A[Backend API]
+  U[Admin app] --> A
+  M[Mocks app] --> A
+  A --> D[(MongoDB)]
+  A --> W[Background jobs]
+  W --> D
+  classDef app fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+  classDef service fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef data fill:#fef3c7,stroke:#b45309,color:#78350f
+  class C,U,M app
+  class A,W service
+  class D data
+```
 
-| Document                                          | What it covers                                                                |
-| ------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Architecture](architecture.md)                   | Applications, service boundaries, deployment topology, and runtime event flow |
-| [Workflows](workflows.md)                         | Payment, onboarding, notification, question, and engagement lifecycles        |
-| [Data model](data-model.md)                       | MongoDB collections, relationships, indexes, and consistency rules            |
-| [HTTP API](api.md)                                | Routes grouped by caller, authentication, and response conventions            |
-| [Operations and security](operations-security.md) | Local Docker setup, configuration, secrets, health, testing, and limitations  |
+The backend runs the API and background jobs in one process. The apps use the API to read and update data. Payments and messages are simulated by the Mocks app.
 
-For operating instructions, use the [user guide](../user-guide/README.md). For the implementation reasoning mapped to each assignment stage, see the [stage-by-stage walkthrough](../docs/assignment-implementation-walkthrough.md). For requirement-by-requirement automated coverage, see the [test matrix](../docs/requirements-test-matrix.md).
+## Reading path
 
-## Reading notes
+| Step | Document                                          | Start here when you want to…                           |
+| ---- | ------------------------------------------------- | ------------------------------------------------------ |
+| 1    | [Architecture](architecture.md)                   | Understand the apps, backend and deployment.           |
+| 2    | [Workflows](workflows.md)                         | Follow payment, onboarding, reminders and engagement.  |
+| 3    | [Data model](data-model.md)                       | Find collections, relationships and consistency rules. |
+| 4    | [API reference](api.md)                           | Find an endpoint and its access requirements.          |
+| 5    | [Operations and security](operations-security.md) | Run, inspect and secure the system.                    |
 
-- **Current limitation** means the behavior or constraint exists in the code today.
-- **Scale path** means a possible future change; it is not shipped functionality.
-- The Mocks app simulates payment, email, SMS, and WhatsApp providers. No live provider is called.
+## Other guides
+
+- [User guide](../user-guide/README.md) — operate the apps and complete user journeys.
+- [Assignment walkthrough](../docs/assignment-implementation-walkthrough.md) — see how the six stages were implemented.
+- [Requirements and test coverage](../docs/requirements-test-matrix.md) — find the checks for each requirement.
+- [Project README](../README.md) — start the local stack and open the apps.
+
+## Terms used in these docs
+
+| Term        | Meaning                                                        |
+| ----------- | -------------------------------------------------------------- |
+| CRO         | Customer Relations Officer; staff member assigned to families. |
+| OTP         | One-time code used to verify a phone or email.                 |
+| Queue       | Saved messages waiting for the backend to process them.        |
+| Replica set | MongoDB configuration required for the transactions used here. |
+| SSE         | Server-Sent Events; a live connection for staff notifications. |
+
+> The current system uses mock payment and message delivery. Live provider integrations and multi-instance job coordination are future work.

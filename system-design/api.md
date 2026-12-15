@@ -1,5 +1,26 @@
 # HTTP API reference
 
+[System design index](README.md) · [Workflows](workflows.md)
+
+## How requests are protected
+
+```mermaid
+flowchart TD
+  R[Browser request] --> P{Route type}
+  P -->|Public| V[Validate input or link / OTP]
+  P -->|Client| C[Verify parent or student session]
+  P -->|Staff| S[Verify Admin or CRO session]
+  S --> A{CRO?}
+  A -->|Yes| F[Filter by assigned students]
+  A -->|No| W[Admin workspace]
+  C --> D[Read or write MongoDB]
+  V --> D
+  F --> D
+  W --> D
+```
+
+The route tables below describe the current Express endpoints. A bearer token is sent as `Authorization: Bearer <token>`. A link token in a URL is a separate, expiring credential; avoid sharing it in logs or screenshots.
+
 The browser-facing APIs are JSON over HTTP under `/api`. The Client, Admin, and Mocks apps use relative same-origin URLs; each frontend Nginx container proxies `/api/` and `/health` to the shared backend. Bearer tokens are sent in `Authorization` headers. The API is not version-prefixed today.
 
 ## On this page
@@ -8,6 +29,7 @@ The browser-facing APIs are JSON over HTTP under `/api`. The Client, Admin, and 
 - [Public and client routes](#public-and-client-routes)
 - [Admin routes](#admin-routes)
 - [CRO routes](#cro-routes)
+- [Additional onboarding routes](#additional-onboarding-routes)
 - [Mock receiver routes](#mock-receiver-routes)
 - [Errors and conventions](#errors-and-conventions)
 
@@ -118,6 +140,13 @@ The `/api/mock/payments` payment-directory read route is registered alongside Ad
 | POST   | `/api/cro/students/:studentId/resend`         | Resend an allowed onboarding step for an assigned student.      |
 | GET    | `/api/staff/notifications/stream`             | Authenticated Admin/CRO SSE stream filtered to caller audience. |
 
+## Additional onboarding routes
+
+| Method | Route                              | Purpose                                       |
+| ------ | ---------------------------------- | --------------------------------------------- |
+| GET    | `/api/admin/onboarding`            | List onboarding journeys; Admin only.         |
+| GET    | `/api/admin/onboarding/:studentId` | Read saved answers for a student; Admin only. |
+
 ## Mock receiver routes
 
 | Method | Route                                  | Purpose                                    |
@@ -125,6 +154,8 @@ The `/api/mock/payments` payment-directory read route is registered alongside Ad
 | GET    | `/api/mock/services`                   | Read Email/SMS/WhatsApp service state.     |
 | GET    | `/api/mock/accounts?channel=...`       | List mock receiver accounts for a channel. |
 | GET    | `/api/mock/inbox/:channel?address=...` | Read a recipient's mock inbox.             |
+
+The mock app also uses `GET /api/mock/payments` for the simulated payment directory and `PATCH /api/mock/inbox/:channel/read` to mark messages read. These mock endpoints are not a production provider API.
 
 ## Errors and conventions
 
