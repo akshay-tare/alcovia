@@ -56,6 +56,8 @@ docker compose run --rm seed npm run seed:sample:remove
 
 Sample records carry a `seedType: sample` marker. Removal preserves system configuration and ordinary untagged records. Run `seed:sample` again to restore the demo data.
 
+The sample dataset includes 25 single-student families, different onboarding stages, CRO assignments, two weeks of study logs, sessions, payment states, notification history, inboxes, and attention items. Dates are generated relative to the seed time. To replace an older sample dataset or refresh the two-week window, run the removal command before seeding again.
+
 ## Project notes
 
 - Payments and email, SMS, and WhatsApp delivery are simulated in the Mocks app.

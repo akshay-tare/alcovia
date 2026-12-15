@@ -29,6 +29,8 @@ Open the Client at <a href="http://localhost:5173" target="_blank" rel="noopener
 
 Demo data is off by default. To seed demo parents, students, CROs, payments and inbox messages, set `SEED_SAMPLE_DATA=true` in the root `.env` before starting. To remove only the demo records later, run `docker compose run --rm seed npm run seed:sample:remove`. Required templates, automation settings, and the question flow are preserved.
 
+The sample families include pending setup, app installation and active students. Study logs cover the 14 days before seeding, with missed days, upcoming and missed sessions, notification deliveries and follow-ups. Remove and reseed the sample data to refresh the dates.
+
 The deployed domains are listed in the root README. Use a fresh deployment's configured Admin credentials; local defaults are also documented there. Never put production credentials into this guide or Git.
 
 ## 2. Choose the right entry point
