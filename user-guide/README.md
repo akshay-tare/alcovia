@@ -19,13 +19,13 @@ This guide explains how to run the local app, use each workspace, complete paren
 
 ## 1. Start the apps
 
-Install and start Docker Desktop, open a terminal in the repository root, then run:
+Install and start <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">Docker Desktop</a>, open a terminal in the repository root, then run:
 
 ```sh
 docker compose up -d --build
 ```
 
-Open the Client at `http://localhost:5173`, Admin at `http://localhost:5174`, Mocks at `http://localhost:5175`, and API health at `http://localhost:3000/health`. Docker Compose starts MongoDB, required system configuration, the backend, and the three web apps. Stop them with `docker compose down`.
+Open the Client at <a href="http://localhost:5173" target="_blank" rel="noopener noreferrer">localhost:5173</a>, Admin at <a href="http://localhost:5174" target="_blank" rel="noopener noreferrer">localhost:5174</a>, Mocks at <a href="http://localhost:5175" target="_blank" rel="noopener noreferrer">localhost:5175</a>, and API health at <a href="http://localhost:3000/health" target="_blank" rel="noopener noreferrer">localhost:3000/health</a>. Docker Compose starts MongoDB, required system configuration, the backend, and the three web apps. Stop them with `docker compose down`.
 
 Demo data is off by default. To seed demo parents, students, CROs, payments and inbox messages, set `SEED_SAMPLE_DATA=true` in the root `.env` before starting. To remove only the demo records later, run `docker compose run --rm seed npm run seed:sample:remove`. Required templates, automation settings, and the question flow are preserved.
 
