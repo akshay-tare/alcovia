@@ -40,7 +40,8 @@ test('student profile submission queues app links for parent and student and tra
   };
   const models = {
     students: {
-      async findOne() {
+      async findOne(filter) {
+        if (filter?._id?.$ne) return null;
         return structuredClone(student);
       },
       async updateOne(filter, update) {

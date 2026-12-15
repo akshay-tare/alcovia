@@ -59,7 +59,7 @@ stateDiagram-v2
   Active --> QuestionsComplete: published question flow completed
 ```
 
-The parent data step advances the pipeline to `Student details`. The student details step requires name, grade, consent, and an optional valid Indian student mobile. In one transaction it advances the student to `App install`, completes the onboarding token, creates parent session/access records, queues parent and (if supplied) student app-access messages, and stores staff notifications.
+The parent data step advances the pipeline to `Student details`. The student details step requires name, grade, consent, and a valid Indian student mobile not linked to another account. In one transaction it advances the student to `App install`, completes the onboarding token, creates parent session/access records, queues parent and student app-access messages, and stores staff notifications. A signed-in parent can later update a linked student's mobile from the student profile. The update revokes that student's sessions, login codes, and app-access links.
 
 After the form, both the parent and student receive an app-access link when a student number is supplied. Those links identify a role and phone number and expire after 90 days. Continue on web from the just-completed parent form can use the freshly issued parent session on that browser. Opening the app-access link on another device requires OTP, while the role and phone are preselected from the access link.
 

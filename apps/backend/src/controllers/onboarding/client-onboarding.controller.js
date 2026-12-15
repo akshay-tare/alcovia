@@ -4,6 +4,8 @@
  * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
  */
 
+import { studentPhoneInUse } from '../../services/students/student-phone.service.js';
+
 export function createOnboardingController(dependencies) {
   // Secure-link handlers advance one onboarding stage at a time and reject expired or already-completed links.
   const {
@@ -32,12 +34,14 @@ export function createOnboardingController(dependencies) {
   const hasOnboardingGrant = async (req, token) => {
     const raw = req.get?.('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!raw) return false;
-    return Boolean(await models.sessions.findOne({
-      tokenHash: hash(raw),
-      role: 'parent-onboarding',
-      onboardingTokenId: token._id,
-      expiresAt: { $gt: now() },
-    }));
+    return Boolean(
+      await models.sessions.findOne({
+        tokenHash: hash(raw),
+        role: 'parent-onboarding',
+        onboardingTokenId: token._id,
+        expiresAt: { $gt: now() },
+      }),
+    );
   };
   const getOnboardingBytoken = asyncRoute(async (req, res) => {
     // Opaque links are looked up by digest and expiry, then all later actions
@@ -362,14 +366,10 @@ export function createOnboardingController(dependencies) {
     const name = String(req.body?.name || '').trim(),
       grade = String(req.body?.grade || '').trim();
     const studentPhone = req.body?.phone ? normalizePhone(req.body.phone) : '';
-    if (
-      !name ||
-      !grade ||
-      req.body?.consent !== true ||
-      (studentPhone && !isIndianPhone(studentPhone))
-    )
+    if (!name || !grade || req.body?.consent !== true || !isIndianPhone(studentPhone))
       return res.status(400).json({
-        error: 'Enter the student name and grade and accept the parent/guardian consent.',
+        error:
+          'Enter the student name, grade and a valid Indian mobile number, and accept the parent/guardian consent.',
       });
     const student = await models.students.findOne({
       _id: token.studentId,
@@ -378,6 +378,13 @@ export function createOnboardingController(dependencies) {
       return res.status(409).json({
         error: 'Complete the parent information first.',
       });
+    if (await studentPhoneInUse(models, studentPhone, student._id, student.parentPhone))
+      return res
+        .status(409)
+        .json({
+          error:
+            'This mobile number is already linked to another account. Enter a different student mobile number.',
+        });
     const installStartedAt = now();
     const parentSessionToken = makeToken();
     const parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);

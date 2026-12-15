@@ -44,7 +44,9 @@ function App() {
   const pathname = location.pathname.endsWith('/') ? location.pathname : `${location.pathname}/`;
   const [view, setView] = useState(() => viewByRoute[pathname] || 'Today');
   const [otp, setOtp] = useState(''),
-    [loginRole, setLoginRole] = useState(() => sessionStorage.getItem('alcovia:login-role') || 'student'),
+    [loginRole, setLoginRole] = useState(
+      () => sessionStorage.getItem('alcovia:login-role') || 'student',
+    ),
     [saved, setSavedState] = useState(() => sessionStorage.getItem('alcovia:saved') === 'true'),
     [draft, setDraft] = useState(() =>
       Object.fromEntries(
@@ -106,13 +108,7 @@ function App() {
   ];
   const loginFlow = ['Student sign in', 'OTP verification'];
   const parentViews = ['Parent home', 'Parent students', 'Parent schedule', 'Parent account'];
-  const studentFlow = [
-    'Exam selection',
-    'Exam question',
-    'Interests',
-    'Question flow',
-    'Complete',
-  ];
+  const studentFlow = ['Exam selection', 'Exam question', 'Interests', 'Question flow', 'Complete'];
   const pick = (v) => {
     if (view === 'App access' && v === 'Student sign in') {
       // Keep the verified role, phone and access token for OTP on a new device.
@@ -180,7 +176,9 @@ function App() {
       return;
     }
     let active = true;
-    apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}`, { headers: onboardingHeaders() })
+    apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}`, {
+      headers: onboardingHeaders(),
+    })
       .then(async (result) => {
         if (!active) return;
         setParentPhone(result.parent.phone || '');
@@ -288,14 +286,7 @@ function App() {
       active = false;
     };
   }, [view, pathname, appAccessToken]);
-  const privateViews = [
-    'Today',
-    'Progress',
-    'Mentors',
-    'Account',
-    'Study log',
-    ...parentViews,
-  ];
+  const privateViews = ['Today', 'Progress', 'Mentors', 'Account', 'Study log', ...parentViews];
   const studentOnboardingViews = studentFlow;
   useEffect(() => {
     if (!privateViews.includes(view) && !studentOnboardingViews.includes(view)) return;
@@ -464,12 +455,15 @@ function App() {
     setError('');
     setBusy(true);
     try {
-      const result = await apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}/otp/verify`, {
-        method: 'POST',
-        body: JSON.stringify({
-          code: parentOtp,
-        }),
-      });
+      const result = await apiRequest(
+        `/api/onboarding/${encodeURIComponent(onboardingToken)}/otp/verify`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            code: parentOtp,
+          }),
+        },
+      );
       sessionStorage.setItem('alcovia:onboarding-session', result.onboardingSessionToken);
       setView('Parent info');
     } catch (err) {
@@ -675,6 +669,13 @@ function App() {
         otp,
         parent,
         parentDashboard,
+        onStudentMobileUpdated: (id, phone) =>
+          setParentDashboard((current) => ({
+            ...current,
+            students: (current?.students || []).map((student) =>
+              String(student._id) === String(id) ? { ...student, studentPhone: phone } : student,
+            ),
+          })),
         selectedParentStudentId: new URLSearchParams(location.search).get('student'),
         openParentStudent: (id) => navigate(`/parent/students/?student=${encodeURIComponent(id)}`),
         closeParentStudent: () => navigate('/parent/students/'),

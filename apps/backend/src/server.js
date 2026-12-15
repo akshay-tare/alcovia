@@ -482,6 +482,11 @@ const authenticateStudent = asyncRoute(async (req, res, next) => {
     return res.status(401).json({
       error: 'Session expired. Sign in again.',
     });
+  if (session.phone) {
+    const student = await models.students.findOne({ _id: session.studentId });
+    if (!student || normalizePhone(student.studentPhone) !== session.phone)
+      return res.status(401).json({ error: 'Mobile number changed. Sign in again.' });
+  }
   req.studentId = session.studentId;
   next();
 });

@@ -24,9 +24,9 @@ The walkthrough on 15 December 2026 used a separate Docker Compose project and s
 - Mock payment search and date and status filters now work; payment details can be expanded.
 - The question preview has an accessible close button and supports Escape. Frontend HTML is revalidated after deployment so browsers pick up new bundles.
 
-## Remaining limitation
+## Follow-up
 
-Student mobile is currently optional during parent onboarding. Without it, the student cannot request a login OTP, and the parent app has no way to add it later. A follow-up contact entry flow is needed for those records.
+The missing student mobile gap identified in this walkthrough has since been addressed: onboarding requires a mobile number and parents can add or edit it on a linked student profile.
 
 ## Automated checks
 
