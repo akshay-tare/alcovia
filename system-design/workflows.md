@@ -1,5 +1,7 @@
 # Workflow design
 
+[System design index](README.md) · [Data model](data-model.md)
+
 This document describes the current state transitions and the persistence points that make each step restart-safe. Mock-provider sends are shown as notification queue deliveries; the app does not contact Razorpay, SMTP, SMS, or WhatsApp providers.
 
 ## On this page
@@ -22,17 +24,15 @@ sequenceDiagram
   participant B as Browser / Mock Sales
   participant API as Express API
   participant DB as MongoDB
-  participant Q as Notification queue
-  participant S as Assigned CRO
+  participant Q as Backend worker
   B->>API: POST /api/payments/mock (idempotencyKey, parent, student, status)
   API->>API: Validate email, Indian mobile, name, city
   API->>DB: Transaction: payment + student + secure link + 3 channel queue items
   DB-->>API: Commit or return existing idempotent payment
   API->>DB: Persist Admin and assigned CRO staff event
-  API->>Q: Process eligible queued deliveries
+  Q->>DB: Claim eligible queued delivery
   Q->>DB: Create mock account/message; mark notification delivered
   API-->>B: Payment state, student ID, delivery records
-  S-->>DB: View persisted staff notification
 ```
 
 Payment idempotency is enforced in service logic and a unique `payments.idempotencyKey` index. A duplicate request returns the existing payment/student instead of creating a second onboarding flow. The transaction relies on Mongo replica-set transaction support.
@@ -63,9 +63,31 @@ After the form, both the parent and student receive an app-access link when a st
 
 ## 3. App install, first login, and adaptive onboarding
 
+The access link helps the user enter the right phone number. It does not bypass sign-in on a different device.
+
+```mermaid
+flowchart TD
+  L[Open app access link] --> P[Select role and prefill phone]
+  P --> O[Request and verify OTP]
+  O --> R{Student or parent?}
+  R -->|Parent| H[Parent dashboard]
+  R -->|Student| S{Setup complete?}
+  S -->|Yes| D[Student dashboard]
+  S -->|No| Q[Published question flow]
+  Q --> D
+```
+
 `appInstalledAt` is an operational proxy: the first student OTP request marks the app-install signal. This does not inspect an actual phone OS installation. On the first successful student OTP verification, the backend sets `firstLoginAt`, sets the pipeline stage to `Active`, and clears queued notifications guarded by first-login completion. Student adaptive onboarding then uses the currently published question-flow version and saved answers to determine the next step. The onboarding is complete when no next question remains and `setupCompletedAt` is written.
 
-The question-flow engine is deterministic. A student cannot submit an arbitrary next node: the API calculates the current node from the published graph and answers, validates that the submitted node is current and that its answer is one of the configured options, then saves the answer once. A `No` branch for competitive-exam preparation omits exam questions. The Admin edits a draft and explicitly publishes a validated flow. No LLM is used to route questions; deterministic rules prevent contradictions and keep the decision explainable.
+The question-flow engine follows rules. When a student starts, the API saves a copy of the published flow on the student record. Later edits do not change that student's in-progress flow. The API calculates the current question from the saved flow and answers, checks the submitted answer, and saves it. For example, a `No` answer to exam preparation skips exam questions. Admins edit a draft and explicitly publish a validated flow.
+
+```mermaid
+flowchart LR
+  A[Preparing for an exam?] -->|Yes| B[Which exam?]
+  A -->|No| C[Choose interests]
+  B --> C
+  C --> D[Complete setup]
+```
 
 ## 4. Notification lifecycle
 
@@ -95,17 +117,54 @@ The mock inbox creates one account for each `(channel, normalized address)` pair
 
 ## 5. Parent/app reminders and escalation
 
+```mermaid
+flowchart TD
+  A[Scheduler checks pending stage] --> B{Action already complete?}
+  B -->|Yes| C[Stop or skip reminder]
+  B -->|No| D{Reminder limit reached?}
+  D -->|Yes| E[Record CRO escalation]
+  D -->|No| F[Queue next reminder]
+  F --> G{Inside allowed time?}
+  G -->|Yes| H[Deliver when service is on]
+  G -->|No| I[Wait for next allowed time]
+  I --> H
+```
+
 The reminder scheduler scans for eligible students in `Parent onboarding` and `App install` stages. It uses the configured reminder interval and max reminder count. The parent onboarding follow-up sends to validated parent channels and notifies the assigned CRO. App-install follow-ups notify the parent and student (when a student mobile exists), and notify the assigned CRO. After the configured reminder limit, automated reminders stop and a CRO escalation event is recorded.
 
 The exact eligibility checks include stage, completion timestamp, automation-paused state, reminder counters, and escalation marker. Reminder counters and queue records are written in Mongo transactions with conditional updates so multiple worker attempts do not advance the same reminder twice.
 
 ## 6. Study logs and mentor sessions
 
+```mermaid
+flowchart LR
+  T[Scheduled checks] --> L{Study log present?}
+  L -->|Yes| S[Reset missed-day count]
+  L -->|No| N[Student nudge]
+  N --> P[Parent follow-up after delay]
+  P --> C[CRO alert at threshold]
+  T --> M[Check scheduled sessions]
+  M --> R[Reminder or missed-session alert]
+```
+
 The daily engagement job uses IST day keys. When a configured daily nudge time arrives and no study log exists for the day, it queues a student nudge. If the student still has not logged work after the configured parent delay, it queues a parent follow-up. Missed days increment a streak; once the configured threshold is reached, the assigned CRO receives a staff escalation with last-activity context. A study log resets the missed-day count and causes any still-queued same-day guarded reminder to be skipped.
 
 An Admin can schedule a future mentor/class session for an active student. The scheduler queues a reminder inside the configured lead-time threshold and sends a missed-session notification once the start time passes without completion/cancellation. The student (if the student number is valid), parent, and assigned CRO are notified. Completing or cancelling a session skips its still-queued session notifications.
 
 ## 7. Staff assignment and notifications
+
+```mermaid
+sequenceDiagram
+  participant API as Backend
+  participant DB as MongoDB
+  participant UI as Staff workspace
+  API->>DB: Save staff notification and audience
+  API-->>UI: Send live event when connected
+  UI->>API: Fetch notification history
+  API->>DB: Read records for this staff member
+  DB-->>API: Matching records
+  API-->>UI: Notification list
+```
 
 Payment-created students are assigned to an active CRO using existing family assignment where available, otherwise a rotating assignment counter over eligible CROs. Parent and student assignment fields are synchronized. Admin trial creation may select a CRO directly. CRO access is checked server-side against the active CRO identity, and queries use the assignment fields to scope students and derived family data.
 

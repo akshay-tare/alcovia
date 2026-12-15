@@ -1,5 +1,7 @@
 # Data model
 
+[System design index](README.md) · [Workflows](workflows.md)
+
 MongoDB stores durable business and workflow records. Collection models are registered in `apps/backend/src/models/index.js`; collection definitions and indexes are grouped by domain. The current schemas use `strict: false` with declared common fields, so fields added by workflow code may be stored even before they are added to the model's explicit field map.
 
 ## On this page
@@ -17,23 +19,21 @@ MongoDB stores durable business and workflow records. Collection models are regi
 
 ## Relationships
 
+Read this as a map of references, not database-enforced foreign keys. The student record holds the current pipeline stage and most parent contact details. Other records point back to it using `studentId`.
+
 ```mermaid
-erDiagram
-  STUDENT ||--o{ PAYMENT : paymentId
-  STUDENT ||--o{ ONBOARDING_TOKEN : studentId
-  STUDENT ||--o{ OTP_CHALLENGE : studentId
-  STUDENT ||--o{ APP_ACCESS_TOKEN : studentId
-  STUDENT ||--o{ SESSION : studentId
-  STUDENT ||--o{ NOTIFICATION : studentId
-  STUDENT ||--o{ STUDY_LOG : studentId
-  STUDENT ||--o{ ENGAGEMENT_DAILY : studentId
-  STUDENT ||--o{ MENTOR_SESSION : studentId
-  STUDENT ||--o{ LINK_REQUEST : studentId
-  CRO_USER ||--o{ STAFF_NOTIFICATION : croId
-  MOCK_ACCOUNT ||--o{ MOCK_MESSAGE : accountId
-  NOTIFICATION ||--o| MOCK_MESSAGE : notificationId
-  AUTOMATION_SETTINGS ||--o{ QUESTION_FLOW : config
+flowchart LR
+  P[Payment or trial] --> S[Student and parent details]
+  C[CRO user] -->|assignment| S
+  S --> L[Links, OTPs and sessions]
+  S --> N[Notifications]
+  S --> E[Study logs and mentor sessions]
+  S --> R[Link requests and daily engagement]
+  N --> M[Mock messages]
+  A[Mock account] --> M
 ```
+
+Settings, templates and the published question flow are separate configuration records. A student’s saved question-flow snapshot keeps their answers tied to the version they started.
 
 References are application-level IDs rather than Mongo foreign keys. The student record is the central pipeline aggregate. Family grouping uses normalized parent phone when present, otherwise email. CRO assignment is represented by student assignment fields (`cro`, `parentCro`, `studentCro`) and CRO identity is stored in `croUsers`.
 
@@ -67,6 +67,8 @@ The `parents` collection exists and is used by CRO rename/reassignment maintenan
 Mongo TTL deletion is asynchronous. API handlers do not rely on immediate physical deletion: token/challenge queries independently require `expiresAt > now` and valid status/consumption state.
 
 ## Selected record shapes
+
+The examples below show the main fields, not complete schemas. Start with the student record when tracing a family, then follow its ID into the other collections.
 
 ### Student aggregate
 

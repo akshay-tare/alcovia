@@ -1,5 +1,9 @@
 # Operations and security
 
+[System design index](README.md) · [Architecture](architecture.md)
+
+This page explains how to start the system, check it when something goes wrong, and protect its data. For the component map, read [Architecture](architecture.md).
+
 ## On this page
 
 - [Local runtime](#local-runtime)
@@ -15,6 +19,15 @@
 > `docker compose down -v` deletes the local MongoDB volume. Use `docker compose down` for normal shutdown.
 
 ## Local runtime
+
+```mermaid
+flowchart TD
+  D[Start Docker Compose] --> M[MongoDB starts]
+  M --> R[Replica set is ready]
+  R --> S[Seed required settings]
+  S --> B[Backend starts and becomes healthy]
+  B --> C[Client, Admin and Mocks start]
+```
 
 Docker Compose is the supported local runtime. From the repository root:
 
@@ -78,6 +91,18 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 
 ## Diagnostics and testing
 
+### Where to look first
+
+| Symptom              | Check first                            | Next step                                                        |
+| -------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| App will not open    | `docker compose ps`                    | Check the affected frontend and backend logs.                    |
+| API is unavailable   | `/health` and backend logs             | Check Mongo health and the connection settings.                  |
+| Message is missing   | Admin Notifications                    | Check service state, scheduled time, retries and action status.  |
+| Link has expired     | Needs attention → Parent link requests | Send a fresh link after reviewing the request.                   |
+| CRO sees no students | CRO profile and assignment             | Confirm the CRO is active and the students are assigned to them. |
+
+### Useful commands
+
 - Inspect container state with `docker compose ps` and logs with `docker compose logs -f backend`.
 - Inspect attempted/delivered/failed messages in Admin Notifications and recipient-facing content in Mocks inboxes.
 - Use Admin Simulator to advance the persisted simulated clock; this runs reminder jobs and exposes quiet-hours behavior without waiting for real time.
@@ -88,6 +113,13 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 - Extended uptime soak duration is controlled by `UPTIME_SOAK_MS`; see the coverage matrix for defaults and scope.
 
 ## Security controls present today
+
+| Caller            | Access rule                                                       |
+| ----------------- | ----------------------------------------------------------------- |
+| Parent or student | Verify a registered mobile with OTP; use a role-specific session. |
+| CRO               | Verify the registered email with OTP; see only assigned families. |
+| Admin             | Sign in with the configured username and password.                |
+| Mock receiver     | Simulated inbox endpoints are intended for the demo environment.  |
 
 - Parent onboarding and app-access URLs use random opaque tokens; only token hashes are stored.
 - Onboarding links bind to a student and flow, and requests check expiry/status server-side. The parent verification OTP is bound to the link and the mobile from payment/trial data.
@@ -101,6 +133,7 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 
 ## Security boundaries and gaps
 
+- **Mock endpoints are not a private inbox:** the mock receiver and payment read endpoints are publicly accessible in this build. Restrict access to the Mocks app and its API routes in shared deployments, especially because they can contain OTPs and private links.
 - **No live provider credentials or webhooks:** external payment notification, provider webhook signatures, and external email/SMS/WhatsApp adapter credentials are not implemented.
 - **Admin credential model:** Admin currently has one environment-backed username/password rather than individually managed Admin identities. Use a private deployment secret and strong password.
 - **Browser bearer storage:** Client and staff sessions use `sessionStorage`, not HttpOnly cookies. Protect the frontend origin from XSS and serve all public deployments over HTTPS.
