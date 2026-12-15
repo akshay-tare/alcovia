@@ -27,7 +27,9 @@ docker compose up -d --build
 
 Open the Client at <a href="http://localhost:5173" target="_blank" rel="noopener noreferrer">localhost:5173</a>, Admin at <a href="http://localhost:5174" target="_blank" rel="noopener noreferrer">localhost:5174</a>, Mocks at <a href="http://localhost:5175" target="_blank" rel="noopener noreferrer">localhost:5175</a>, and API health at <a href="http://localhost:3000/health" target="_blank" rel="noopener noreferrer">localhost:3000/health</a>. Docker Compose starts MongoDB, required system configuration, the backend, and the three web apps. Stop them with `docker compose down`.
 
-Demo data is off by default. To seed demo parents, students, CROs, payments and inbox messages, set `SEED_SAMPLE_DATA=true` in the root `.env` before starting. To remove only the demo records later, run `docker compose run --rm seed npm run seed:sample:remove`. Required templates, automation settings, and the question flow are preserved.
+Demo data is on by default for local and production Compose deployments. Set `SEED_SAMPLE_DATA=false` in the root `.env` or Coolify environment variables to skip demo records. To remove only the demo records, run `docker compose run --rm seed npm run seed:sample:remove`. Disable sample seeding first if you do not want them restored at the next startup. Required templates, automation settings, and the question flow are preserved.
+
+The sample families include pending setup, app installation and active students. Study logs cover the 14 days before seeding, with missed days, upcoming and missed sessions, notification deliveries and follow-ups. Remove and reseed the sample data to refresh the dates.
 
 The deployed domains are listed in the root README. Use a fresh deployment's configured Admin credentials; local defaults are also documented there. Never put production credentials into this guide or Git.
 
@@ -174,7 +176,7 @@ docker compose run --rm seed npm run seed:sample
 docker compose run --rm seed npm run seed:sample:remove
 ```
 
-Set `SEED_SAMPLE_DATA=true` in the root `.env` to include samples during normal Compose startup. It defaults to false. Do not use `docker compose down -v` unless you intend to remove the entire local database volume.
+Sample data is included during normal Compose startup by default. Set `SEED_SAMPLE_DATA=false` in the root `.env` or Coolify environment variables to skip it. Do not use `docker compose down -v` unless you intend to remove the entire local database volume.
 
 ## 8. Common troubleshooting
 

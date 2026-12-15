@@ -26,7 +26,7 @@ docker compose up -d --build
 Compose starts MongoDB, seeds required application configuration, optionally seeds demo records, and runs the backend and three React apps. Stop the stack with `docker compose down`.
 
 > [!TIP]
-> Sample data is off by default. Set `SEED_SAMPLE_DATA=true` in a root `.env` file when you want demo records. The required templates, question flow, and automation settings are seeded separately and remain when sample data is removed.
+> Sample data is on by default in local and production Compose deployments. Set `SEED_SAMPLE_DATA=false` in the root `.env` or Coolify environment variables to skip it. Required templates, questions, and automation settings are seeded separately and remain when samples are removed.
 
 ## Open an app
 
@@ -55,6 +55,8 @@ docker compose run --rm seed npm run seed:sample:remove
 ```
 
 Sample records carry a `seedType: sample` marker. Removal preserves system configuration and ordinary untagged records. Run `seed:sample` again to restore the demo data.
+
+The sample dataset includes 25 single-student families, different onboarding stages, CRO assignments, two weeks of study logs, sessions, payment states, notification history, inboxes, and attention items. Dates are generated relative to the seed time. To replace an older sample dataset or refresh the two-week window, run the removal command before seeding again.
 
 ## Project notes
 

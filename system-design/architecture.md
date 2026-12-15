@@ -105,7 +105,7 @@ flowchart LR
   Seed[One-shot seed] --> DB
 ```
 
-Compose starts MongoDB, runs required system seeding, then starts the backend and frontends. Optional sample data is off by default. MongoDB runs as a single-node replica set locally so transactions work. The volume keeps data across container recreation.
+Compose starts MongoDB, runs required system seeding and, by default, sample seeding, then starts the backend and frontends. Set `SEED_SAMPLE_DATA=false` to skip samples. MongoDB runs as a single-node replica set locally so transactions work. The volume keeps data across container recreation.
 
 After a backend restart, timers start again and read due work from MongoDB. Stale notification claims are recovered. Live staff events use a process-local stream; saved notifications remain available if the stream disconnects.
 
