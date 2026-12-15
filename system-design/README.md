@@ -31,7 +31,7 @@ The backend runs the API and background jobs in one process. The apps use the AP
 | 3    | [Data model](data-model.md)                       | Find collections, relationships and consistency rules. |
 | 4    | [API reference](api.md)                           | Find an endpoint and its access requirements.          |
 | 5    | [Operations and security](operations-security.md) | Run, inspect and secure the system.                    |
-| 6    | [Architecture decisions and Q&A](architecture-decisions-qna.md) | Prepare for the interview and Loom walkthrough. |
+| 6    | [Architecture decisions and Q&A](architecture-decisions-qna.md) | Understand design choices, trade-offs and future options. |
 
 ## Other guides
 
