@@ -31,7 +31,7 @@ sequenceDiagram
   DB-->>API: Commit or return existing idempotent payment
   API->>DB: Persist Admin and assigned CRO staff event
   Q->>DB: Claim eligible queued delivery
-  Q->>DB: Create mock account/message; mark notification delivered
+  Q->>DB: Create mock account and message, then mark notification delivered
   API-->>B: Payment state, student ID, delivery records
 ```
 
@@ -49,7 +49,7 @@ The parent link page loads the token context, requests a six-digit OTP to the mo
 stateDiagram-v2
   [*] --> ParentOnboarding: captured payment or trial
   ParentOnboarding --> Verified: valid 6-digit OTP for linked mobile
-  ParentOnboarding --> LinkRequestPending: token expired; parent requests refresh
+  ParentOnboarding --> LinkRequestPending: expired token and parent requests refresh
   LinkRequestPending --> ParentOnboarding: Admin sends a new seven-day link
   Verified --> StudentDetails: parent information submitted
   StudentDetails --> AppInstall: student profile and guardian consent submitted
@@ -98,7 +98,7 @@ stateDiagram-v2
   queued --> paused: student automation paused
   queued --> skipped: guarded action already complete or template/channel disabled
   processing --> delivered: mock message persisted
-  processing --> queued: transient failure; attempts remain
+  processing --> queued: transient failure with attempts remaining
   processing --> failed: attempt limit reached
   failed --> queued: configured alternate-channel fallback
   processing --> queued: crash recovery after stale lock
