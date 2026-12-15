@@ -252,15 +252,14 @@ export function createStudentController(dependencies) {
         },
       },
     );
-    const dayKey = istDayKey(log.createdAt),
-      trackingId = `${req.studentId}:${dayKey}`;
+    const dayKey = istDayKey(log.createdAt);
     await models.engagementDaily.updateOne(
       {
-        _id: trackingId,
+        studentId: req.studentId,
+        dayKey,
       },
       {
         $setOnInsert: {
-          _id: trackingId,
           studentId: req.studentId,
           dayKey,
           createdAt: log.createdAt,

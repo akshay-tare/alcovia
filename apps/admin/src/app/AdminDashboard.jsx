@@ -644,7 +644,7 @@ function AdminDashboard({ staff, onLogout }) {
               onClick={() => setPage(n)}
             >
               <I size={19} />
-              {n}
+              <span className="sidebar-label">{n}</span>
               {n === 'Needs attention' && (
                 <em>
                   {staff.role === 'cro' ? croOverview?.attention || 0 : overview?.attention || 0}
