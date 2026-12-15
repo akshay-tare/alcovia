@@ -6,7 +6,7 @@
 
 Alcovia connects a family’s payment or trial to parent setup, student sign-in, learning questions, and ongoing follow-up. Three web apps talk to one backend. MongoDB stores the records needed to continue work after a restart.
 
-**Read next:** [Workflows](workflows.md) · [Data model](data-model.md) · [API reference](api.md) · [Operations](operations-security.md)
+**Read next:** [Workflows](workflows.md) · [Data model](data-model.md) · [API reference](api.md) · [Operations](operations-security.md) · [Architecture Q&A](architecture-decisions-qna.md)
 
 ## The system at a glance
 

@@ -88,9 +88,9 @@ Student nudges, parent follow-up, inactivity escalation, and upcoming/missed ses
 
 Real browser journeys cover template creation, automation settings, service pause/resume, question editing, simulator controls, trial creation, student resend and pause/resume, the parent directory, link-request sending, contact review, notification retry, and engagement scheduling/completion. Persistent CRO create/edit/status/auto-assignment/student-reassignment workflows are covered. Overview metrics, stage totals, weekly login/study-log series, and notification health are verified against replica-set Mongo records. CRO profile tabs use real escalation and notification activity data; API checks verify idempotency and state after backend restart.
 
-The 14 existing Admin tables have browser coverage for initial row counts, next/previous navigation, page-size changes, filter resets, and empty results. The new onboarding directory has browser coverage for pagination, opening a row, and reviewing saved responses. Pagination is applied to the rows returned by the current list APIs; server-side pagination is not part of this UI change.
+The pagination browser suite uses intercepted API responses to exercise initial row counts, next/previous navigation, page-size changes, filter resets, and empty results. The onboarding directory also has browser coverage for pagination, opening a row, and reviewing saved responses. Pagination is applied to rows returned by the list APIs; it does not fetch pages from the server. The footer is hidden when the result count fits on one page.
 
-**Remaining coverage:** No remaining browser coverage gap for the current Admin workflows.
+**Scope:** Browser checks cover the workflows listed above. The isolated integration suite uses a real backend and MongoDB; the pagination suite uses fixtures for predictable row counts.
 
 ### Delivery, restart, timezone, and security
 
@@ -119,6 +119,8 @@ Coverage includes OTP role validation; the real Mongo-backed CRO dashboard, dire
 - `apps/backend/test/questions/questions.controller.test.js`
 - `apps/backend/test/automation/automation.controller.test.js`
 - `apps/backend/test/engagement/reminder-scheduler.test.js`
+- `apps/backend/test/mocks/mock.controller.test.js`
+- `apps/backend/test/admin/onboarding-workspace.controller.test.js`
 - `apps/backend/test/integration/mongo.integration.test.js`
 
 </details>
@@ -129,6 +131,7 @@ Coverage includes OTP role validation; the real Mongo-backed CRO dashboard, dire
 - `apps/e2e/tests/client-journeys.spec.js`
 - `apps/e2e/tests/admin-mocks.spec.js`
 - `apps/e2e/tests/admin-workflows.spec.js`
+- `apps/e2e/tests/admin-pagination.spec.js`
 - `apps/e2e/integration/real-onboarding.spec.js`
 - `apps/e2e/integration/admin-persistence.integration.spec.js`
 - `apps/e2e/integration/cro-browser.integration.spec.js`

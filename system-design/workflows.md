@@ -41,9 +41,11 @@ For mock checkout, the simulated success action is what submits a captured payme
 
 ## 2. Secure parent onboarding
 
-The backend creates a cryptographically random opaque token, stores its SHA-256 hash, binds it to the student and parent flow, and sets an expiry seven days after creation. The raw token is only placed in the recipient link. Initial email, SMS, and WhatsApp messages are queued with quiet-hours exemption and a fallback channel.
+The backend creates a cryptographically random opaque token, stores its SHA-256 hash in the token record, binds it to the student and parent flow, and sets an expiry seven days after creation. The recipient link contains the raw token and is saved in notification and mock message bodies. Initial email, SMS, and WhatsApp messages are queued with quiet-hours exemption and a fallback channel.
 
 The parent link page loads the token context, requests a six-digit OTP to the mobile attached to the payment/trial, and verifies that code before accepting the parent and student forms. OTPs expire after five minutes and are hashed in the OTP challenge record. OTP requests are rate-limited; an expired link can create a unique pending link request for Admin review.
+
+MongoDB's TTL index eventually removes expired onboarding token records. Once removed, the old token cannot identify the pending family for a link request. An Admin can still resend from the pending student record.
 
 ```mermaid
 stateDiagram-v2
