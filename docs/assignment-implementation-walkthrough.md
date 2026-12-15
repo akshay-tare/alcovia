@@ -39,7 +39,7 @@ Both entry points call the same `createPaymentPipeline` service. A captured mock
 
 ## Stage 2 — Parent onboarding link
 
-After pipeline creation, the backend generates a random parent onboarding token, stores only its hash, binds it to the student and parent flow, and gives it a seven-day expiry. It queues the link for the parent's email, SMS, and WhatsApp mock inboxes and creates a staff notification for the assigned CRO. The initial onboarding message is exempt from quiet hours so a successful trigger is acted on immediately.
+After pipeline creation, the backend generates a random parent onboarding token, stores its hash in the token record, binds it to the student and parent flow, and gives it a seven-day expiry. The link itself is stored in the notification and mock message bodies. It queues the link for the parent's email, SMS, and WhatsApp mock inboxes and creates a staff notification for the assigned CRO. The initial message is exempt from quiet hours; a paused channel can still hold delivery. Once MongoDB removes an expired token record, the old link cannot request a replacement. An Admin can resend from the pending student record.
 
 The recipient must request and verify an OTP sent to the parent mobile number recorded on the payment or trial before submitting the parent and student forms. The backend checks the token, expiry, payment/trial eligibility, and phone binding; it does not trust a phone number supplied by the browser.
 

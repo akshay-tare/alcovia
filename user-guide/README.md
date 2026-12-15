@@ -44,7 +44,7 @@ The deployed domains are listed in the root README. Use a fresh deployment's con
 | Parent/Student arriving from app link | Open `/app-access/?token=...`; it selects the recipient role and prefills the expected number. OTP is still required if the link is opened on a different device/session. |
 | Mock message recipient                | Open Mocks, select Email, SMS, or WhatsApp, then choose the account/address that received the notification.                                                               |
 
-Only `/login/` is the public sign-in route in the Client. `/parent-onboarding/` and `/student-onboarding/` are workflow paths, not public entry points: they require an associated secure session or expiring token context. Student question steps stay on `/student-onboarding/`; the URL does not change between steps.
+Only `/login/` is the general Client sign-in entry. `/parent-onboarding/` requires a secure link; `/student-onboarding/` requires an authenticated student with setup pending. Student question steps stay on `/student-onboarding/`; the URL does not change between steps.
 
 ## 3. Admin workspace
 
@@ -52,7 +52,9 @@ Only `/login/` is the public sign-in route in the Client. `/parent-onboarding/` 
 
 Admins sign in with the configured environment credentials. CROs use their registered work email and a one-time code. The left navigation changes with role. Admins see all modules; CROs see Overview, Students, Parents, Needs attention, and Engagement only. CRO lists and API access are restricted to assigned families.
 
-The notification bell shows persisted staff notifications and updates live while connected. Select a notification to mark it read, or use **Mark all read**. If live updates pause, reopen the bell/page or refresh; the stored notification history is fetched again.
+The current Admin shell checks an Admin-only session endpoint when the page reloads. A CRO may need to sign in again after refreshing the page.
+
+The notification bell shows persisted staff notifications and updates live while connected. Select a notification to mark it read, or use **Mark all read**. If live updates pause, reopen the bell/page or refresh; the stored notification history is fetched again. Sign out clears the browser's stored session token.
 
 ### Overview
 
@@ -136,7 +138,7 @@ The final Admin navigation item opens the in-app guide. Use the topic shortcuts,
 6. On the same browser that submitted the form, **Continue on web** can use the verified parent session. On another device, continue through login; the app-access link selects Parent and prefills the parent number, then OTP verifies it.
 7. If the parent setup link is expired, request a fresh link from its expired-link screen. Admin sees the request in Needs attention and sends the replacement.
 
-Parent onboarding links expire after seven days. A new link request is accepted only for a matching pending parent onboarding flow. Completed flows cannot be reopened by replaying the old token.
+Parent onboarding links expire after seven days. A new link request is accepted only for a matching pending parent onboarding flow. MongoDB eventually deletes expired token records; if the expired link can no longer be matched, contact the Admin to resend the link from the pending student record. Completed flows cannot be reopened by replaying the old token.
 
 ## 5. Student journey
 
@@ -176,7 +178,7 @@ docker compose run --rm seed npm run seed:sample
 docker compose run --rm seed npm run seed:sample:remove
 ```
 
-Sample data is included during normal Compose startup by default. Set `SEED_SAMPLE_DATA=false` in the root `.env` or Coolify environment variables to skip it. Do not use `docker compose down -v` unless you intend to remove the entire local database volume.
+Sample data is included during normal Compose startup by default. Set `SEED_SAMPLE_DATA=false` in the root `.env` or Coolify environment variables to skip it. Sample upserts can overwrite edits to seeded fields. Removal also deletes workflow records associated with sample students, including records created after seeding. Disable sample seeding before removal to prevent samples returning on the next startup. Do not use `docker compose down -v` unless you intend to remove the entire local database volume.
 
 ## 8. Common troubleshooting
 

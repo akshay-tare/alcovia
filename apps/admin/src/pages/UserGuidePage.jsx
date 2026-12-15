@@ -40,6 +40,7 @@ const guideSections = [
     steps: [
       'Admins can access all Admin modules, manage CRO accounts and assignments, configure services and automation, and review all families.',
       'CROs can access Overview, Students, Parents, Needs attention and Engagement. Their lists and records are limited to families and students assigned to them.',
+      'If a CRO is signed out after refreshing the page, sign in again using the registered email and a new code.',
       'CRO staff notifications are available from the bell. Opening a notification marks it as read; updates appear automatically while the workspace is open.',
     ],
   },
@@ -66,7 +67,7 @@ const guideSections = [
       'Admins can create a trial from Overview or Students to create a parent/student record and start the onboarding process. Successful payments also create or update the family record and assign a CRO.',
       'If a parent requests a new link after an onboarding link expires, review the request in Needs attention and send a fresh link.',
     ],
-    note: 'A student onboarding link is a secure, expiring notification link. Do not copy it into public documentation or share it outside its intended recipient.',
+    note: 'The parent receives a secure onboarding link. After the forms are submitted, the student receives an app-access link if a mobile number was provided. Keep both links private and share them only with their intended recipients.',
   },
   {
     id: 'cros',
@@ -172,7 +173,7 @@ const guideSections = [
     intro: 'Required application configuration and optional demo records are managed separately.',
     steps: [
       'Required templates, question flow and automation configuration are system data. They are not removed when sample data is cleared.',
-      'Optional sample parents, students, CROs, payments and notifications are demo records and can be removed using the documented Docker Compose sample-data removal command.',
+      'Sample parents, students, CROs, payments and notifications are seeded by default. Disable sample seeding before removal if the records should stay removed. Cleanup also deletes workflow records associated with sample students.',
       'For deployment, configure credentials and environment values in the hosting platform. Avoid placing production secrets in source control or this guide.',
     ],
   },

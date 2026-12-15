@@ -8,6 +8,7 @@ This page explains how to start the system, check it when something goes wrong, 
 
 - [Local runtime](#local-runtime)
 - [Configuration](#configuration)
+- [Deploying the Compose stack](#deploying-the-compose-stack)
 - [Startup and health](#startup-and-health)
 - [Data and backup](#data-and-backup)
 - [Diagnostics and testing](#diagnostics-and-testing)
@@ -24,7 +25,7 @@ This page explains how to start the system, check it when something goes wrong, 
 flowchart TD
   D[Start Docker Compose] --> M[MongoDB starts]
   M --> R[Replica set is ready]
-  R --> S[Seed required settings]
+  R --> S[Seed required settings and optional samples]
   S --> B[Backend starts and becomes healthy]
   B --> C[Client, Admin and Mocks start]
 ```
@@ -47,7 +48,7 @@ docker compose down
 
 ## Configuration
 
-The backend reads `apps/backend/.env` (see `.env.example`). Compose overrides the Mongo URI/database and container port for the local stack. Important values:
+The backend reads `apps/backend/.env` (see `apps/backend/.env.example`). Compose overrides the Mongo URI/database, container port, `CLIENT_URL`, and Admin username/password. The root `.env` supplies Compose substitutions; it is not automatically passed into every container. Important values:
 
 | Variable                                         | Purpose                                                                 |
 | ------------------------------------------------ | ----------------------------------------------------------------------- |
@@ -61,6 +62,24 @@ The backend reads `apps/backend/.env` (see `.env.example`). Compose overrides th
 | `SEED_SAMPLE_DATA`                               | Compose one-shot seed option; defaults true.                            |
 
 Keep real credentials in the deployment secret/environment UI, not in Git or documentation. Use a long random Admin password in any shared environment. Rotate it by updating the deployment environment and restarting the backend.
+
+In this Compose file, `APP_DOWNLOAD_URL`, `ADMIN_NAME`, and `REMINDER_SCHEDULER_INTERVAL_MS` are read from the backend environment file when present; setting them only in the Compose substitution environment does not pass them to the backend. To configure them through a hosting platform, add them to the backend service's `environment` in your deployment configuration.
+
+## Deploying the Compose stack
+
+Deploy the repository root with `compose.yaml` as a Docker Compose resource. For this installation, assign public HTTPS domains to the `admin`, `client`, and `mocks` services on container port 80. The services expose separate web apps; the frontend proxy forwards API requests to `backend` over the Compose network.
+
+Set these Compose environment values before the first deployment:
+
+| Variable | Production value |
+| --- | --- |
+| `CLIENT_URL` | The public Client origin, such as `https://alcovia-app.passifle.com`. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Your chosen Admin credentials; replace the local defaults. |
+| `SEED_SAMPLE_DATA` | Defaults to `true`. Set `false` to skip demo data on startup. |
+
+Keep the `alcovia_mongodb_data` volume persistent and back it up. The included Mongo service is a single-node replica set. Restrict access to the mock services and API, including the directly exposed backend port, before sharing the deployment. Mock inboxes can contain OTPs and private links.
+
+After deployment, check the frontend pages and `/health` through each frontend. Verify that a newly generated onboarding link uses `CLIENT_URL`. Existing messages retain their original URLs.
 
 ### Production client links
 
@@ -93,7 +112,7 @@ docker compose run --rm seed npm run seed:sample
 docker compose run --rm seed npm run seed:sample:remove
 ```
 
-Use the sample removal command for demo cleanup. Do not delete templates/settings/question-flow collections as a way to remove test data.
+Use the sample removal command for demo cleanup. It also removes records created later for sample students, including their sessions, notifications and study logs. Sample upserts can overwrite edits to seeded fields. Disable `SEED_SAMPLE_DATA` before cleanup if the samples should not return on the next startup. To refresh the relative dates, remove the sample records and seed them again. Do not delete templates/settings/question-flow collections as a way to remove test data.
 
 ## Diagnostics and testing
 
@@ -106,6 +125,7 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 | Message is missing   | Admin Notifications                    | Check service state, scheduled time, retries and action status.  |
 | Link has expired     | Needs attention → Parent link requests | Send a fresh link after reviewing the request.                   |
 | CRO sees no students | CRO profile and assignment             | Confirm the CRO is active and the students are assigned to them. |
+| CRO is signed out after refreshing Admin | Staff session check on app startup | The current Admin shell checks the Admin-only session endpoint on reload. Sign in again with the CRO email code. |
 
 ### Useful commands
 
@@ -127,7 +147,7 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 | Admin             | Sign in with the configured username and password.                |
 | Mock receiver     | Simulated inbox endpoints are intended for the demo environment.  |
 
-- Parent onboarding and app-access URLs use random opaque tokens; only token hashes are stored.
+- Parent onboarding and app-access token records use random opaque tokens and store their hashes. The full links are also stored in notification and mock message bodies, so protect database access and backups.
 - Onboarding links bind to a student and flow, and requests check expiry/status server-side. The parent verification OTP is bound to the link and the mobile from payment/trial data.
 - Client and CRO OTP challenges and staff/client sessions persist hashes rather than bearer secrets or OTP plaintext.
 - Sessions and access links have expiry checks in request handlers; Mongo TTL indexes provide eventual cleanup.
@@ -142,7 +162,8 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 - **Mock endpoints are not a private inbox:** the mock receiver and payment read endpoints are publicly accessible in this build. Restrict access to the Mocks app and its API routes in shared deployments, especially because they can contain OTPs and private links.
 - **No live provider credentials or webhooks:** external payment notification, provider webhook signatures, and external email/SMS/WhatsApp adapter credentials are not implemented.
 - **Admin credential model:** Admin currently has one environment-backed username/password rather than individually managed Admin identities. Use a private deployment secret and strong password.
-- **Browser bearer storage:** Client and staff sessions use `sessionStorage`, not HttpOnly cookies. Protect the frontend origin from XSS and serve all public deployments over HTTPS.
+- **Login hint:** The Admin login screen displays the hardcoded local default credentials. These are not updated when deployment credentials change. Replace the defaults in deployment and restrict access to the workspace as appropriate.
+- **Browser bearer storage:** Client and staff sessions use `sessionStorage`, not HttpOnly cookies. Sign out clears the browser's stored token; it does not revoke the persisted bearer session. Protect the frontend origin from XSS and serve all public deployments over HTTPS.
 - **SSE availability:** event fan-out is process-local; persisted records are the fallback/history. Multi-replica live updates need shared pub/sub.
 - **Observability:** there is no metrics/tracing backend, structured audit trail for every admin mutation, centralized alerting, or automated backup test in this repository.
 - **Rate protection:** OTP issuance and OTP attempts are bounded in application logic, but global request throttling/WAF policy should be configured at the edge for public deployment.

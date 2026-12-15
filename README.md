@@ -54,15 +54,19 @@ docker compose run --rm seed npm run seed:sample
 docker compose run --rm seed npm run seed:sample:remove
 ```
 
-Sample records carry a `seedType: sample` marker. Removal preserves system configuration and ordinary untagged records. Run `seed:sample` again to restore the demo data.
+Sample records carry a `seedType: sample` marker. Removal preserves system configuration, but also deletes related records created through workflows for sample students (such as their sessions, messages and study logs). Review the data before removing it. Run `seed:sample` again to restore the demo data.
 
 The sample dataset includes 25 single-student families, different onboarding stages, CRO assignments, two weeks of study logs, sessions, payment states, notification history, inboxes, and attention items. Dates are generated relative to the seed time. To replace an older sample dataset or refresh the two-week window, run the removal command before seeding again.
+
+Sample records are upserted on each startup when enabled, so edits to seeded fields can be overwritten. Set `SEED_SAMPLE_DATA=false` before removing samples if they should stay removed. Required system data is still seeded.
+
+For deployment settings and recovery guidance, see [Operations and security](system-design/operations-security.md).
 
 ## Project notes
 
 - Payments and email, SMS, and WhatsApp delivery are simulated in the Mocks app.
 - Parent onboarding links are opaque, private, recipient-bound, and expirable; the linked mobile must verify by OTP.
-- Initial onboarding messages send immediately. Follow-up reminders observe configurable quiet hours (default 8 AM–8 PM IST), intervals, and escalation limits.
+- Initial onboarding messages are queued without waiting for quiet hours. Paused channels still hold delivery. Follow-up reminders use the allowed send window (default 8 AM–8 PM IST), intervals, and escalation limits.
 - The Admin Simulator can advance workflow time to exercise reminder and escalation scenarios without waiting.
 - Question branching is deterministic and rule-based; an LLM does not select onboarding questions.
 - Daily engagement checks study logs, nudges the student then parent, and escalates repeated inactivity to the assigned CRO. Mentor-session reminders and follow-ups are also persisted.

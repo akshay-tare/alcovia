@@ -94,7 +94,8 @@ All `/api/admin/*` routes and `/api/demo` require an Admin session except the se
 | GET                 | `/api/admin/link-requests`                            | List parent requests for a fresh link.                                 |
 | POST                | `/api/admin/link-requests/:requestId/send`            | Send fresh link and mark request sent.                                 |
 | POST                | `/api/admin/students/:studentId/resend`               | Manually resend pending parent onboarding link.                        |
-| GET/POST/PUT/DELETE | `/api/admin/templates[/:templateId]`                  | Read/create/update/delete message templates.                           |
+| GET/POST            | `/api/admin/templates`                                | Read or create message templates.                                      |
+| PUT/DELETE          | `/api/admin/templates/:templateId`                    | Update or delete an editable template.                                 |
 | GET/PUT             | `/api/admin/questions`                                | Read question flow or save a draft.                                    |
 | POST                | `/api/admin/questions/publish`                        | Validate and publish question flow.                                    |
 | GET/PATCH           | `/api/admin/settings`                                 | Read/update automation and quiet-hours settings.                       |
@@ -122,7 +123,7 @@ The `/api/mock/payments` payment-directory read route is registered alongside Ad
 
 ## CRO routes
 
-`/api/cro/*` requires a CRO session and applies assignment scoping in backend controllers. Admin-only endpoints return unauthorized for CRO sessions.
+The CRO OTP request and verification routes are public. Other `/api/cro/*` routes require a CRO session and apply assignment scoping in backend controllers. Admin-only endpoints return unauthorized for CRO sessions.
 
 | Method | Route                                         | Purpose                                                         |
 | ------ | --------------------------------------------- | --------------------------------------------------------------- |
@@ -155,7 +156,7 @@ The `/api/mock/payments` payment-directory read route is registered alongside Ad
 | GET    | `/api/mock/accounts?channel=...`       | List mock receiver accounts for a channel. |
 | GET    | `/api/mock/inbox/:channel?address=...` | Read a recipient's mock inbox.             |
 
-The mock app also uses `GET /api/mock/payments` for the simulated payment directory and `PATCH /api/mock/inbox/:channel/read` to mark messages read. These mock endpoints are not a production provider API.
+The mock app also uses `GET /api/mock/payments` for the simulated payment directory and `PATCH /api/mock/inbox/:channel/read` to mark messages read. Account lists are limited to 500 and inbox responses to the latest 200 messages. These endpoints are publicly accessible in this build; restrict access in shared deployments.
 
 ## Errors and conventions
 
