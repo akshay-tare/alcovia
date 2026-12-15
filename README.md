@@ -3,7 +3,7 @@
 
   <h1>Alcovia onboarding engine</h1>
   <p>One workspace for onboarding, family engagement, and operational follow-up.</p>
-  <p>Maintained by <a href="mailto:akshaytare92@gmail.com">Akshay Tare</a>.</p>
+  <p>Maintained by <a href="mailto:akshaytare92@gmail.com" target="_blank" rel="noopener noreferrer">Akshay Tare</a>.</p>
 
   <p>
     <a href="user-guide/README.md">User guide</a> ·
@@ -17,7 +17,7 @@
 
 ## Run locally
 
-Docker is the only runtime dependency. Start Docker Desktop, then run this from the repository root:
+<a href="https://www.docker.com/" target="_blank" rel="noopener noreferrer">Docker</a> is the only runtime dependency. Start <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">Docker Desktop</a>, then run this from the repository root:
 
 ```sh
 docker compose up -d --build
@@ -30,12 +30,12 @@ Compose starts MongoDB, seeds required application configuration, optionally see
 
 ## Open an app
 
-| App        | Local URL                                             | Deployed URL                                                      |
-| ---------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| Client     | [localhost:5173](http://localhost:5173)               | [alcovia-app.passifle.com](https://alcovia-app.passifle.com/)     |
-| Admin      | [localhost:5174](http://localhost:5174)               | [alcovia-admin.passifle.com](https://alcovia-admin.passifle.com/) |
-| Mocks      | [localhost:5175](http://localhost:5175)               | [alcovia-mock.passifle.com](https://alcovia-mock.passifle.com/)   |
-| API health | [localhost:3000/health](http://localhost:3000/health) | —                                                                 |
+| App        | Local URL                                                                                                  | Deployed URL                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Client     | <a href="http://localhost:5173" target="_blank" rel="noopener noreferrer">localhost:5173</a>               | <a href="https://alcovia-app.passifle.com/" target="_blank" rel="noopener noreferrer">alcovia-app.passifle.com</a>     |
+| Admin      | <a href="http://localhost:5174" target="_blank" rel="noopener noreferrer">localhost:5174</a>               | <a href="https://alcovia-admin.passifle.com/" target="_blank" rel="noopener noreferrer">alcovia-admin.passifle.com</a> |
+| Mocks      | <a href="http://localhost:5175" target="_blank" rel="noopener noreferrer">localhost:5175</a>               | <a href="https://alcovia-mock.passifle.com/" target="_blank" rel="noopener noreferrer">alcovia-mock.passifle.com</a>   |
+| API health | <a href="http://localhost:3000/health" target="_blank" rel="noopener noreferrer">localhost:3000/health</a> | —                                                                                                                      |
 
 Local Admin credentials default to `admin` / `alcovia-admin-local`. Override them with `ADMIN_USERNAME` and `ADMIN_PASSWORD` in the root `.env` file.
 
