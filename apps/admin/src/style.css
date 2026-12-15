@@ -1048,6 +1048,33 @@ body {
   padding: 7px 10px;
   font-size: 11px;
 }
+.simulator-custom-time {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #edf1f3;
+}
+.simulator-custom-time label {
+  display: grid;
+  gap: 5px;
+  color: #17384c;
+  font-size: 12px;
+  font-weight: 650;
+}
+.simulator-custom-time input {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid #cbd9e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #17384c;
+  font: inherit;
+}
+.simulator-custom-time .filter { min-height: 36px; gap: 6px; }
 .simulator-clock-card > p {
   grid-column: 1 / -1;
   margin: 0;

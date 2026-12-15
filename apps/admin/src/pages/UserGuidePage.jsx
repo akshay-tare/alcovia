@@ -160,7 +160,8 @@ const guideSections = [
     intro:
       'Simulator is an Admin-only workspace for exercising time-based workflows without waiting for real time to pass.',
     steps: [
-      'Inspect the simulated clock and queued workflows, then use the available controls to advance time or reset a scenario.',
+      'Inspect the clock and queued workflows. Select a future date and time in IST, use a quick advance, or reset the clock to live time.',
+      'Moving time forward may deliver mock notifications. Resetting the clock does not undo messages already delivered.',
       'Use the simulator with the Mocks app to check reminder scheduling, quiet-hours deferral, service pauses and message delivery.',
       'If a message is missing, check its recipient account and channel in Mocks, verify that the service is running, and inspect the notification status in Admin.',
       'If a reminder has not sent, check the quiet-hours window, reminder limits, whether onboarding is already complete and whether the relevant automation is paused.',

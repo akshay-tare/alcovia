@@ -366,7 +366,7 @@ function AdminDashboard({ staff, onLogout }) {
     if (!trialRequestRef.current?.attempted) trialRequestRef.current = null;
     setModal(false);
   };
-  const simulatorAction = async (action) => {
+  const simulatorAction = async (action, payload = {}) => {
     setSimulatorBusy(true);
     try {
       const response = await staffFetch('/api/admin/simulator/' + action, {
@@ -379,7 +379,7 @@ function AdminDashboard({ staff, onLogout }) {
             ? JSON.stringify({
                 hours: 4,
               })
-            : JSON.stringify({}),
+            : JSON.stringify(payload),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not update the simulator clock.');

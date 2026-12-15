@@ -232,6 +232,15 @@ export function createAdminAutomationController(dependencies) {
       recentInstallReminders,
     });
   });
+  // Compare the previous clock value so simultaneous requests cannot move it backward.
+  const moveSimulatorClock = async (settings, simulatedAt) => {
+    const result = await models.settings.updateOne(
+      { _id: 'automation', simulatedAt: settings.simulatedAt || null },
+      { $set: { simulatedAt, updatedAt: now() } },
+    );
+    return result.modifiedCount > 0;
+  };
+  const clockChanged = (res) => res.status(409).json({ error: 'The clock changed. Refresh and try again.' });
   const postAdminSimulatorStart = asyncRoute(async (_req, res) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat('en-GB', {
@@ -244,18 +253,16 @@ export function createAdminAutomationController(dependencies) {
         .map((part) => [part.type, part.value]),
     );
     const day = `${parts.year}-${parts.month}-${parts.day}`;
-    const simulatedAt = new Date(`${day}T19:45:00+05:30`);
-    await models.settings.updateOne(
-      {
-        _id: 'automation',
-      },
-      {
-        $set: {
-          simulatedAt,
-          updatedAt: now(),
-        },
-      },
-    );
+    const settings = await getSettings(models);
+    const current = new Date(Math.max(now().getTime(), automationNow(settings).getTime()));
+    let simulatedAt = new Date(`${day}T19:45:00+05:30`);
+    // The shortcut must also move forward when today's 7:45 PM has passed.
+    if (simulatedAt <= current) {
+      const localDay = new Date(current.getTime() + 330 * 60000).toISOString().slice(0, 10);
+      simulatedAt = new Date(`${localDay}T19:45:00+05:30`);
+      if (simulatedAt <= current) simulatedAt = new Date(simulatedAt.getTime() + 86400000);
+    }
+    if (!(await moveSimulatorClock(settings, simulatedAt))) return clockChanged(res);
     await scheduleParentReminders();
     await scheduleAppInstallReminders();
     await scheduleEngagementNudges();
@@ -276,18 +283,8 @@ export function createAdminAutomationController(dependencies) {
         error: 'Advance time by 1 to 72 hours.',
       });
     const settings = await getSettings(models),
-      simulatedAt = new Date(automationNow(settings).getTime() + hours * 3600000);
-    await models.settings.updateOne(
-      {
-        _id: 'automation',
-      },
-      {
-        $set: {
-          simulatedAt,
-          updatedAt: now(),
-        },
-      },
-    );
+      simulatedAt = new Date(Math.max(now().getTime(), automationNow(settings).getTime()) + hours * 3600000);
+    if (!(await moveSimulatorClock(settings, simulatedAt))) return clockChanged(res);
     await scheduleParentReminders();
     await scheduleAppInstallReminders();
     await scheduleEngagementNudges();
@@ -300,6 +297,29 @@ export function createAdminAutomationController(dependencies) {
       currentTime: simulatedAt,
       timezone: 'Asia/Kolkata',
     });
+  });
+  const postAdminSimulatorSet = asyncRoute(async (req, res) => {
+    const value = req.body?.dateTime;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+      return res.status(400).json({ error: 'Select a valid date and time in IST.' });
+    }
+    const simulatedAt = new Date(`${value}:00+05:30`);
+    // Reject normalized invalid dates such as February 30 as well as invalid times.
+    if (!Number.isFinite(simulatedAt.getTime()) ||
+      new Date(simulatedAt.getTime() + 330 * 60000).toISOString().slice(0, 16) !== value) {
+      return res.status(400).json({ error: 'Select a valid date and time in IST.' });
+    }
+    const settings = await getSettings(models);
+    if (simulatedAt.getTime() <= Math.max(now().getTime(), automationNow(settings).getTime())) {
+      return res.status(400).json({ error: 'Select a time after the current live and simulated clock.' });
+    }
+    if (!(await moveSimulatorClock(settings, simulatedAt))) return clockChanged(res);
+    await scheduleParentReminders();
+    await scheduleAppInstallReminders();
+    await scheduleEngagementNudges();
+    await scheduleMentorSessions();
+    await processQueue(models, { onFailed: notifyQueueFailure });
+    res.json({ simulatedAt, currentTime: simulatedAt, timezone: 'Asia/Kolkata' });
   });
   const postAdminSimulatorReset = asyncRoute(async (_req, res) => {
     const realNow = now();
@@ -457,6 +477,7 @@ export function createAdminAutomationController(dependencies) {
     getAdminSimulator,
     postAdminSimulatorStart,
     postAdminSimulatorAdvance,
+    postAdminSimulatorSet,
     postAdminSimulatorReset,
     patchAdminServicesBychannel,
     postAdminServicesBychannelFailNext,
