@@ -15,7 +15,7 @@ test('mock checkout delivers a secure onboarding link and real OTP through to pa
   const parentPhone = `+91${`9${Date.now().toString().slice(-9)}`}`;
   const studentPhone = `+91${`8${Date.now().toString().slice(-9)}`}`;
 
-  await page.goto('/sales');
+  await page.goto('/razorpay');
   const fields = page.locator('.pay-card input');
   await fields.nth(0).fill(parentName);
   await fields.nth(1).fill(email);

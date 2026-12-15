@@ -56,10 +56,10 @@ export default function PaymentsPage({ paymentRows = [] }) {
         <div>
           <span className="eyebrow">PAYMENT OPERATIONS</span>
           <h1>Payments</h1>
-          <p>Razorpay sales and checkout activity.</p>
+          <p>Razorpay payments and checkout activity.</p>
         </div>
-        <a className="sales-link" href="/sales" target="_blank" rel="noopener noreferrer">
-          <Plus size={16} /> Open Razorpay sales page <ArrowRight size={16} />
+        <a className="sales-link" href="/razorpay" target="_blank" rel="noopener noreferrer">
+          <Plus size={16} /> Open Razorpay payment page <ArrowRight size={16} />
         </a>
       </div>
       <div className="payment-stats">

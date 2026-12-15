@@ -1,5 +1,5 @@
 /**
- * Sales Page — Mocks workspace page.
+ * Razorpay Payment Page — standalone simulated checkout.
  *
  * This screen lets operators inspect or trigger simulated provider activity while all delivered messages and payment records come from the backend.
  */
@@ -19,7 +19,7 @@ import {
   Smartphone,
   Mail,
 } from 'lucide-react';
-export default function SalesPage({
+export default function RazorpayPaymentPage({
   brandMark,
   completePayment,
   city,

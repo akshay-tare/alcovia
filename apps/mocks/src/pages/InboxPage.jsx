@@ -90,7 +90,7 @@ function useAutoScrollToLatest(scrollContainerRef, messages, account) {
   };
 }
 
-function AccountBar({ account, accounts, channel, setAccount, setTab }) {
+function AccountBar({ account, accounts, channel, setAccount }) {
   return (
     <div className="account-bar">
       <div className="account-label">RECEIVER ACCOUNT</div>
@@ -103,8 +103,8 @@ function AccountBar({ account, accounts, channel, setAccount, setTab }) {
         ))}
       </select>
       <button
-        title="Open sales page to create a receiver account"
-        onClick={() => setTab('Sales page')}
+        title="Open Razorpay payment page to create a receiver account"
+        onClick={() => window.open('/razorpay', '_blank', 'noopener,noreferrer')}
       >
         <Plus size={16} /> Add account
       </button>
@@ -384,7 +384,7 @@ function MessagesView({ messages, account }) {
   );
 }
 
-function EmptyInbox({ channel, account, setTab }) {
+function EmptyInbox({ channel, account }) {
   const Icon = channel === 'Email' ? Mail : channel === 'SMS' ? Smartphone : MessageCircle;
   const hasAccount = Boolean(account && account !== ALL_ACCOUNTS);
   return (
@@ -402,8 +402,8 @@ function EmptyInbox({ channel, account, setTab }) {
             ? `Notifications sent to ${account} will appear here automatically.`
             : `Notifications sent to any ${channel} account will appear here automatically.`}
         </p>
-        <button onClick={() => setTab('Sales page')}>
-          Open Razorpay sales page <ArrowRight size={16} />
+        <button onClick={() => window.open('/razorpay', '_blank', 'noopener,noreferrer')}>
+          Open Razorpay payment page <ArrowRight size={16} />
         </button>
         <div className="empty-state-hint">
           <CheckCircle2 size={15} />
@@ -422,7 +422,6 @@ export default function InboxPage({
   markMessagesRead,
   setAccount,
   setInboxRefresh,
-  setTab,
 }) {
   const messages = inboxes[channel] || [];
   useEffect(() => {
@@ -459,7 +458,7 @@ export default function InboxPage({
         </button>
       </div>
       <div className={'inbox-card provider-card provider-' + channel.toLowerCase()}>
-        <AccountBar {...{ account, accounts, channel, setAccount, setTab }} />
+        <AccountBar {...{ account, accounts, channel, setAccount }} />
         {messages.length ? (
           channel === 'Email' ? (
             <GmailView
@@ -474,7 +473,7 @@ export default function InboxPage({
             <MessagesView messages={messages} account={account} />
           )
         ) : (
-          <EmptyInbox channel={channel} account={account} setTab={setTab} />
+          <EmptyInbox channel={channel} account={account} />
         )}
       </div>
       <div className="inbox-foot">

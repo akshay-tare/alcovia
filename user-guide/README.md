@@ -12,7 +12,7 @@ This guide explains how to run the local app, use each workspace, complete paren
 3. [Admin workspace](#3-admin-workspace)
 4. [Parent journey](#4-parent-journey)
 5. [Student journey](#5-student-journey)
-6. [Mock sales and message inboxes](#6-mock-sales-and-message-inboxes)
+6. [Razorpay payment page and message inboxes](#6-razorpay-payment-page-and-message-inboxes)
 7. [Seed data and local persistence](#7-seed-data-and-local-persistence)
 8. [Common troubleshooting](#8-common-troubleshooting)
 9. [What this build does not do](#9-what-this-build-does-not-do)
@@ -130,7 +130,7 @@ The final Admin navigation item opens the in-app guide. Use the topic shortcuts,
 
 ## 4. Parent journey
 
-1. Complete payment on the standalone mock sales page or wait for Admin to grant a trial.
+1. Complete payment on the standalone Razorpay payment page or wait for Admin to grant a trial.
 2. Check the parent email, SMS, and WhatsApp mock inboxes for the secure setup link. Only send it to its intended recipient.
 3. Open the link and request the OTP. The mobile shown comes from payment/trial data; enter the code received in SMS or WhatsApp.
 4. Submit parent information, then student name, grade, a valid Indian student mobile, and guardian consent. Use a number distinct from other accounts.
@@ -152,9 +152,9 @@ To correct a number or add one to an older record, sign in as the parent, open *
 
 `appInstalledAt` is inferred from the first OTP request; this build does not receive an actual Android/iOS installation callback. The `firstLoginAt` timestamp is set only after successful student OTP verification.
 
-## 6. Mock sales and message inboxes
+## 6. Razorpay payment page and message inboxes
 
-The Mocks payment tab shows the payment table. The standalone Razorpay-style sales screen opens from its link in a new browser tab and does not show the Mocks sidebar. Payment is simulated; selecting success/failure does not call Razorpay.
+The Mocks Razorpay tab shows the payment table. Open the standalone [Razorpay payment page](https://alcovia-mock.passifle.com/razorpay) in a new browser tab. It has no Mocks sidebar. Payment is simulated; selecting success/failure does not call Razorpay. For local development, use `http://localhost:5175/razorpay`.
 
 To inspect communication:
 

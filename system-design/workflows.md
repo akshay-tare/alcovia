@@ -21,7 +21,7 @@ Both entry paths use `createPaymentPipeline`. The payment mock accepts captured,
 
 ```mermaid
 sequenceDiagram
-  participant B as Browser / Mock Sales
+  participant B as Browser / Razorpay payment page
   participant API as Express API
   participant DB as MongoDB
   participant Q as Backend worker

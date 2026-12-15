@@ -3,7 +3,7 @@
 This document explains how the Alcovia build addresses the six stages in the [take-home assignment](../assets/Founding%20Engineer%20Alcovia%20Take%20Home%20Assignment.pdf). Each stage is implemented by the shared Node/Express API and MongoDB, with the Client, Admin, and Mocks React apps as separate interfaces.
 
 > [!NOTE]
-> Provider integrations are simulated: the Mocks sales page represents checkout, and email, SMS, and WhatsApp deliveries appear in mock inboxes. The workflow, persistence, scheduling, access checks, and retry behavior run through the real backend and MongoDB.
+> Provider integrations are simulated: the Razorpay payment page represents checkout, and email, SMS, and WhatsApp deliveries appear in mock inboxes. The workflow, persistence, scheduling, access checks, and retry behavior run through the real backend and MongoDB.
 
 ## On this page
 

@@ -32,11 +32,11 @@ export function AuthGate({ onLogin }) {
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const appLinks = [
     {
-      title: 'Sales page',
-      description: 'Open the shareable Razorpay-style course checkout experience.',
+      title: 'Razorpay payment page',
+      description: 'Open the shareable simulated Razorpay course checkout.',
       href: isLocal
-        ? 'http://localhost:5175/sales'
-        : 'https://alcovia-mock.passifle.com/sales',
+        ? 'http://localhost:5175/razorpay'
+        : 'https://alcovia-mock.passifle.com/razorpay',
       variant: 'sales',
       icon: CreditCard,
     },
