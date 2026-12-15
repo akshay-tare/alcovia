@@ -27,6 +27,18 @@ export function createOnboardingController(dependencies) {
     randomUUID,
     validToken,
   } = dependencies;
+  // Verification belongs to the browser that entered the OTP, not to everyone
+  // holding the same onboarding URL. Grants are short lived and link scoped.
+  const hasOnboardingGrant = async (req, token) => {
+    const raw = req.get?.('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!raw) return false;
+    return Boolean(await models.sessions.findOne({
+      tokenHash: hash(raw),
+      role: 'parent-onboarding',
+      onboardingTokenId: token._id,
+      expiresAt: { $gt: now() },
+    }));
+  };
   const getOnboardingBytoken = asyncRoute(async (req, res) => {
     // Opaque links are looked up by digest and expiry, then all later actions
     // derive the recipient from this record rather than trusting browser fields.
@@ -52,7 +64,7 @@ export function createOnboardingController(dependencies) {
       });
     res.json({
       flow: token.flow,
-      verified: Boolean(token.verifiedAt),
+      verified: Boolean(token.verifiedAt && (await hasOnboardingGrant(req, token))),
       stage: student.stage,
       parent: {
         name: student.parentName,
@@ -74,7 +86,7 @@ export function createOnboardingController(dependencies) {
       });
     const student = await models.students.findOne({
       _id: token.studentId,
-      stage: 'Parent onboarding',
+      stage: { $in: ['Parent onboarding', 'Student details'] },
     });
     if (!student)
       return res.status(409).json({
@@ -226,9 +238,16 @@ export function createOnboardingController(dependencies) {
         },
       },
     );
-    res.json({
-      ok: true,
+    const onboardingSessionToken = makeToken();
+    await models.sessions.insertOne({
+      _id: randomUUID(),
+      role: 'parent-onboarding',
+      onboardingTokenId: token._id,
+      tokenHash: hash(onboardingSessionToken),
+      createdAt: now(),
+      expiresAt: new Date(Date.now() + 30 * 60000),
     });
+    res.json({ ok: true, onboardingSessionToken });
   });
   const postOnboardingLinkRequest = asyncRoute(async (req, res) => {
     const raw = String(req.body?.token || '');
@@ -284,7 +303,7 @@ export function createOnboardingController(dependencies) {
       return res.status(410).json({
         error: 'This onboarding link is invalid or expired.',
       });
-    if (!token.verifiedAt)
+    if (!token.verifiedAt || !(await hasOnboardingGrant(req, token)))
       return res.status(403).json({
         error: 'Verify the payment mobile number before continuing.',
       });
@@ -336,7 +355,7 @@ export function createOnboardingController(dependencies) {
       return res.status(410).json({
         error: 'This onboarding link is invalid or expired.',
       });
-    if (!token.verifiedAt)
+    if (!token.verifiedAt || !(await hasOnboardingGrant(req, token)))
       return res.status(403).json({
         error: 'Verify the payment mobile number before continuing.',
       });

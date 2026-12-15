@@ -580,6 +580,7 @@ registerAdminRoutes(app, {
   processQueue,
   randomUUID,
   requireAdmin,
+  requireRoles,
   scheduleAppInstallReminders,
   scheduleEngagementNudges,
   scheduleMentorSessions,

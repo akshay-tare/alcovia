@@ -63,7 +63,7 @@ function App() {
     [parentPhone, setParentPhone] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [appAccessLoading, setAppAccessLoading] = useState(false),
+    [appAccessLoading, setAppAccessLoading] = useState(() => pathname === '/app-access/'),
     [dashboard, setDashboard] = useState(null),
     [parentDashboard, setParentDashboard] = useState(null),
     [studentSessions, setStudentSessions] = useState([]),
@@ -114,6 +114,13 @@ function App() {
     'Complete',
   ];
   const pick = (v) => {
+    if (view === 'App access' && v === 'Student sign in') {
+      // Keep the verified role, phone and access token for OTP on a new device.
+      setError('');
+      setView(v);
+      navigate('/login/', { replace: true });
+      return;
+    }
     // Multi-step onboarding and first-login journeys stay on their entry URL by design.
     if (parentFlow.includes(view) && parentFlow.includes(v)) {
       setView(v);
@@ -150,6 +157,12 @@ function App() {
   }, [view, pathname, location.search, location.hash, navigate]);
   const onboardingToken = new URLSearchParams(window.location.search).get('token') || '';
   const appAccessToken = new URLSearchParams(location.search).get('token') || '';
+  // The OTP grant stays in this tab and is checked against the link by the API.
+  const onboardingHeaders = () => ({
+    Authorization: sessionStorage.getItem('alcovia:onboarding-session')
+      ? `Bearer ${sessionStorage.getItem('alcovia:onboarding-session')}`
+      : '',
+  });
   useEffect(() => {
     if (
       ![
@@ -167,7 +180,7 @@ function App() {
       return;
     }
     let active = true;
-    apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}`)
+    apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}`, { headers: onboardingHeaders() })
       .then(async (result) => {
         if (!active) return;
         setParentPhone(result.parent.phone || '');
@@ -210,9 +223,9 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (view !== 'App access') return;
+    if (view !== 'App access' || pathname !== '/app-access/') return;
     if (!appAccessToken) {
-      setError('This app access link is missing or invalid. You can still sign in manually.');
+      setAppAccessLoading(false);
       return;
     }
     let active = true;
@@ -274,7 +287,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [view, appAccessToken]);
+  }, [view, pathname, appAccessToken]);
   const privateViews = [
     'Today',
     'Progress',
@@ -324,6 +337,13 @@ function App() {
     </section>
   );
   const stored = (key) => draft[key] || '';
+  const renewParentVerification = async (err) => {
+    if (err.status !== 403) return false;
+    sessionStorage.removeItem('alcovia:onboarding-session');
+    setView('Parent verify');
+    await resendParentOtp();
+    return true;
+  };
   const persist = (key, value) => {
     sessionStorage.setItem('alcovia:' + key, value);
     setDraft((current) => ({
@@ -397,6 +417,7 @@ function App() {
     try {
       await apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}/parent`, {
         method: 'POST',
+        headers: onboardingHeaders(),
         body: JSON.stringify({
           name: stored('Parent Name'),
           email: stored('Parent Email'),
@@ -405,7 +426,7 @@ function App() {
       });
       setView('Student details');
     } catch (err) {
-      setError(err.message);
+      if (!(await renewParentVerification(err))) setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -420,6 +441,7 @@ function App() {
         `/api/onboarding/${encodeURIComponent(onboardingToken)}/student`,
         {
           method: 'POST',
+          headers: onboardingHeaders(),
           body: JSON.stringify({
             name: stored('Student Name'),
             grade: stored('Grade'),
@@ -429,9 +451,10 @@ function App() {
         },
       );
       sessionStorage.setItem('alcovia:parent-auth-token', result.parentSessionToken);
+      sessionStorage.removeItem('alcovia:onboarding-session');
       setView('Download app');
     } catch (err) {
-      setError(err.message);
+      if (!(await renewParentVerification(err))) setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -441,12 +464,13 @@ function App() {
     setError('');
     setBusy(true);
     try {
-      await apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}/otp/verify`, {
+      const result = await apiRequest(`/api/onboarding/${encodeURIComponent(onboardingToken)}/otp/verify`, {
         method: 'POST',
         body: JSON.stringify({
           code: parentOtp,
         }),
       });
+      sessionStorage.setItem('alcovia:onboarding-session', result.onboardingSessionToken);
       setView('Parent info');
     } catch (err) {
       setError(err.message);
@@ -647,9 +671,13 @@ function App() {
         onboardingHeader,
         continueOnWeb,
         appAccessLoading,
+        appAccessToken,
         otp,
         parent,
         parentDashboard,
+        selectedParentStudentId: new URLSearchParams(location.search).get('student'),
+        openParentStudent: (id) => navigate(`/parent/students/?student=${encodeURIComponent(id)}`),
+        closeParentStudent: () => navigate('/parent/students/'),
         parentOtp,
         parentPhone,
         persist,

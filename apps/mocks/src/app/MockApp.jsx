@@ -108,6 +108,12 @@ function App() {
     setCheckoutKey(crypto.randomUUID());
     setPaymentStatus('choosing');
   };
+  const retryPayment = () => {
+    // A declined attempt is a completed event. A new attempt needs its own key;
+    // network retries of the same attempt continue to use the existing key.
+    setCheckoutKey(crypto.randomUUID());
+    setPaymentStatus('choosing');
+  };
   const completePayment = async (success) => {
     // The backend owns payment status and resulting notifications; the UI only selects the outcome.
     setPaymentBusy(true);
@@ -127,7 +133,10 @@ function App() {
       setDelivery(data.delivery || []);
       setAccount(email);
       setResult('');
-      setPaymentStatus(success ? 'success' : 'failed');
+      if (!['captured', 'failed'].includes(data.payment?.status)) {
+        throw new Error('The payment has not completed. Check its status before retrying.');
+      }
+      setPaymentStatus(data.payment.status === 'captured' ? 'success' : 'failed');
     } catch (error) {
       setResult(error.message);
     } finally {
@@ -249,6 +258,7 @@ function App() {
         mobileStep,
         paymentId,
         paymentStatus,
+        retryPayment,
         phone,
         result,
         selectedMethod,

@@ -84,6 +84,9 @@ function StudentCard({ student, logs, onOpen }) {
 // Build the family workspace from the authenticated parent response, including all linked students.
 export default function ParentDashboardPage({
   parentDashboard,
+  selectedParentStudentId,
+  openParentStudent,
+  closeParentStudent,
   signOutParent,
   pick,
   view,
@@ -93,6 +96,7 @@ export default function ParentDashboardPage({
   const students = parentDashboard?.students || [];
   const logs = parentDashboard?.studyLogs || [];
   const sessions = parentDashboard?.sessions || [];
+  const selectedStudent = students.find((student) => String(student._id) === selectedParentStudentId);
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
     date.setDate(date.getDate() - (6 - index));
@@ -138,7 +142,7 @@ export default function ParentDashboardPage({
             key={student._id}
             student={student}
             logs={logs}
-            onOpen={() => pick('Parent students')}
+            onOpen={() => openParentStudent(student._id)}
           />
         ))}
       </div>
@@ -168,7 +172,34 @@ export default function ParentDashboardPage({
   );
 
   let page;
-  if (view === 'Parent students') {
+  if (view === 'Parent students' && selectedParentStudentId) {
+    const studentLogs = logs.filter((log) => String(log.studentId) === selectedParentStudentId);
+    page = (
+      <>
+        <button className="parent-text-action" onClick={closeParentStudent}>← Back to students</button>
+        {selectedStudent ? (
+          <>
+            <div className="parent-page-heading">
+              <span className="parent-eyebrow">STUDENT PROFILE</span>
+              <h1>{selectedStudent.name}</h1>
+              <p>{selectedStudent.grade || 'Grade not added'} · {selectedStudent.stage}</p>
+            </div>
+            <section className="parent-info-card">
+              <div><GraduationCap size={18} /><span><small>App status</small><b>{selectedStudent.firstLoginAt ? 'Active' : 'Not set up'}</b></span></div>
+              <div><UsersRound size={18} /><span><small>Interests</small><b>{selectedStudent.interests?.join(', ') || 'Not added yet'}</b></span></div>
+            </section>
+            <div className="parent-section-heading"><div><b>Recent study activity</b><small>Latest saved logs</small></div></div>
+            {studentLogs.length ? studentLogs.map((log) => (
+              <article className="parent-session-card" key={log._id}>
+                <span className="parent-session-main"><b>{log.subject}</b><small>{log.activity || log.description || 'Study log'}</small></span>
+                <span className="parent-session-time"><b>{log.minutes} min</b><small>{formatDate(log.createdAt, { day: 'numeric', month: 'short' })}</small></span>
+              </article>
+            )) : <div className="parent-empty-state"><span>No study logs yet.</span></div>}
+          </>
+        ) : <div className="parent-empty-state"><b>Student profile unavailable</b><span>This student is not linked to your account.</span></div>}
+      </>
+    );
+  } else if (view === 'Parent students') {
     page = (
       <>
         {pageHeader('A clear view of each student’s setup and learning activity.')}

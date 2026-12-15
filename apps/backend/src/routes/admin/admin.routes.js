@@ -15,11 +15,13 @@ import { registerAdminAutomationRoutes } from '../automation/automation.routes.j
 import { registerCroManagementRoutes } from './cro-management.routes.js';
 export function registerAdminRoutes(app, dependencies) {
   // Apply Admin authentication before registering workspace modules so every nested Admin route inherits it.
-  const { requireAdmin } = dependencies;
+  const { requireAdmin, requireRoles } = dependencies;
   const controller = createAdminController(dependencies);
   app.use('/api/admin', requireAdmin);
   app.use('/api/demo', requireAdmin);
   app.get('/api/admin/auth/me', controller.getAdminAuthMe);
+  // Both staff roles need to validate their session when the workspace reloads.
+  app.get('/api/staff/auth/me', requireRoles('admin', 'cro'), controller.getAdminAuthMe);
   registerAdminWorkspaceRoutes(app, dependencies);
   registerAdminOnboardingRoutes(app, dependencies);
   registerAdminNotificationsRoutes(app, dependencies);

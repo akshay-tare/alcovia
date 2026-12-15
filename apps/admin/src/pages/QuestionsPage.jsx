@@ -139,6 +139,14 @@ export function QuestionsPage() {
     return () => clearTimeout(saveTimer.current);
   }, [load]);
   React.useEffect(() => {
+    if (!preview) return undefined;
+    const closePreview = (event) => {
+      if (event.key === 'Escape') setPreview(false);
+    };
+    document.addEventListener('keydown', closePreview);
+    return () => document.removeEventListener('keydown', closePreview);
+  }, [preview]);
+  React.useEffect(() => {
     if (!flow) return undefined;
     const viewport = canvasViewportRef.current;
     if (!viewport) return undefined;
@@ -971,13 +979,13 @@ export function QuestionsPage() {
       )}
       {preview && (
         <div className="flow-preview-overlay">
-          <div className="flow-preview-modal">
+          <div className="flow-preview-modal" role="dialog" aria-modal="true" aria-label="Student preview">
             <div className="flow-preview-head">
               <div>
                 <small>STUDENT PREVIEW</small>
                 <h2>{flow.name}</h2>
               </div>
-              <button onClick={() => setPreview(false)}>
+              <button aria-label="Close student preview" onClick={() => setPreview(false)}>
                 <X />
               </button>
             </div>

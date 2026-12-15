@@ -29,6 +29,7 @@ export default function SalesPage({
   mobileStep,
   paymentId,
   paymentStatus,
+  retryPayment,
   phone,
   result,
   selectedMethod,
@@ -274,7 +275,7 @@ export default function SalesPage({
                     </span>
                   </div>
                   <p>Your onboarding link will be sent after successful payment.</p>
-                  <button className="outcome-primary" onClick={() => setPaymentStatus('choosing')}>
+                  <button className="outcome-primary" onClick={retryPayment}>
                     Retry payment
                   </button>
                   <button className="outcome-secondary" onClick={() => setPaymentStatus('')}>
