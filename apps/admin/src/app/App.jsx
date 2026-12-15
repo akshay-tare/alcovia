@@ -19,7 +19,7 @@ export default function App() {
         active = false;
       };
     }
-    staffFetch('/api/admin/auth/me')
+    staffFetch('/api/staff/auth/me')
       .then(async (response) => {
         if (!response.ok) throw new Error('Session expired');
         const identity = await response.json();

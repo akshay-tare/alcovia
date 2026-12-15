@@ -150,6 +150,15 @@
   font: inherit;
   width: 170px;
 }
+.payments-tools select {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd9df;
+  border-radius: 8px;
+  background: #fff;
+  color: #405765;
+  font: inherit;
+}
 .payments-card table {
   width: 100%;
   border-collapse: collapse;

@@ -385,10 +385,18 @@ export function createReminderScheduler(dependencies) {
               ? student.appReminderNotBefore
               : installDue;
           if (currentTime < allowedDue || (await isQuietTime(settings, currentTime))) return;
-          const original = await models.notifications.findOne(
+          const parent = {
+            name: student.parentName || 'Parent',
+            email: normalizeEmail(student.parentEmail),
+            phone: normalizePhone(student.parentPhone),
+          };
+          // Each family member has a different access link. Never reuse the latest
+          // student's link in a parent reminder (or the reverse).
+          const findAccessMessage = (addresses) => models.notifications.findOne(
             {
               studentId: student._id,
               action: 'app-download',
+              'recipient.address': { $in: addresses.filter(Boolean) },
               actionUrl: {
                 $type: 'string',
               },
@@ -400,27 +408,28 @@ export function createReminderScheduler(dependencies) {
               session,
             },
           );
+          const original = await findAccessMessage([parent.email, parent.phone]);
           if (!original?.actionUrl) return;
-          const parent = {
-            name: student.parentName || 'Parent',
-            email: normalizeEmail(student.parentEmail),
-            phone: normalizePhone(student.parentPhone),
-          };
           const recipients = [
             {
               label: 'parent',
               name: parent.name,
               email: parent.email,
               phone: parent.phone,
+              actionUrl: original.actionUrl,
             },
           ];
           const studentPhone = normalizePhone(student.studentPhone);
-          if (isIndianPhone(studentPhone) && studentPhone !== parent.phone)
-            recipients.push({
-              label: 'student',
-              name: student.name || 'Student',
-              phone: studentPhone,
-            });
+          if (isIndianPhone(studentPhone) && studentPhone !== parent.phone) {
+            const studentAccess = await findAccessMessage([studentPhone]);
+            if (studentAccess?.actionUrl)
+              recipients.push({
+                label: 'student',
+                name: student.name || 'Student',
+                phone: studentPhone,
+                actionUrl: studentAccess.actionUrl,
+              });
+          }
           const targets = recipients.flatMap((recipient) => {
             const channelsForRecipient = [];
             if (recipient.email && isEmail(recipient.email))
@@ -483,17 +492,19 @@ export function createReminderScheduler(dependencies) {
           if (!claimed.matchedCount) return;
           for (const target of targets) {
             const recipient = target.recipient;
-            const body = `Hi ${recipient.name}, ${student.name || 'your student'} has not completed their first Alcovia app login yet. Download the app and sign in: ${original.actionUrl}`;
+            const body = recipient.label === 'student'
+              ? `Hi ${recipient.name}, sign in to Alcovia to start learning: ${recipient.actionUrl}`
+              : `Hi ${recipient.name}, ${student.name || 'your student'} has not completed their first Alcovia app login yet. Download the app and sign in: ${recipient.actionUrl}`;
             await queueNotification(
               models,
               {
                 studentId: student._id,
                 action: 'app-install-reminder',
-                template: 'app-install-reminder',
+                template: recipient.label === 'student' ? 'student-app-install-reminder' : 'app-install-reminder',
                 variables: {
                   studentName: student.name,
-                  parentName: recipient.name,
-                  link: original.actionUrl,
+                  parentName: parent.name,
+                  link: recipient.actionUrl,
                   reminderNumber,
                   maxReminders,
                 },
@@ -505,21 +516,21 @@ export function createReminderScheduler(dependencies) {
                 },
                 subject: 'Reminder: finish your first Alcovia app login',
                 body,
-                actionUrl: original.actionUrl,
+                actionUrl: recipient.actionUrl,
                 guard: 'first-login-not-complete',
                 fallback:
                   isEmail(target.fallbackAddress) || isIndianPhone(target.fallbackAddress)
                     ? {
                         channel: target.fallbackChannel,
                         notification: {
-                          template: 'app-install-reminder',
+                          template: recipient.label === 'student' ? 'student-app-install-reminder' : 'app-install-reminder',
                           recipient: {
                             name: recipient.name,
                             address: target.fallbackAddress,
                           },
                           subject: 'Reminder: finish your first Alcovia app login',
                           body,
-                          actionUrl: original.actionUrl,
+                          actionUrl: recipient.actionUrl,
                           guard: 'first-login-not-complete',
                         },
                       }
@@ -1016,7 +1027,7 @@ export function createReminderScheduler(dependencies) {
           {
             studentId: student._id,
             action: `mentor-session-${status}`,
-            template: 'mentor-session-reminder',
+            template: target.who === 'student' ? 'student-mentor-session-reminder' : 'mentor-session-reminder',
             variables: variablesFor(target),
             dedupeKey: `mentor-session:${sessionRecord._id}:${status}:${target.who}:${channel}`,
             channel,
@@ -1025,7 +1036,9 @@ export function createReminderScheduler(dependencies) {
               address: channel === 'email' ? target.email : target.phone,
             },
             subject: `${status === 'missed' ? 'Missed' : 'Upcoming'} session: ${sessionRecord.title}`,
-            body: `${student.name || 'Student'} has a ${status} session: ${sessionRecord.title} with ${sessionRecord.mentorName || 'your mentor'} at ${sessionTime}.`,
+            body: target.who === 'student'
+              ? `Your session ${sessionRecord.title} with ${sessionRecord.mentorName || 'your mentor'} is ${status}. Session time: ${sessionTime}.`
+              : `${student.name || 'Student'} has a ${status} session: ${sessionRecord.title} with ${sessionRecord.mentorName || 'your mentor'} at ${sessionTime}.`,
             scheduledAt,
           },
           transaction,

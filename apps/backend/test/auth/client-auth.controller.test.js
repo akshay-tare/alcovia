@@ -157,3 +157,17 @@ test('a phone number that is not registered for the selected role cannot request
   assert.equal(challengeRows.length, 0);
   assert.equal(outbound.length, 0);
 });
+
+test('an OTP issued before a student mobile change cannot create a session', async () => {
+  const { controller, student, sessions, code } = authHarness('student');
+  const request = mockResponse();
+  await controller.postAuthOtpRequest({ body: { role: 'student', phone: '9876501234' } }, request);
+  student.studentPhone = '+919988776655';
+  const verify = mockResponse();
+  await controller.postAuthOtpVerify(
+    { body: { role: 'student', phone: '9876501234', code } },
+    verify,
+  );
+  assert.equal(verify.statusCode, 401);
+  assert.equal(sessions.length, 0);
+});

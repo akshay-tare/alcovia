@@ -15,15 +15,15 @@ test('admin sign-in screen exposes admin and CRO login workflows', async ({ page
   await expect(page.getByRole('button', { name: 'Send sign-in code' })).toBeVisible();
 });
 
-test('mock payments opens the standalone sales page and mock inbox channels', async ({ page }) => {
+test('mock payments opens the standalone Razorpay payment page and mock inbox channels', async ({ page }) => {
   await page.goto('http://localhost:5175/');
   await expect(page.getByRole('heading', { name: 'Payments' })).toBeVisible();
   const popupPromise = page.waitForEvent('popup');
-  await page.getByRole('link', { name: /Open Razorpay sales page/ }).click();
-  const salesPage = await popupPromise;
-  await expect(salesPage).toHaveURL(/\/sales$/);
-  await expect(salesPage.getByRole('heading', { name: 'Alcovia Launchpad' })).toBeVisible();
-  await salesPage.close();
+  await page.getByRole('link', { name: /Open Razorpay payment page/ }).click();
+  const paymentPage = await popupPromise;
+  await expect(paymentPage).toHaveURL(/\/razorpay$/);
+  await expect(paymentPage.getByRole('heading', { name: 'Alcovia Launchpad' })).toBeVisible();
+  await paymentPage.close();
 
   await page.locator('.mock-nav').getByRole('button', { name: /SMS/ }).click();
   await expect(page.getByRole('heading', { name: 'SMS inbox', exact: true })).toBeVisible();

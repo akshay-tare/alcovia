@@ -43,6 +43,7 @@ function pasteOtp(event, setOtp) {
 export default function OnboardingPages(props) {
   const {
     appAccessLoading,
+    appAccessToken,
     busy,
     card,
     continueOnWeb,
@@ -204,6 +205,7 @@ export default function OnboardingPages(props) {
         >
           {appAccessLoading ? 'Checking your session…' : 'Continue on web'} <ArrowRight />
         </button>
+        {!appAccessToken && <p className="form-error">This app access link is missing or invalid. You can still sign in manually.</p>}
         {error && <p className="form-error">{error}</p>}
       </main>
     );

@@ -27,6 +27,7 @@ export function createStaffModels() {
       {
         role: String,
         croId: String,
+        onboardingTokenId: String,
         name: String,
         email: String,
         tokenHash: String,

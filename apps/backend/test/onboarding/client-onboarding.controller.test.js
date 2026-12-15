@@ -40,7 +40,8 @@ test('student profile submission queues app links for parent and student and tra
   };
   const models = {
     students: {
-      async findOne() {
+      async findOne(filter) {
+        if (filter?._id?.$ne) return null;
         return structuredClone(student);
       },
       async updateOne(filter, update) {
@@ -55,6 +56,13 @@ test('student profile submission queues app links for parent and student and tra
       },
     },
     sessions: {
+      async findOne(filter) {
+        return filter.tokenHash === hash('verified-browser') &&
+          filter.role === 'parent-onboarding' &&
+          filter.onboardingTokenId === token._id
+          ? { _id: 'grant' }
+          : null;
+      },
       async insertOne(value) {
         sessions.push(value);
       },
@@ -92,6 +100,7 @@ test('student profile submission queues app links for parent and student and tra
   await controller.postOnboardingBytokenStudent(
     {
       params: { token: 'opaque-onboarding-link' },
+      get: () => 'Bearer verified-browser',
       body: { name: 'Riya Rao', grade: 'Grade 8', phone: '9876501234', consent: true },
     },
     res,
@@ -133,6 +142,54 @@ test('student profile submission queues app links for parent and student and tra
   assert.ok(accessTokens.every((item) => item.tokenHash && item.phone));
   assert.equal(sessions.filter((session) => session.role === 'parent').length, 1);
   assert.ok(updates.some(({ update }) => update.$set?.stage === 'App install'));
+});
+
+test('a verified link alone cannot submit from another browser', async () => {
+  const controller = createOnboardingController({
+    asyncRoute,
+    models: {},
+    validToken: async () => ({ _id: 'token-1', studentId: 'student-1', verifiedAt: new Date() }),
+  });
+  const res = mockResponse();
+  await controller.postOnboardingBytokenStudent(
+    { params: { token: 'copied-link' }, body: {} },
+    res,
+  );
+  assert.equal(res.statusCode, 403);
+});
+
+test('student onboarding rejects missing, invalid and already registered mobile numbers', async () => {
+  const student = { _id: 'child', parentPhone: '+919876543210', parentSubmittedAt: new Date() };
+  const controller = createOnboardingController({
+    asyncRoute,
+    hash,
+    isIndianPhone,
+    normalizePhone,
+    now: () => new Date(),
+    validToken: async () => ({ _id: 'token', studentId: 'child', verifiedAt: new Date() }),
+    models: {
+      sessions: { findOne: async () => ({ _id: 'grant' }) },
+      students: { findOne: async (filter) => (filter._id?.$ne ? { _id: 'other' } : student) },
+    },
+  });
+  for (const [phone, status] of [
+    [undefined, 400],
+    ['', 400],
+    ['1234567890', 400],
+    ['9876543210', 409],
+    ['9876501234', 409],
+  ]) {
+    const res = mockResponse();
+    await controller.postOnboardingBytokenStudent(
+      {
+        params: { token: 'token' },
+        get: () => 'Bearer grant',
+        body: { name: 'Riya', grade: 'Grade 8', consent: true, phone },
+      },
+      res,
+    );
+    assert.equal(res.statusCode, status, `phone ${String(phone)}`);
+  }
 });
 
 test('parent onboarding cannot be submitted before phone verification', async () => {

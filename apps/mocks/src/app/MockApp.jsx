@@ -1,7 +1,7 @@
 /**
  * Mock App — Mocks application shell.
  *
- * This shell separates the standalone sales flow from the operator payment and receiver tools.
+ * This shell separates the standalone Razorpay payment page from the operator tools.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -37,12 +37,18 @@ import {
   readMockInbox,
 } from '../services/mockApi.js';
 import MockSidebar from '../components/MockSidebar.jsx';
-import SalesPage from '../pages/SalesPage.jsx';
+import RazorpayPaymentPage from '../pages/RazorpayPaymentPage.jsx';
 import PaymentsPage from '../pages/PaymentsPage.jsx';
 import InboxPage from '../pages/InboxPage.jsx';
 function App() {
   // This shell switches between simulated checkout, payment history, and channel-specific receivers.
-  const [tab, setTab] = useState(window.location.pathname === '/sales' ? 'Sales page' : 'Payments');
+  const paymentPage = /^\/razorpay\/?$/.test(window.location.pathname);
+  const legacyPage = /^\/sales\/?$/.test(window.location.pathname);
+  const [tab, setTab] = useState('Payments');
+  useEffect(() => {
+    // Keep previously shared checkout links working, including their query string.
+    if (legacyPage) window.location.replace(`/razorpay${window.location.search}${window.location.hash}`);
+  }, [legacyPage]);
   const [channel, setChannel] = useState('Email');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -108,6 +114,12 @@ function App() {
     setCheckoutKey(crypto.randomUUID());
     setPaymentStatus('choosing');
   };
+  const retryPayment = () => {
+    // A declined attempt is a completed event. A new attempt needs its own key;
+    // network retries of the same attempt continue to use the existing key.
+    setCheckoutKey(crypto.randomUUID());
+    setPaymentStatus('choosing');
+  };
   const completePayment = async (success) => {
     // The backend owns payment status and resulting notifications; the UI only selects the outcome.
     setPaymentBusy(true);
@@ -127,7 +139,10 @@ function App() {
       setDelivery(data.delivery || []);
       setAccount(email);
       setResult('');
-      setPaymentStatus(success ? 'success' : 'failed');
+      if (!['captured', 'failed'].includes(data.payment?.status)) {
+        throw new Error('The payment has not completed. Check its status before retrying.');
+      }
+      setPaymentStatus(data.payment.status === 'captured' ? 'success' : 'failed');
     } catch (error) {
       setResult(error.message);
     } finally {
@@ -135,7 +150,7 @@ function App() {
     }
   };
   useEffect(() => {
-    if (tab !== 'Payments') return;
+    if (paymentPage || legacyPage || tab !== 'Payments') return;
     let active = true;
     const refreshPayments = () =>
       listMockPayments()
@@ -149,9 +164,9 @@ function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [tab]);
+  }, [tab, paymentPage, legacyPage]);
   useEffect(() => {
-    if (tab === 'Sales page') return;
+    if (paymentPage || legacyPage) return;
     // Delivery can create receiver accounts asynchronously, so poll while the operator workspace is open.
     let active = true;
     const refreshAccounts = async () => {
@@ -167,9 +182,9 @@ function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [tab]);
+  }, [tab, paymentPage, legacyPage]);
   useEffect(() => {
-    if (tab === 'Sales page' || tab === 'Payments') return;
+    if (paymentPage || legacyPage || tab === 'Payments') return;
     // Refresh the selected inbox only and cancel its timer when the user changes screens.
     let active = true;
     const refresh = async () => {
@@ -225,7 +240,7 @@ function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [tab, channel, account, inboxRefresh]);
+  }, [tab, channel, account, inboxRefresh, paymentPage, legacyPage]);
   const brandMark = <img src="/alcovia-horizontal.svg" alt="Alcovia" />;
   const nav = (
     <MockSidebar
@@ -237,8 +252,8 @@ function App() {
       }}
     />
   );
-  const salesPage = (
-    <SalesPage
+  const razorpayPage = (
+    <RazorpayPaymentPage
       {...{
         brandMark,
         completePayment,
@@ -249,6 +264,7 @@ function App() {
         mobileStep,
         paymentId,
         paymentStatus,
+        retryPayment,
         phone,
         result,
         selectedMethod,
@@ -281,12 +297,12 @@ function App() {
         markMessagesRead,
         setAccount,
         setInboxRefresh,
-        setTab,
       }}
     />
   );
-  return tab === 'Sales page' ? (
-    salesPage
+  if (legacyPage) return null;
+  return paymentPage ? (
+    razorpayPage
   ) : (
     <div className={`mock-app ${tab !== 'Payments' ? 'mock-app-inbox' : ''}`}>
       {nav}

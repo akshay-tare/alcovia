@@ -4,6 +4,8 @@
  * This is the request boundary for the domain: it translates incoming API data into domain operations and returns the established response contract.
  */
 
+import { studentPhoneInUse } from '../../services/students/student-phone.service.js';
+
 export function createOnboardingController(dependencies) {
   // Secure-link handlers advance one onboarding stage at a time and reject expired or already-completed links.
   const {
@@ -27,6 +29,20 @@ export function createOnboardingController(dependencies) {
     randomUUID,
     validToken,
   } = dependencies;
+  // Verification belongs to the browser that entered the OTP, not to everyone
+  // holding the same onboarding URL. Grants are short lived and link scoped.
+  const hasOnboardingGrant = async (req, token) => {
+    const raw = req.get?.('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!raw) return false;
+    return Boolean(
+      await models.sessions.findOne({
+        tokenHash: hash(raw),
+        role: 'parent-onboarding',
+        onboardingTokenId: token._id,
+        expiresAt: { $gt: now() },
+      }),
+    );
+  };
   const getOnboardingBytoken = asyncRoute(async (req, res) => {
     // Opaque links are looked up by digest and expiry, then all later actions
     // derive the recipient from this record rather than trusting browser fields.
@@ -52,7 +68,7 @@ export function createOnboardingController(dependencies) {
       });
     res.json({
       flow: token.flow,
-      verified: Boolean(token.verifiedAt),
+      verified: Boolean(token.verifiedAt && (await hasOnboardingGrant(req, token))),
       stage: student.stage,
       parent: {
         name: student.parentName,
@@ -74,7 +90,7 @@ export function createOnboardingController(dependencies) {
       });
     const student = await models.students.findOne({
       _id: token.studentId,
-      stage: 'Parent onboarding',
+      stage: { $in: ['Parent onboarding', 'Student details'] },
     });
     if (!student)
       return res.status(409).json({
@@ -226,9 +242,16 @@ export function createOnboardingController(dependencies) {
         },
       },
     );
-    res.json({
-      ok: true,
+    const onboardingSessionToken = makeToken();
+    await models.sessions.insertOne({
+      _id: randomUUID(),
+      role: 'parent-onboarding',
+      onboardingTokenId: token._id,
+      tokenHash: hash(onboardingSessionToken),
+      createdAt: now(),
+      expiresAt: new Date(Date.now() + 30 * 60000),
     });
+    res.json({ ok: true, onboardingSessionToken });
   });
   const postOnboardingLinkRequest = asyncRoute(async (req, res) => {
     const raw = String(req.body?.token || '');
@@ -284,7 +307,7 @@ export function createOnboardingController(dependencies) {
       return res.status(410).json({
         error: 'This onboarding link is invalid or expired.',
       });
-    if (!token.verifiedAt)
+    if (!token.verifiedAt || !(await hasOnboardingGrant(req, token)))
       return res.status(403).json({
         error: 'Verify the payment mobile number before continuing.',
       });
@@ -336,21 +359,17 @@ export function createOnboardingController(dependencies) {
       return res.status(410).json({
         error: 'This onboarding link is invalid or expired.',
       });
-    if (!token.verifiedAt)
+    if (!token.verifiedAt || !(await hasOnboardingGrant(req, token)))
       return res.status(403).json({
         error: 'Verify the payment mobile number before continuing.',
       });
     const name = String(req.body?.name || '').trim(),
       grade = String(req.body?.grade || '').trim();
     const studentPhone = req.body?.phone ? normalizePhone(req.body.phone) : '';
-    if (
-      !name ||
-      !grade ||
-      req.body?.consent !== true ||
-      (studentPhone && !isIndianPhone(studentPhone))
-    )
+    if (!name || !grade || req.body?.consent !== true || !isIndianPhone(studentPhone))
       return res.status(400).json({
-        error: 'Enter the student name and grade and accept the parent/guardian consent.',
+        error:
+          'Enter the student name, grade and a valid Indian mobile number, and accept the parent/guardian consent.',
       });
     const student = await models.students.findOne({
       _id: token.studentId,
@@ -359,6 +378,13 @@ export function createOnboardingController(dependencies) {
       return res.status(409).json({
         error: 'Complete the parent information first.',
       });
+    if (await studentPhoneInUse(models, studentPhone, student._id, student.parentPhone))
+      return res
+        .status(409)
+        .json({
+          error:
+            'This mobile number is already linked to another account. Enter a different student mobile number.',
+        });
     const installStartedAt = now();
     const parentSessionToken = makeToken();
     const parentSessionExpiresAt = new Date(Date.now() + 30 * 86400000);
@@ -461,10 +487,10 @@ export function createOnboardingController(dependencies) {
                 studentId: token.studentId,
                 action: 'app-download',
                 respectQuietHours: false,
-                template: 'app-download',
+                template: recipient.label === 'student' ? 'student-app-download' : 'app-download',
                 channel,
                 variables: {
-                  parentName: recipient.name,
+                  parentName: student.parentName,
                   studentName: name,
                   link: appLink,
                 },
@@ -474,7 +500,9 @@ export function createOnboardingController(dependencies) {
                   address: channel === 'email' ? recipient.email : recipient.phone,
                 },
                 subject: 'Download the Alcovia app',
-                body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                body: recipient.label === 'student'
+                  ? `Hi ${recipient.name}, your Alcovia profile is ready. Open the app or continue on the web: ${appLink}`
+                  : `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
                 actionUrl: appLink,
                 guard: 'app-not-installed',
                 fallback: (
@@ -483,14 +511,16 @@ export function createOnboardingController(dependencies) {
                   ? {
                       channel: channel === 'email' ? 'sms' : 'email',
                       notification: {
-                        template: 'app-download',
+                        template: recipient.label === 'student' ? 'student-app-download' : 'app-download',
                         recipient: {
                           name: recipient.name,
                           address:
                             channel === 'email' ? recipient.phone : normalizeEmail(recipient.email),
                         },
                         subject: 'Download the Alcovia app',
-                        body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                        body: recipient.label === 'student'
+                          ? `Hi ${recipient.name}, your Alcovia profile is ready. Open the app or continue on the web: ${appLink}`
+                          : `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
                         actionUrl: appLink,
                         guard: 'app-not-installed',
                       },

@@ -107,11 +107,12 @@ export default function ParentOnboardingForm({
               </select>
             </label>
             <label>
-              Student Mobile <span className="optional">Optional</span>
+              Student Mobile <em>*</em>
               <div className="phone-input">
                 <span>🇮🇳 +91</span>
                 <input
                   type="tel"
+                  required
                   inputMode="numeric"
                   pattern="[6-9][0-9]{9}"
                   value={stored('Student Mobile')}

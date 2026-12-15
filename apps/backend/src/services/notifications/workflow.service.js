@@ -68,6 +68,42 @@ export const templateSeed = [
     },
   },
   {
+    _id: 'student-app-download',
+    name: 'Student App Download Link',
+    description: 'App access message sent directly to the student',
+    channels: ['sms', 'whatsapp', 'email'],
+    content: {
+      sms: {
+        body: 'Good news, {{studentName}}! Your Alcovia account is ready. Open the app or continue on the web: {{link}}',
+      },
+      whatsapp: {
+        body: 'Hi {{studentName}}, your Alcovia account is ready. Open the app or continue on the web to start learning: {{link}}',
+      },
+      email: {
+        subject: 'Your Alcovia account is ready',
+        body: 'Hello {{studentName}},\n\nYour Alcovia account is ready. Open the app or continue on the web here:\n\n{{link}}\n\nWarm regards,\nAlcovia Team',
+      },
+    },
+  },
+  {
+    _id: 'student-app-install-reminder',
+    name: 'Student App Sign-in Reminder',
+    description: 'First sign-in reminder sent directly to the student',
+    channels: ['sms', 'whatsapp', 'email'],
+    content: {
+      sms: {
+        body: 'Hi {{studentName}}, your Alcovia account is ready. Sign in to start learning: {{link}}',
+      },
+      whatsapp: {
+        body: 'Hi {{studentName}}, a quick reminder to sign in to Alcovia and start your learning journey: {{link}}',
+      },
+      email: {
+        subject: 'Your Alcovia sign-in reminder',
+        body: 'Hello {{studentName}},\n\nYour Alcovia account is ready. Sign in to start learning: {{link}}\n\nWarm regards,\nAlcovia Team',
+      },
+    },
+  },
+  {
     _id: 'app-install-reminder',
     name: 'App Install Reminder',
     description: 'Reminder to install and sign in',
@@ -160,6 +196,24 @@ export const templateSeed = [
       email: {
         subject: 'Session {{sessionStatus}}: {{sessionTitle}} for {{studentName}}',
         body: 'Hello {{recipientName}},\n\nThis is a reminder that {{studentName}} has a {{sessionStatus}} session, “{{sessionTitle}},” with {{mentorName}} on {{sessionTime}}.\n\nWe look forward to seeing you. If you need to make a change, please contact your Alcovia coordinator.\n\nWarm regards,\nAlcovia Team',
+      },
+    },
+  },
+  {
+    _id: 'student-mentor-session-reminder',
+    name: 'Student Mentor Session Update',
+    description: 'Upcoming or missed session update sent directly to the student',
+    channels: ['sms', 'whatsapp', 'email'],
+    content: {
+      sms: {
+        body: 'Hi {{studentName}}, your session “{{sessionTitle}}” with {{mentorName}} is {{sessionStatus}}. Session time: {{sessionTime}}. Contact your Alcovia coordinator if you need help.',
+      },
+      whatsapp: {
+        body: 'Hi {{studentName}}, your session “{{sessionTitle}}” with {{mentorName}} is {{sessionStatus}}. Session time: {{sessionTime}}. Contact your Alcovia coordinator if you need help.',
+      },
+      email: {
+        subject: 'Session {{sessionStatus}}: {{sessionTitle}}',
+        body: 'Hello {{studentName}},\n\nYour session “{{sessionTitle}}” with {{mentorName}} is {{sessionStatus}}. Session time: {{sessionTime}}.\n\nContact your Alcovia coordinator if you need help.\n\nWarm regards,\nAlcovia Team',
       },
     },
   },

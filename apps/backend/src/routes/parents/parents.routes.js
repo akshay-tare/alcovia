@@ -10,4 +10,9 @@ export function registerParentRoutes(app, dependencies) {
   const { authenticateParent } = dependencies;
   const controller = createParentController(dependencies);
   app.get('/api/parent/dashboard', authenticateParent, controller.getParentDashboard);
+  app.patch(
+    '/api/parent/students/:studentId/mobile',
+    authenticateParent,
+    controller.updateStudentMobile,
+  );
 }

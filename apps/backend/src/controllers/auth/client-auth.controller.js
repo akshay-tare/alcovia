@@ -217,6 +217,9 @@ export function createClientAuthController(dependencies) {
       return res.status(404).json({
         error: 'Student account not found.',
       });
+    // A code issued before a parent changed the number cannot sign in the old number.
+    if (normalizePhone(role === 'parent' ? student.parentPhone : student.studentPhone) !== phone)
+      return res.status(401).json({ error: 'The verification code is invalid or expired.' });
     if (role === 'parent') {
       const sessionToken = makeToken(),
         expiresAt = new Date(Date.now() + 30 * 86400000);
@@ -258,6 +261,7 @@ export function createClientAuthController(dependencies) {
       _id: randomUUID(),
       role: 'student',
       studentId: student._id,
+      phone,
       tokenHash: hash(sessionToken),
       createdAt: now(),
       expiresAt,

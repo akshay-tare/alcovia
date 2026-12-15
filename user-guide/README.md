@@ -12,7 +12,7 @@ This guide explains how to run the local app, use each workspace, complete paren
 3. [Admin workspace](#3-admin-workspace)
 4. [Parent journey](#4-parent-journey)
 5. [Student journey](#5-student-journey)
-6. [Mock sales and message inboxes](#6-mock-sales-and-message-inboxes)
+6. [Razorpay payment page and message inboxes](#6-razorpay-payment-page-and-message-inboxes)
 7. [Seed data and local persistence](#7-seed-data-and-local-persistence)
 8. [Common troubleshooting](#8-common-troubleshooting)
 9. [What this build does not do](#9-what-this-build-does-not-do)
@@ -130,19 +130,21 @@ The final Admin navigation item opens the in-app guide. Use the topic shortcuts,
 
 ## 4. Parent journey
 
-1. Complete payment on the standalone mock sales page or wait for Admin to grant a trial.
+1. Complete payment on the standalone Razorpay payment page or wait for Admin to grant a trial.
 2. Check the parent email, SMS, and WhatsApp mock inboxes for the secure setup link. Only send it to its intended recipient.
 3. Open the link and request the OTP. The mobile shown comes from payment/trial data; enter the code received in SMS or WhatsApp.
-4. Submit parent information, then student name, grade, optional student mobile, and guardian consent.
-5. Both parent and student (if the student number was supplied) receive an app-access link. The app-download link points to the configured download destination.
+4. Submit parent information, then student name, grade, a valid Indian student mobile, and guardian consent. Use a number distinct from other accounts.
+5. Both parent and student receive an app-access link. The app-download link points to the configured download destination.
 6. On the same browser that submitted the form, **Continue on web** can use the verified parent session. On another device, continue through login; the app-access link selects Parent and prefills the parent number, then OTP verifies it.
 7. If the parent setup link is expired, request a fresh link from its expired-link screen. Admin sees the request in Needs attention and sends the replacement.
 
 Parent onboarding links expire after seven days. A new link request is accepted only for a matching pending parent onboarding flow. MongoDB eventually deletes expired token records; if the expired link can no longer be matched, contact the Admin to resend the link from the pending student record. Completed flows cannot be reopened by replaying the old token.
 
+To correct a number or add one to an older record, sign in as the parent, open **Students**, select the student, and choose **Edit mobile** or **Add mobile**. Saving a changed number signs the student out and invalidates old login codes and access links. The student can sign in with the new number.
+
 ## 5. Student journey
 
-1. The student receives an app-access link after the parent submits the forms, if a student mobile number was provided.
+1. The student receives an app-access link after the parent submits the forms.
 2. Open the app-access link; it selects Student and prefills the associated student mobile.
 3. Request an OTP and read the code from the SMS/WhatsApp mock inbox. The first OTP request records the app-install signal; the first successful login changes the pipeline stage to Active.
 4. On first login, answer the published onboarding questions. Branching is based on previous answers; the student cannot submit a non-current question or an answer outside the configured options.
@@ -150,9 +152,9 @@ Parent onboarding links expire after seven days. A new link request is accepted 
 
 `appInstalledAt` is inferred from the first OTP request; this build does not receive an actual Android/iOS installation callback. The `firstLoginAt` timestamp is set only after successful student OTP verification.
 
-## 6. Mock sales and message inboxes
+## 6. Razorpay payment page and message inboxes
 
-The Mocks payment tab shows the payment table. The standalone Razorpay-style sales screen opens from its link in a new browser tab and does not show the Mocks sidebar. Payment is simulated; selecting success/failure does not call Razorpay.
+The Mocks Razorpay tab shows the payment table. Open the standalone [Razorpay payment page](https://alcovia-mock.passifle.com/razorpay) in a new browser tab. It has no Mocks sidebar. Payment is simulated; selecting success/failure does not call Razorpay. For local development, use `http://localhost:5175/razorpay`.
 
 To inspect communication:
 
