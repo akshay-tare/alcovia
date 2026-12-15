@@ -487,10 +487,10 @@ export function createOnboardingController(dependencies) {
                 studentId: token.studentId,
                 action: 'app-download',
                 respectQuietHours: false,
-                template: 'app-download',
+                template: recipient.label === 'student' ? 'student-app-download' : 'app-download',
                 channel,
                 variables: {
-                  parentName: recipient.name,
+                  parentName: student.parentName,
                   studentName: name,
                   link: appLink,
                 },
@@ -500,7 +500,9 @@ export function createOnboardingController(dependencies) {
                   address: channel === 'email' ? recipient.email : recipient.phone,
                 },
                 subject: 'Download the Alcovia app',
-                body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                body: recipient.label === 'student'
+                  ? `Hi ${recipient.name}, your Alcovia profile is ready. Open the app or continue on the web: ${appLink}`
+                  : `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
                 actionUrl: appLink,
                 guard: 'app-not-installed',
                 fallback: (
@@ -509,14 +511,16 @@ export function createOnboardingController(dependencies) {
                   ? {
                       channel: channel === 'email' ? 'sms' : 'email',
                       notification: {
-                        template: 'app-download',
+                        template: recipient.label === 'student' ? 'student-app-download' : 'app-download',
                         recipient: {
                           name: recipient.name,
                           address:
                             channel === 'email' ? recipient.phone : normalizeEmail(recipient.email),
                         },
                         subject: 'Download the Alcovia app',
-                        body: `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
+                        body: recipient.label === 'student'
+                          ? `Hi ${recipient.name}, your Alcovia profile is ready. Open the app or continue on the web: ${appLink}`
+                          : `Hi ${recipient.name}, ${name}'s Alcovia profile is ready. Download the app: ${appLink}`,
                         actionUrl: appLink,
                         guard: 'app-not-installed',
                       },
