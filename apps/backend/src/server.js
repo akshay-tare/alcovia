@@ -620,6 +620,7 @@ registerAdminRoutes(app, {
   validateQuestionFlow,
 });
 registerPublicRoutes(app, {
+  automationNow,
   asyncRoute,
   automationNow,
   authenticateParent,

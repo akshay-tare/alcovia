@@ -69,7 +69,11 @@ test('payment and trial onboarding start with parent notifications on all channe
     const students = [];
     const tokens = [];
     const notifications = new Map();
+    const simulatedAt = instant('2027-01-10T18:00:00.000Z');
     const models = {
+      settings: {
+        async findOne() { return { simulatedAt }; },
+      },
       students: {
         async insertOne(student) {
           students.push(student);
@@ -108,6 +112,8 @@ test('payment and trial onboarding start with parent notifications on all channe
     assert.equal(students.length, 1);
     assert.equal(students[0].stage, 'Parent onboarding');
     assert.equal(students[0].source, source);
+    assert.deepEqual(students[0].onboardingStartedAt, simulatedAt);
+    assert.notEqual(students[0].createdAt.getTime(), simulatedAt.getTime());
     assert.equal(students[0].cro, 'Neha Iyer');
     assert.equal(students[0].parentCro, students[0].studentCro);
     assert.equal(tokens.length, 1);
