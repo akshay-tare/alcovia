@@ -11,3 +11,4 @@ test-results/
 dev-out.log
 dev-err.log
 .alcovia-docker-setup
+/assignment-docs/

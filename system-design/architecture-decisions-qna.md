@@ -1,368 +1,351 @@
 # Architecture decisions and Q&A
 
-This is a reference for understanding the Alcovia architecture: why we chose each approach, how it works, its trade-offs, and how it could evolve. Use it during development, onboarding, design reviews or operational planning. The current build simulates payments and message delivery. Future changes below are proposals, not deployed features.
+This guide explains how Alcovia works and why we built it this way. It is for anyone joining the project, changing a feature or reviewing a design. Each answer starts with the main idea and gives an example or a limitation.
 
-**Read alongside:** [Architecture](architecture.md) · [Workflows](workflows.md) · [Data model](data-model.md) · [Operations](operations-security.md) · [Assignment walkthrough](../docs/assignment-implementation-walkthrough.md)
+The current build uses **mock payments and messages**. A mock simulates a real service so we can see what would happen without charging money or sending messages outside the app. Suggestions for future work are marked as such.
+
+**Related guides:** [Architecture](architecture.md) · [Workflows](workflows.md) · [Data model](data-model.md) · [Operations](operations-security.md)
+
+## Words used in this guide
+
+| Word        | Meaning                                                            |
+| ----------- | ------------------------------------------------------------------ |
+| API         | The URLs an app calls to read or change data on the backend.       |
+| Backend     | The server that checks requests, runs rules and saves data.        |
+| CRO         | Customer Relations Officer, the staff member assigned to a family. |
+| OTP         | A short, one time code used to verify a phone or email.            |
+| Queue       | A saved list of work waiting to be done, such as messages to send. |
+| Worker      | Code that reads queued work and processes it in the background.    |
+| Scheduler   | Code that checks when reminders or other jobs are due.             |
+| Transaction | A group of database changes that all succeed or all fail together. |
+| Webhook     | A request one server sends to tell another about an event.         |
 
 ## Contents
 
-1. [Stack and boundaries](#1-stack-and-boundaries)
-2. [Reliability and data](#2-reliability-and-data)
-3. [Scheduling and notifications](#3-scheduling-and-notifications)
+1. [Technology choices](#1-technology-choices)
+2. [Keeping data correct](#2-keeping-data-correct)
+3. [Messages and timing](#3-messages-and-timing)
 4. [Security and access](#4-security-and-access)
-5. [Adaptive onboarding and AI](#5-adaptive-onboarding-and-ai)
-6. [Scale and live changes](#6-scale-and-live-changes)
-7. [Product and operations](#7-product-and-operations)
-8. [Appendix: Assignment coverage and Loom](#8-appendix-assignment-coverage-and-loom)
+5. [Student questions and AI](#5-student-questions-and-ai)
+6. [Growth and future changes](#6-growth-and-future-changes)
+7. [Using and operating the system](#7-using-and-operating-the-system)
 
-## 1. Stack and boundaries
+## 1. Technology choices
 
-### Why React for the Client, Admin and Mocks apps?
+### Why use React?
 
-**Short answer:** React lets us build reusable interactive components for forms, dashboards and editors with one familiar frontend stack.
+React helps us build screens from small pieces called components. For example, we can reuse a form field or a table in several screens. The Client, Admin and Mocks apps all use React, so developers can work with familiar tools across the project.
 
-The Client shares form controls and navigation across mobile layouts; Admin uses reusable tables, filters and editors. The ecosystem provides routing, accessibility and development tools. Familiar patterns also help developers and AI coding assistants navigate the code, but generated changes still need review.
+React has a large community and many tools. AI coding tools can also help with familiar patterns, but a developer must review their changes. We still need to choose how navigation, data and accessibility work.
 
-**Trade-off:** React does not solve routing, state management or accessibility by itself. We maintain those conventions in the apps.
+### Why use a website instead of an Android APK?
 
-### Why a web app instead of an Android APK?
+A parent can open a link and start without installing an app. The same website works on phones and computers, which makes the demo easier to share.
 
-**Short answer:** A browser link lets a parent or student try the full flow immediately, with no installation, and one deployment serves mobile and desktop.
+A future React Native app could reuse some API calls and validation rules. Its screens and styles would still need work for Android and iOS. We do not build an APK in this project.
 
-The mobile first Client is a demo of the journey. A React Native app could reuse API contracts, validation and some state logic; native screens, navigation, styling, storage and release work still need implementation. We do not ship an APK here. The download endpoint redirects to a configured destination.
+The website cannot tell whether someone installed an app. We record the first student OTP request as a sign of app access and the first successful OTP login as activation. These are two different events.
 
-**Trade-off:** A web app cannot reliably detect installation. We record the first student OTP request as an app-access signal and successful OTP verification as first login. A native release could send an authenticated installation or activation event.
+### Why use MongoDB?
 
-### Why MongoDB?
+MongoDB stores data in documents. A student profile can hold nested answers and preferences. Messages can have different fields for email, SMS and WhatsApp. We store growing histories, such as study logs and notifications, in separate collections.
 
-**Short answer:** Documents fit nested student profiles, question graphs and varying channel payloads, while separate collections support queues and histories.
+MongoDB can group related changes in a transaction: either all changes succeed or none do. This helps when creating a payment and its onboarding records.
 
-We embed related profile and answer data where useful and reference payments, notifications and sessions separately. Indexes support lookups and queue claims; replica set transactions protect related writes. Notifications are structured records even when their payloads vary.
+Parents, students and CROs still have relationships. MongoDB does not enforce all of those links for us. We must check them in the backend. PostgreSQL would also be a good choice, especially if complex reports and database-enforced relationships became central.
 
-**Trade-off:** Parent, student and CRO relationships are real. MongoDB does not enforce foreign keys for us, and reporting across many collections can be harder. PostgreSQL is a strong alternative for relational constraints and reporting. Choose from access patterns and operational needs, not a claim that documents are always faster.
+### Why use Node.js and Express?
 
-### Why Node.js and Express?
+The backend often waits for a database or message service. Node.js can handle other requests while it waits. Express helps us define URLs and run common checks, such as checking who is signed in.
 
-**Short answer:** Most work waits on database or provider I/O. Node's asynchronous model suits that workload, and Express makes middleware and routes straightforward.
+JavaScript across the apps and backend makes it easier to move between them. Long calculations can still block other requests. If we add heavy work, we can move it to a separate worker.
 
-The backend centralizes validation, role checks and workflow services. JavaScript across the stack reduces context switching. CPU heavy work can block the event loop; move it to worker threads or separate processes if needed.
+### Why use one backend?
 
-### Why one backend instead of microservices?
+One backend keeps payment, onboarding and message rules in one place. It also makes it easier to save related changes together.
 
-**Short answer:** One modular backend keeps the payment, onboarding and notification transaction boundaries simple while the team is small.
+The code separates routes, controllers, services, models and background jobs. The message worker and reminder scheduler currently run in the same process as the API. If that process stops, all three pause until it restarts. We can move the jobs into separate processes when needed.
 
-Routes, controllers, services, models and jobs are separated by responsibility. A single deployment is easier to operate and debug. The worker and scheduler currently run inside the backend process.
+### Why have three frontend apps?
 
-**Trade-off:** A process failure affects both HTTP and background work until restart. Extract workers first if queue load or independent deployment warrants it; split domain services only with clear ownership and failure contracts.
+Parents and students use the Client. Staff use Admin. Operators use Mocks to simulate payments and read messages. Each app has its own screens.
 
-### Why separate frontend apps and a shared API?
+All three call the same backend. This keeps permissions and workflow rules in one place. Browsers never connect directly to MongoDB.
 
-**Short answer:** Parents, staff and mock operators have different screens and release needs; one API remains responsible for data and permissions.
+### Why use HTTP APIs and Mongoose?
 
-Each React app calls the backend through its frontend proxy in Compose. Browsers never connect to MongoDB. Sharing backend rules prevents three versions of onboarding logic.
+The apps send HTTP requests and receive JSON data. The backend checks the request and returns the result.
 
-### Why HTTP JSON and Mongoose?
+Mongoose helps organize MongoDB models and indexes. The schemas in this project allow some flexibility, so the backend must still validate inputs. An index helps MongoDB find records without reading the whole collection.
 
-**Short answer:** HTTP endpoints give each app a simple contract; Mongoose organizes collection access and indexes around the domain.
+### Why use Docker Compose?
 
-Controllers validate inputs and authorize requests. Mongoose schemas here are permissive, so service validation and database indexes remain important. A stronger schema and explicit API contracts would help as external integrations grow.
+Compose starts the backend, frontend apps, database and seed step in a known order. A database volume keeps local data when containers are recreated.
 
-### Why Docker Compose?
+The local MongoDB setup uses one replica set member so transactions work. One member cannot keep the database available if its host fails. A shared deployment needs backups and a tested restore process.
 
-**Short answer:** Compose starts the apps, a Mongo replica set and a seed step in a repeatable order.
+### Why separate required data from sample data?
 
-The named volume persists local data. A single member replica set supports transactions but is not highly available. Production needs backups, protected networking, HTTPS and a tested restore procedure.
+Templates, question flows and automation settings are needed to run the app. Sample families and activity are only for demonstration.
 
-### Why separate system data from sample data?
+System seeding adds missing defaults without replacing operator edits. Sample seeding is on by default in Compose and can overwrite edits to sample fields. Set SEED_SAMPLE_DATA=false before removing samples if you want them to stay removed. Cleanup also removes later workflow records tied to sample students.
 
-**Short answer:** Templates, question flows and automation settings are required for operation; demo families and activity are disposable.
-
-System seeding inserts missing defaults without replacing operator edits. Compose enables sample seeding by default; set the sample flag to false before cleanup if samples should stay removed. Cleanup also removes workflow records associated with sample students. Sample upserts can overwrite edits to seeded fields.
-
-## 2. Reliability and data
+## 2. Keeping data correct
 
 ### How do we prevent duplicate payments or trials?
 
-**Short answer:** A caller supplies an idempotency key. A unique index and transaction ensure repeated requests do not create a second pipeline.
+Each request carries a unique key for the event. MongoDB allows only one payment with that key. If the same request arrives again, the backend returns the existing result.
 
-Captured mock payments and Admin trials use the same pipeline. A duplicate returns the existing result. Pending or failed payments do not start onboarding. A real gateway must verify signatures and capture status and use the provider event/payment identity as part of deduplication.
+A captured mock payment and an Admin trial start the same onboarding process. Pending and failed payments do not start it. A real payment integration must also verify the provider's event and payment identity.
 
-### What if the server restarts mid onboarding?
+### What happens if the server restarts during onboarding?
 
-**Short answer:** MongoDB stores the stage, token, answers and queued work. The next process resumes from persisted state.
+The database keeps the student's stage, saved answers and queued messages. When the backend starts again, it reads that state and resumes due work.
 
-Payment creation and related writes use transactions; form transitions check the expected state. Stale processing claims are recovered. A restart can delay delivery, and external providers need their own idempotency or reconciliation.
+Related payment writes use a transaction. Form updates check that the student is still at the expected stage. A restart can delay work, so the worker also recovers messages left in progress.
 
-### What if delivery succeeds but the worker crashes before recording it?
+### What if a message was saved just before the worker crashed?
 
-**Short answer:** Treat delivery as at least once and make the receiver idempotent.
+The mock worker checks whether the message already exists before creating another one. If it does, the worker updates the notification record to match.
 
-The mock message store has a unique notification identity and the worker can repair the outbox status when it finds an existing message. A real provider may accept a message before our acknowledgement is saved. Use provider idempotency keys where supported, delivery receipts and reconciliation; do not promise exactly once across an external network.
+A real provider may accept a message before we save its reply. We would use the provider's duplicate protection when available and check its delivery status before retrying. We cannot guarantee exactly one delivery across every external network.
 
 ### How do we avoid duplicate reminders?
 
-**Short answer:** Use persisted counters, conditional state changes and deduplication keys for each logical reminder.
+The scheduler saves a count and a unique key for each reminder. It updates the count only if the student is still eligible. The worker claims one queued record before sending it.
 
-Scheduler transactions protect counter changes and queue creation. Workers claim queued records atomically. Multiple processes still need explicit job coordination and load controls before horizontal scaling.
+These checks help when the same job runs twice. Before running many scheduler copies, we would also give one scheduler ownership of each batch of work.
 
-### How does the Admin stage stay correct?
+### How does Admin know the current stage?
 
-**Short answer:** The backend changes the stage when the corresponding action succeeds; Admin reads the stored stage.
+The backend saves the stage when an action succeeds. The path is Parent onboarding, Student details, App install and then Active after the first student login.
 
-The path is Parent onboarding, Student details, App install, then Active after first student login. Question completion is tracked separately. Needs attention is usually a derived work queue, not a stage change. Stage timestamps show time spent in a stage.
+Question completion is tracked separately. Needs attention usually lists work that needs a person; it does not change the student's stage. Stage timestamps show how long the student has been there.
 
-### Why keep history separate from the student profile?
+### Why store study logs and notifications separately?
 
-**Short answer:** Notification attempts, study logs and sessions grow over time and need independent queries.
+These records grow as a student uses the app. Separate collections let us search recent logs or failed messages without loading the whole student profile.
 
-Separate collections avoid an ever growing student document. References connect them to the student. Indexes and retention policies become important as history grows; deleting or changing related records requires deliberate handling.
+Each record points to the student. We need to keep those links correct and decide how long to retain old records.
 
-### What is the source of truth when screens disagree?
+### What if two screens show different information?
 
-**Short answer:** The backend's persisted workflow state is authoritative. The UI reads it and requests transitions.
+Check the saved record first. The backend owns the stage and timestamps; screens display that data and may need to refresh.
 
-Stage changes check the previous state and record timestamps. Notifications carry guards so a completed action can suppress a queued reminder. When investigating a mismatch, compare the student stage, completion timestamps, queue history and related records.
+Compare the student's stage, completion times and notification history. A queued reminder is checked again before sending, so a completed action can stop it.
 
-## 3. Scheduling and notifications
+## 3. Messages and timing
 
 ### What happens to a reminder due at 10 PM?
 
-**Short answer:** With the default window, it waits until 8 AM IST the next day. It is neither sent at night nor discarded.
+With the default settings, it waits until 8 AM IST the next day. The worker checks the time in India, even if the server runs in another country.
 
-The worker checks the configured quiet hours in Asia/Kolkata and moves eligible follow-ups to the next allowed time. The server timezone does not decide the window. Initial onboarding links, OTPs and app access are exempt in this build so the user can start immediately; this is an explicit product assumption to confirm against the assignment's broad quiet-hours wording.
+Initial onboarding links, app access messages and OTPs are sent without waiting for quiet hours. A paused channel can still hold delivery. This is a deliberate exception so people can start signing in immediately.
 
-### Why four hours and three reminders?
+### Why remind every four hours and stop after three reminders?
 
-**Short answer:** Four hours matches the assignment; three attempts limits repeated interruption before a CRO takes over.
+Four hours matches the assignment. Three reminders is our starting limit to avoid repeatedly interrupting a family.
 
-The default interval, window and maximum are configurable in Admin. Once the limit is reached, automation stops and records a CRO escalation. Review completion rates, opt-outs and complaints before adjusting these defaults.
+Admin can change the interval, allowed hours and limit. When the limit is reached, automatic reminders stop and the CRO gets a follow-up item. Review completion rates and complaints before changing the limit.
 
-### What if the parent already submitted or the student logged in?
+### What if the parent finishes before a reminder is sent?
 
-**Short answer:** Check the action again before sending. Skip a reminder whose purpose is already complete.
+The worker checks the action again before delivery. If the parent already submitted the form, it skips the reminder.
 
-Guards check the current stage, login or study log rather than trusting the state when the message was queued. Manual resend is an override for an eligible pending step, not the normal path.
+The same idea applies to first login and study logs. A manual resend is for a step that is still pending.
 
-### What happens when email, SMS or WhatsApp is paused?
+### What happens when a channel is paused?
 
-**Short answer:** The channel holds delivery while disabled; re-enabling lets eligible queued messages proceed.
+Messages for that channel wait in the queue. When Admin resumes it, the worker checks whether each message is still needed and whether the time is allowed.
 
-Student automation pause is separate and can mark workflow messages paused. Before sending, the worker rechecks guards and timing. An OTP may expire while a channel is unavailable, so request a fresh code when service resumes.
+Pausing one student's automation is a separate control. If a login code expires during an outage, the person should request a new one.
 
 ### How do retries and fallback work?
 
-**Short answer:** Persist the failure and retry with increasing delay. When attempts are exhausted, queue a configured alternate channel and surface terminal failures.
+A failed send is tried again after a longer wait. The default is three attempts. If a backup channel is configured, the worker creates a separate message for that channel after the final failure.
 
-The default is three attempts with bounded exponential delay. A fallback is a separate notification with its own dedupe key. Not every action has a useful alternate channel; operators can inspect failed records and retry eligible ones.
+Admin can see failures and retry eligible messages. Not every message has a useful backup channel.
 
-### How would WhatsApp first with email fallback work?
+### How could WhatsApp be tried first, then email?
 
-**Short answer:** Make channel priority a policy for each action, then use email only after the WhatsApp attempt fails or expires.
+We could set a channel order for each action. Try WhatsApp first and use email only if WhatsApp fails and the action is still needed.
 
-Validate the recipient's consent and address, keep the same logical event identity, and record each channel attempt separately. Recheck completion before fallback. Define how late delivery receipts affect fallback to avoid two messages. Current initial onboarding queues multiple channels; this would be a policy change.
+Check consent and the email address first. If WhatsApp may have delivered the message but did not reply, check its status before sending email. Today the initial onboarding flow queues several channels.
 
-### How would per-parent quiet hours work?
+### How could each parent have different quiet hours?
 
-**Short answer:** Store an explicit timezone and window on the parent, with an organization default when absent.
+Save the parent's time zone and allowed hours. If they have no preference, use the default settings.
 
-Calculate the next allowed instant at delivery time, including overnight windows and daylight saving where applicable. Re-evaluate queued work after preference changes. Test boundaries and define which urgent messages may bypass the window.
+Check the preference just before sending. Test windows that cross midnight and changes made while a message is waiting. Decide which urgent messages may bypass the window.
 
-### How would we verify a live change to channel priority or quiet hours?
+### Why include a Simulator?
 
-**Short answer:** Add policy tests before changing the worker, then demonstrate the new behavior in the Simulator.
+The Simulator lets an Admin move workflow time forward to see reminders and escalation without waiting hours.
 
-For WhatsApp first, test success without email, terminal failure with email, uncertain delivery, missing email and completion before fallback. For parent specific windows, test midnight, timezone differences, changed preferences and a reminder already queued. Keep the previous defaults for records without a policy.
-
-### Why a Simulator?
-
-**Short answer:** Operators can advance workflow time to see quiet hours, reminders and escalation without waiting four hours.
-
-The simulated clock is persisted and scheduler work runs when it advances. It does not change the host clock. Reset it after a demo; use isolated data when exploring time based workflows.
+It saves the simulated time in the database. It does not change the computer's clock. Reset it after use, and use demo data when exploring time changes.
 
 ## 4. Security and access
 
 ### How are onboarding links protected?
 
-**Short answer:** Use random opaque tokens, store hashes in token records, bind them to the family flow and check expiry and status.
+The backend creates a random link and saves a hash of its token in the token record. A hash is a one-way value used to check the token. The link expires and belongs to a specific family flow.
 
-The parent verifies the payment or trial mobile by OTP before submitting. The link itself appears in notification and mock inbox bodies, so those records need protection. Expired token records can be removed by Mongo TTL; an Admin can resend if the old link can no longer be matched.
+The parent must also verify the mobile number from payment or trial. Full links are stored in notification and mock inbox messages, so those records must be protected. If MongoDB has removed an expired token record, Admin can resend from the pending student record.
 
-### Why OTP if the link is private?
+### Why ask for an OTP when the link is private?
 
-**Short answer:** A forwarded link should not be enough to submit a family's information.
+A link can be forwarded. A short lived one time password (OTP) checks that the person also has access to the registered phone.
 
-OTP proves access to the registered mobile, is short lived and has attempt limits. The same principle applies to role based login. App access links prefill role and phone; a different device still needs OTP. A valid parent session on the original browser can continue directly.
+The backend creates and checks the code and limits attempts. App access links fill in the role and phone. A different device still needs an OTP. The parent can continue on the browser that just completed onboarding if its session is valid.
 
-### How are parent, student and CRO data separated?
+### How do we keep parent, student and CRO data separate?
 
-**Short answer:** The API checks the session role and limits queries to the associated identity or assigned students.
+The backend checks the signed-in role and limits which records it returns. A student sees their own data. A parent sees linked family data. An active CRO sees assigned students and their families.
 
-The parent session is tied to a family contact and student record; student sessions use the student identity. CRO access checks active status and assignment. The sidebar reflects permissions but is not the security boundary.
+Hiding a menu is not enough. The API must enforce these checks on every private request.
 
-### Does signing out revoke a session?
+### Does signing out end the session on the server?
 
-**Short answer:** The current UI clears its browser token. The stored bearer session remains valid until expiry.
+The current screen removes the token from the browser. The saved server session remains valid until it expires.
 
-Sessions are hashed in MongoDB and checked on requests. A production version should revoke sessions server side on sign out and support administrative revocation. The current Admin shell also checks an Admin-only endpoint on reload, so CROs may need to sign in again.
+A production version should revoke sessions on sign out. The current Admin app also checks an Admin only endpoint on reload, so a CRO may need to sign in again.
 
-### What if someone guesses a phone number or requests many codes?
+### What if someone keeps requesting codes?
 
-**Short answer:** A phone number alone cannot complete login. Codes are generated server side, expire and have attempt limits.
+The backend checks that the role and phone match a registered account before issuing a code. Codes expire and have attempt limits.
 
-The backend checks the selected role and registered number before issuing a challenge. Add edge rate limits, abuse monitoring and stronger account enumeration protection for a public service. The mock inbox must never be open to untrusted callers.
+For a public deployment, add request limits at the network edge and monitor unusual activity. Keep mock inboxes private: they contain the codes.
 
-### What must change before a real public launch?
+### What needs to change before a real public launch?
 
-**Short answer:** Protect mock endpoints, replace demo credentials and mock providers, and harden the deployment.
+Replace demo credentials, protect or remove mock endpoints, and connect real payment and message providers. Use HTTPS, secure secrets, backups and monitoring.
 
-Use HTTPS, secret management, stronger request validation, edge rate limits, backups and monitoring. Consider HttpOnly sessions, server side revocation and individual Admin accounts. The mock inboxes contain OTPs and private links; do not expose them to untrusted users. Review consent, retention and access requirements for teens' data.
+Also review data access and retention for teenagers. Consider secure cookies, server side session revocation and separate Admin accounts.
 
-## 5. Adaptive onboarding and AI
+## 5. Student questions and AI
 
-### How does the question decision model work?
+### How does the next question get selected?
 
-**Short answer:** A published graph routes the student from the current question to the next node based on validated answers.
+Admin publishes a set of questions and rules. The backend uses the student's answers to choose the next question.
 
-If the student says they are not preparing for an exam, the graph skips exam questions. The server computes the current node and validates the answer; the browser cannot choose an arbitrary next step. The student stays on one onboarding route.
+For example, if a student says they are not preparing for an exam, the next step skips exam questions. The backend checks each answer before saving it.
 
-### Why not let an LLM choose every question?
+### Why use rules instead of an AI model?
 
-**Short answer:** Rules make branching predictable, reviewable and testable, and prevent contradictory paths.
+Rules let us check every path before publishing. The same answer leads to the same next question, so the team can explain and test the result.
 
-An LLM can generate suggestions for an Admin to review, summarize responses or help draft question wording. It should not silently override eligibility, invent answers or decide which private data to reveal. Human approval and a published graph remain the source of truth.
+AI could help draft questions or summarize answers for an Admin to review. It should not invent a student's answers or change the published path without approval.
 
-### What if an Admin changes the flow while a student is answering?
+### What if Admin changes the questions halfway through?
 
-**Short answer:** The student receives a snapshot of the published flow when the journey starts.
+When a student starts, the backend saves a copy of the published flow for that student. They finish using that copy.
 
-Admins edit a draft and publish after validation. New journeys use the new version; in progress journeys keep their snapshot. Saved responses include labels and version context for review. A future migration needs an explicit policy for existing answers.
+New students get the newly published version. Moving existing students to a new version would need a clear plan for their saved answers.
 
-### What prevents broken or looping branches?
+### How do we prevent broken or looping questions?
 
-**Short answer:** Validate the graph before publishing and validate each answer against the current node at runtime.
+Before publishing, the backend checks the question links and rejects invalid paths or loops. During onboarding it also checks that an answer belongs to the current question.
 
-Reject missing targets and invalid routing, and check for loops in the flow. Runtime validation protects against stale or repeated submissions. Preview the flow with different answers before publishing.
+Use Preview to try different answers before publishing.
 
-## 6. Scale and live changes
+## 6. Growth and future changes
 
-### What breaks first at 10,000 students?
+### What might break first at 10,000 students?
 
-**Short answer:** Likely pressure points are scheduler scans, notification bursts and provider limits. Student count alone cannot predict the first failure.
+Message bursts and repeated scheduler scans are likely pressure points. The first problem depends on how many students act at once and how fast providers accept messages.
 
-Measure queue age, delivery rate, failed attempts, scheduler duration, database query latency and API latency under realistic peaks. Check indexes and batch work first. Separate workers from HTTP and add concurrency limits and provider throttling as needed.
+Measure how long messages wait, how long each scan takes and how fast the API responds. Check database indexes and process work in small batches before adding more infrastructure.
 
-### Do we need RabbitMQ and Redis immediately?
+### Do we need RabbitMQ and Redis now?
 
-**Short answer:** No. The Mongo outbox is a reasonable starting point; add infrastructure when measurements justify it.
+Not necessarily. MongoDB already stores the message queue. First measure whether it handles the expected load.
 
-RabbitMQ can distribute work and route messages, but consumers still need deduplication and durable acknowledgement handling. Redis can help with caching and rate limits; it is not required for the broker. Keep a transactional outbox when publishing to a broker so database changes and event publication cannot silently diverge.
+RabbitMQ could distribute messages to more workers. Redis could help with caching or request limits. Neither removes the need to prevent duplicates. If we add a broker, save the event with the database change first so a crash cannot silently lose it.
 
-### How would we scale to 100,000 students?
+### How could we handle 100,000 students?
 
-**Short answer:** Separate HTTP, scheduling and delivery workloads, then scale the bottleneck measured in load tests.
+Separate the API, scheduler and message workers so each can grow independently. Give workers small batches and limit sends to what each provider can handle.
 
-Partition due work into bounded batches, coordinate scheduler ownership and autoscale workers by backlog age. Profile indexes and aggregation queries, add retention or archival for history, and use shared pub/sub for staff updates. Plan database capacity and recovery before adding replicas.
+Measure database queries, archive old history when appropriate and coordinate scheduler ownership. Use shared messaging for live staff updates across API copies. Load test before choosing the number of servers.
 
-### How would real Razorpay integration work?
+### How would real Razorpay payments work?
 
-**Short answer:** Receive a signed webhook, verify its signature and payment state, then invoke the same idempotent pipeline.
+Razorpay would send a server notification called a webhook. Verify its signature and payment status, then start the existing onboarding process using the provider's payment identity to prevent duplicates.
 
-Store provider identifiers and event history, reject invalid events and reconcile ambiguous payments with the provider. Do not trust a browser success callback as proof of capture. The current payment screen is a simulation.
+A success screen in the browser is not proof of payment. Check unclear cases with the provider. The current checkout is simulated.
 
-### How would live messaging providers be added?
+### How would real message providers work?
 
-**Short answer:** Put provider adapters behind the queue worker and keep workflow rules independent of the transport.
+Add a small adapter for each provider. The worker would call it to send a message while the workflow decides who should receive it and when.
 
-Handle rate limits, timeouts, delivery callbacks, bounces and consent. Record provider message IDs and reconcile uncertain outcomes. Never log OTPs or full private links in telemetry.
+Save provider message IDs and handle delivery reports, bounces, timeouts and rate limits. Do not put OTPs or private links in logs.
 
-### How would live staff notifications scale?
+### How would live staff notifications work across several servers?
 
-**Short answer:** Keep Mongo records as history and use shared pub/sub to fan out events across API instances.
+The current live stream runs inside one backend process. With several copies, use shared messaging so each server can notify its connected staff.
 
-The current SSE event bus is process local. On reconnect, clients should refetch history. Authorize each stream and filter events by the staff audience; a shared transport must preserve that scope.
+Keep the saved notification list in MongoDB. After reconnecting, the browser can fetch it again. Every stream must still check who is allowed to see each event.
 
 ### What if a provider times out after accepting a message?
 
-**Short answer:** The outcome is uncertain. A blind retry or immediate fallback can send a duplicate.
+A timeout does not tell us whether the message arrived. Retrying immediately could send it twice.
 
-Use a stable provider idempotency key when available and store the provider reference. Reconcile status with callbacks or a status API before retrying uncertain sends. If the provider offers no such guarantee, document the duplicate risk and choose a policy per action.
+Use a stable request key if the provider supports one. Check the provider's status or delivery callback before retrying. If the outcome stays unknown, choose a policy that fits the message and record the risk.
 
-### What would we watch before adding infrastructure?
+### What should we measure before adding new tools?
 
-**Short answer:** Measure the actual workload and its failure modes before choosing a new system.
+Track the oldest waiting message, send rate, failures, retries, scheduler time, database query time and API response time.
 
-Track oldest due message age, scheduled versus actual send time, worker throughput, retry and fallback rates, scheduler run time, database query plans and API latency. Load test bursts around quiet-hour opening. A backlog with healthy workers may point to provider limits rather than database capacity.
+Test a burst at 8 AM when quiet hours end. If workers are idle because the provider limits sends, adding database servers will not fix the delay.
 
-## 7. Product and operations
+## 7. Using and operating the system
 
-### How do operators recover from a failed send?
+### How does an operator recover from a failed message?
 
-**Short answer:** Open Notifications, inspect the channel, error and attempts, then retry an eligible failure or correct the contact.
+Open Notifications and inspect the channel, recipient, error and attempts. Correct contact details if needed, then retry an eligible failure.
 
-Needs attention collects failures, link requests and stalled work. Pause a channel for an outage or pause a student's automation for manual intervention. Check current state before resending to avoid unwanted messages.
+Needs attention shows failed sends, link requests and stalled work. Pause a channel during an outage. Check that the action is still needed before resending.
 
-### How do we detect first login or installation?
+### How do we know a student installed the app?
 
-**Short answer:** First successful student OTP verification is the reliable web activation signal. An OTP request is only an installation proxy.
+We do not know from the website. The first OTP request is a sign that the student started access. A successful login is the stronger sign that they are active.
 
-The build records the signals separately. Native install attribution would require platform integration and consent. Do not report the OTP request as proof an APK was installed.
+A native app could report an authenticated activation event. Do not count an OTP request as a confirmed installation.
 
 ### What happens after onboarding?
 
-**Short answer:** The scheduler checks daily study logs, nudges the student, follows up with the parent and escalates repeated inactivity to the CRO.
+The scheduler checks for daily study logs. If one is missing, it nudges the student, then the parent after a delay. Repeated missed days alert the CRO.
 
-Mentor session reminders and missed-session alerts use the same persisted notification workflow. Logging work or completing a session suppresses stale reminders. The default nudge time is 6 PM IST, parent delay four hours, and inactivity threshold three days.
+The defaults are 6 PM IST for the student nudge, four hours before the parent follow-up and three missed days before escalation. Session reminders and missed sessions also use the message queue.
 
-### Why notify the CRO as well as the parent?
+### Why notify the CRO?
 
-**Short answer:** The CRO needs context to intervene when automation cannot move a family forward.
+The CRO can help when reminders alone do not move the family forward. The notification includes the student and the reason for follow-up.
 
-Staff notifications persist the student and audience context. Limit repeated escalation to the configured threshold and let the CRO inspect the history before taking action. Review unresolved escalations to see whether the policy helps.
+The CRO can inspect the history before acting. Review whether escalations lead to resolution, not just how many were sent.
 
-### Which metrics tell us it is working?
+### Which metrics show whether the system works?
 
-**Short answer:** Track conversion, time to activation, delivery reliability and sustained engagement together.
+Measure how many paid or trial students reach parent submission, first login and question completion. Track how long each step takes and where people stop.
 
-Measure captured payment to parent submission, first student login and question completion rates; median and high percentile time in each stage; queue age, failure and fallback rates; daily log completion, missed sessions and escalation resolution. Segment by channel and cohort. Avoid treating sent messages as proof of engagement.
+Also track message failures, waiting time, daily study logs, missed sessions and resolved escalations. A delivered message does not prove that a student took action.
 
-### What did we leave out of version one?
+### What did we leave out of the first version?
 
-**Short answer:** Live payments and messaging, native apps, high availability and a distributed job platform are outside the demo scope.
+Live payments, live message providers, a native app and a highly available deployment are not included. The current worker runs with the API.
 
-Mocks and the Simulator make the end to end behavior reviewable. A real launch needs provider contracts, consent and retention policies, production monitoring, backups, security review and load testing.
+Mocks and the Simulator let us demonstrate the flow now. A production rollout needs provider integrations, security review, backups, monitoring and load tests.
 
-## 8. Appendix: Assignment coverage and Loom
+## Where to find the code
 
-The [assignment PDF](../assets/Founding%20Engineer%20Alcovia%20Take%20Home%20Assignment.pdf) asks for a working build and a 10–15 minute Loom. It emphasizes reliability, system design, product judgment, operability and the choice of rules versus AI. This appendix maps the general architecture reference to the original assignment.
-
-| Assignment stage      | What to demonstrate                                                        | Decision to explain                                      |
-| --------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
-| 1. Trigger            | Captured mock payment or Admin trial; repeat the same event                | Shared pipeline, unique key and transaction              |
-| 2. Parent link        | Email, SMS and WhatsApp inboxes; CRO notification; OTP verification        | Recipient binding, expiry and immediate queueing         |
-| 3. Follow-ups         | Advance to a reminder due at 10 PM and then to 8 AM IST                    | Deferred delivery, configurable limits and escalation    |
-| 4. App access         | Submit parent and student details; open access links and verify OTP        | Optional student number, first login and install proxy   |
-| 5. Adaptive questions | Publish a branch, show both answers and review saved responses             | Deterministic graph, version snapshot and limited AI use |
-| 6. Engagement         | Submit a study log or advance a missed day; review a session and CRO alert | Guarded nudges, escalation and operational metrics       |
-
-### How should the 10–15 minute Loom flow?
-
-1. **0–4 minutes · Demo:** Start a mock payment, show the CRO event and parent inbox, verify the OTP and submit the forms. Show the app access link and student question branch.
-2. **4–7 minutes · Reliability:** Use the Simulator for the 10 PM reminder and 8 AM delivery. Show a failed send, retry or fallback, and the Admin history.
-3. **7–11 minutes · Reasoning:** Explain the stack, transaction and dedupe boundaries, the rule based decision model, and what changes at 10,000 students.
-4. **11–13 minutes · Product judgment:** Close with version one limits, success metrics and the next production steps. State the quiet hours exception and install proxy explicitly.
-
-See the [requirements and coverage matrix](../docs/requirements-test-matrix.md) for the checks and their limits.
-
-## Where to verify the answers
-
-| Topic                        | Implementation                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Payment and idempotency      | [Payment pipeline](../apps/backend/src/services/payments/payment-pipeline.service.js)                                                                                           |
-| Delivery, guards and retries | [Notification workflow](../apps/backend/src/services/notifications/workflow.service.js)                                                                                         |
-| Follow-ups and engagement    | [Reminder scheduler](../apps/backend/src/jobs/engagement/reminder-scheduler.js)                                                                                                 |
-| Question routing             | [Question flow service](../apps/backend/src/services/questions/question-flow.service.js)                                                                                        |
-| Link and login behavior      | [Parent onboarding](../apps/backend/src/controllers/onboarding/client-onboarding.controller.js) · [Client auth](../apps/backend/src/controllers/auth/client-auth.controller.js) |
-| Startup and boundaries       | [Backend entry point](../apps/backend/src/server.js) · [Compose](../compose.yaml)                                                                                               |
+| Topic           | File                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payments        | [Payment pipeline](../apps/backend/src/services/payments/payment-pipeline.service.js)                                                                                           |
+| Messages        | [Notification workflow](../apps/backend/src/services/notifications/workflow.service.js)                                                                                         |
+| Reminders       | [Reminder scheduler](../apps/backend/src/jobs/engagement/reminder-scheduler.js)                                                                                                 |
+| Questions       | [Question flow service](../apps/backend/src/services/questions/question-flow.service.js)                                                                                        |
+| Login and links | [Parent onboarding](../apps/backend/src/controllers/onboarding/client-onboarding.controller.js) · [Client auth](../apps/backend/src/controllers/auth/client-auth.controller.js) |
+| Startup         | [Backend entry point](../apps/backend/src/server.js) · [Compose](../compose.yaml)                                                                                               |
 
 ### Further reading
 
