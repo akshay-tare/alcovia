@@ -63,7 +63,7 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
       MONGODB_DB: alcovia_takehome_demo
-      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
     restart: "no"
     command:
       - sh

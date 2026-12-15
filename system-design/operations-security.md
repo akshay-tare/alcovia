@@ -35,7 +35,7 @@ Docker Compose is the supported local runtime. From the repository root:
 docker compose up -d --build
 ```
 
-The stack starts the single-node Mongo replica set, runs a one-shot seed service for required system configuration, then starts the backend and three React frontends. `SEED_SAMPLE_DATA` defaults to `false`; set it to `true` in the root `.env` only when demo records are wanted. The Admin, Client, Mocks, and health endpoints are listed in the root README.
+The stack starts the single-node Mongo replica set, runs a one-shot seed service for required configuration and sample records, then starts the backend and three React frontends. `SEED_SAMPLE_DATA` defaults to `true` in local and production Compose deployments. Set it to `false` in the root `.env` or Coolify environment variables to skip samples. The Admin, Client, Mocks, and health endpoints are listed in the root README.
 
 To stop the local stack:
 
@@ -58,7 +58,7 @@ The backend reads `apps/backend/.env` (see `.env.example`). Compose overrides th
 | `APP_DOWNLOAD_URL`                               | Destination of the `/api/app/download` redirect.                        |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Environment-backed Admin login identity.                                |
 | `REMINDER_SCHEDULER_INTERVAL_MS`                 | Scheduler loop interval; default 15,000 ms, minimum 1,000 ms.           |
-| `SEED_SAMPLE_DATA`                               | Compose one-shot seed option; defaults false.                           |
+| `SEED_SAMPLE_DATA`                               | Compose one-shot seed option; defaults true.                            |
 
 Keep real credentials in the deployment secret/environment UI, not in Git or documentation. Use a long random Admin password in any shared environment. Rotate it by updating the deployment environment and restarting the backend.
 
@@ -151,7 +151,7 @@ Use the sample removal command for demo cleanup. Do not delete templates/setting
 ## Operational invariants
 
 1. Do not run production Mongo standalone: transaction-backed flows require a replica set.
-2. Do not set `SEED_SAMPLE_DATA=true` in a production environment unless demo records are explicitly desired.
+2. Set `SEED_SAMPLE_DATA=false` in Coolify if production should not contain demo records. Disable seeding before removing samples to prevent them returning on the next startup.
 3. Keep one authoritative `CLIENT_URL` per deployed environment so links resolve to the correct Client domain.
 4. Review `APP_DOWNLOAD_URL` before sending app links; the default is a configurable redirect destination, not evidence that an APK was built or installed.
 5. Use a single backend scheduler leader or distributed coordination before scaling the backend to multiple replicas. Atomic Mongo claims reduce duplicate work but do not replace an explicit deployment leadership policy.
