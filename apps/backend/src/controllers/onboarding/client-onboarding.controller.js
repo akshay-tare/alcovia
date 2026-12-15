@@ -277,6 +277,16 @@ export function createOnboardingController(dependencies) {
       return res.status(409).json({
         error: 'This onboarding is already complete or no longer pending.',
       });
+    const newerLink = await models.onboardingTokens.findOne({
+      studentId: token.studentId,
+      flow: 'parent',
+      status: 'active',
+      expiresAt: { $gt: now() },
+    });
+    if (newerLink)
+      return res.status(409).json({
+        error: 'A newer onboarding link is already available. Please use the latest link.',
+      });
     const request = {
       _id: randomUUID(),
       studentId: student._id,

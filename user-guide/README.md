@@ -122,7 +122,7 @@ Choose a template, select a channel, and edit the content and placeholders. Prev
 
 ### Simulator
 
-The Admin-only Simulator controls a persisted simulated clock and runs scheduler work when time is advanced. Use it to demonstrate a four-hour reminder or quiet-hour deferral without waiting. Reset the clock when finished. Remember that the Simulator changes application workflow time; it does not change the operating system clock.
+The Admin-only Simulator controls a persisted simulated clock and runs scheduler work when time is advanced. Select a future date and time in IST, use a quick action, or reset to live time. Advancing can deliver mock notifications across the system; resetting does not undo deliveries. The Simulator changes application workflow time, not the operating system clock.
 
 ### User guide
 

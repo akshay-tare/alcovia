@@ -14,6 +14,8 @@ export function createOnboardingModels() {
       'onboardingTokens',
       {
         tokenHash: String,
+        studentId: String,
+        recipient: Object,
         flow: String,
         status: String,
         expiresAt: Date,
@@ -21,7 +23,8 @@ export function createOnboardingModels() {
       },
       [
         [{ tokenHash: 1 }, { unique: true }],
-        [{ expiresAt: 1 }, { expireAfterSeconds: 0 }],
+        // Expired parent links must remain matchable for replacement requests.
+        // Authorization still checks expiresAt on every use.
       ],
     ),
     otpChallenges: defineCollectionModel(

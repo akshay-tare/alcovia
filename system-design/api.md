@@ -102,6 +102,7 @@ All `/api/admin/*` routes and `/api/demo` require an Admin session except the se
 | GET                 | `/api/admin/simulator`                                | Read simulator state.                                                  |
 | POST                | `/api/admin/simulator/start`                          | Start simulation clock.                                                |
 | POST                | `/api/admin/simulator/advance`                        | Advance simulated time and run jobs.                                   |
+| POST                | `/api/admin/simulator/set`                            | Set a future IST time using `dateTime` (`YYYY-MM-DDTHH:mm`) and run jobs. |
 | POST                | `/api/admin/simulator/reset`                          | Reset simulated time.                                                  |
 | PATCH               | `/api/admin/services/:channel`                        | Enable/disable mock email, SMS, or WhatsApp service.                   |
 | POST                | `/api/admin/services/:channel/fail-next`              | Configure a simulated next-send failure.                               |

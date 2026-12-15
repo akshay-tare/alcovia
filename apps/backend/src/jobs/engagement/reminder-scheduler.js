@@ -702,14 +702,16 @@ export function createReminderScheduler(dependencies) {
           $lt: new Date(end),
         },
       });
-      const trackId = `${student._id}:${dayKey}`;
       if (loggedToday) {
         await models.engagementDaily.updateOne(
           {
-            _id: trackId,
+            studentId: student._id,
+            dayKey,
           },
           {
             $set: {
+              studentId: student._id,
+              dayKey,
               completedAt: loggedToday.createdAt,
               updatedAt: now(),
             },
@@ -757,11 +759,11 @@ export function createReminderScheduler(dependencies) {
             const tracking = models.engagementDaily;
             await tracking.updateOne(
               {
-                _id: trackId,
+                studentId: student._id,
+                dayKey,
               },
               {
                 $setOnInsert: {
-                  _id: trackId,
                   studentId: student._id,
                   dayKey,
                   createdAt: now(),
@@ -774,7 +776,8 @@ export function createReminderScheduler(dependencies) {
             );
             const current = await tracking.findOne(
               {
-                _id: trackId,
+                studentId: student._id,
+                dayKey,
               },
               {
                 session: transaction,
@@ -783,7 +786,8 @@ export function createReminderScheduler(dependencies) {
             if (current.studentNudgeAt || current.completedAt) return;
             const claim = await tracking.updateOne(
               {
-                _id: trackId,
+                studentId: student._id,
+                dayKey,
                 studentNudgeAt: {
                   $exists: false,
                 },

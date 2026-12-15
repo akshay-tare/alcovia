@@ -83,6 +83,10 @@ export default function SimulatorPage(props) {
     createTrial,
   } = props;
   const [tableQueries, setTableQueries] = React.useState({});
+  const [customTime, setCustomTime] = React.useState('');
+  // The picker uses wall time in India regardless of the browser's timezone.
+  const nextMinute = Math.floor(Math.max(Date.now(), Date.parse(simulator?.currentTime) || 0) / 60000) * 60000 + 60000;
+  const minimumTime = new Date(nextMinute + 330 * 60000).toISOString().slice(0, 16);
   const filterRows = (rows, key, fields) => (rows || []).filter((item) =>
     fields.some((field) => String(field.split('.').reduce((value, part) => value?.[part], item) || '')
       .toLowerCase().includes(String(tableQueries[key] || '').toLowerCase())),
@@ -143,7 +147,7 @@ export default function SimulatorPage(props) {
         </div>
         <div className="simulator-clock-actions" aria-label="Simulator clock controls">
           <button className="filter" disabled={simulatorBusy} onClick={() => simulatorAction('start')}>
-            <Play size={14} /> Set 7:45 PM
+            <Play size={14} /> Set next 7:45 PM
           </button>
           <button className="filter" disabled={simulatorBusy} onClick={() => simulatorAction('advance')}>
             <Play size={14} /> Advance 4 hours
@@ -152,7 +156,20 @@ export default function SimulatorPage(props) {
             <Pause size={14} /> Reset clock
           </button>
         </div>
-        <p>Reminders outside the allowed timing window wait until the window opens.</p>
+        <form className="simulator-custom-time" onSubmit={(event) => {
+          event.preventDefault();
+          if (customTime) simulatorAction('set', { dateTime: customTime });
+        }}>
+          <label>
+            Custom date and time (IST)
+            <input type="datetime-local" required min={minimumTime} value={customTime}
+              onChange={(event) => setCustomTime(event.target.value)} />
+          </label>
+          <button className="filter" disabled={simulatorBusy || !customTime || customTime < minimumTime} type="submit">
+            <CalendarClock size={14} /> Set time
+          </button>
+        </form>
+        <p>Moving the clock forward can trigger reminders and mock deliveries across the system. Messages outside the allowed timing window wait until it opens. Resetting the clock does not undo deliveries.</p>
       </section>
       <section className="card recent simulator-table-card">
         <TableSectionHeader title="Parents awaiting onboarding" description="Reminder count and next scheduled time."
