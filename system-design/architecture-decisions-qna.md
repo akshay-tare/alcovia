@@ -52,11 +52,11 @@ React has a large community and many tools. AI coding tools can also help with f
 </details>
 
 <details>
-<summary><strong>Q02 · Why use a website instead of an Android APK?</strong></summary>
+<summary><strong>Q02 · Why did we use a website for the Client?</strong></summary>
 
-A parent can open a link and start without installing an app. The same website works on phones and computers, which makes the demo easier to share.
+A website is enough for this demo. A parent or student can open a link and try the flow on a phone or computer without installing anything.
 
-A future React Native app could reuse some API calls and validation rules. Its screens and styles would still need work for Android and iOS. We do not build an APK in this project.
+We use React for the Client, so a future React Native app could reuse the API calls, validation rules and much of the screen design. The web screens and styles still need to be adapted for native components before we can build an Android APK. This project does not include an APK.
 
 The website cannot tell whether someone installed an app. We record the first student OTP request as a sign of app access and the first successful OTP login as activation. These are two different events.
 
