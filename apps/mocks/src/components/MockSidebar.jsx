@@ -25,7 +25,7 @@ export default function MockSidebar({ accounts, openChannel, setTab, tab }) {
         onClick={() => setTab('Payments')}
       >
         <CreditCard size={18} />
-        Payments
+        Razorpay
       </button>
       {channels.map((name) => {
         const unread = (accounts[name] || []).reduce(
